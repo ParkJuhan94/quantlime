@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.BDDMockito.willThrow;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 
@@ -31,6 +33,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.test.util.ReflectionTestUtils;
 
 @Tag("unit")
@@ -103,6 +106,26 @@ class SummaryProcessingServiceTest {
         assertThatThrownBy(() -> summaryProcessingService.processVideo(1L))
             .isInstanceOf(ExternalApiException.class);
         verify(summaryAppender).markSummarizeFailed(eq(1L), any());
+    }
+
+    @Test
+    @DisplayName("[저장 시점에 재시도 경합으로 유니크 제약에 걸리면 FAILED로 덮어쓰지 않고 조용히 스킵한다]")
+    void processVideo_persistRace_doesNotMarkFailed() {
+        // given
+        Video video = videoOf(1L, "제목1");
+        given(videoReader.findByIdWithChannel(1L)).willReturn(Optional.of(video));
+        given(transcriptReader.findByVideo(video)).willReturn(Optional.of(transcriptOf(video, "자막 내용")));
+        SummarizeApiResponse response = new SummarizeApiResponse(
+            "요약", List.of(), List.of(), List.of(), "고지", "gemini-3.5-flash-lite", 100, 50);
+        given(pythonEngineClient.summarize(any())).willReturn(response);
+        willThrow(new DataIntegrityViolationException("uk_summary"))
+            .given(summaryAppender).persistResult(1L, response);
+
+        // when
+        summaryProcessingService.processVideo(1L);
+
+        // then: 먼저 성공한 쪽의 SUMMARIZED를 FAILED로 되돌리면 안 된다
+        verify(summaryAppender, never()).markSummarizeFailed(any(), any());
     }
 
     @Test
