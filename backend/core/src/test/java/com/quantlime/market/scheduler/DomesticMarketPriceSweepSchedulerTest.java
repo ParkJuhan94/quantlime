@@ -9,8 +9,13 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import com.quantlime.common.exception.ExternalApiException;
 import com.quantlime.common.lock.PriceRelayLeaderGate;
+import com.quantlime.common.util.SafeExecutor;
 import com.quantlime.infra.toss.TossApiClient;
 import com.quantlime.infra.toss.dto.TossPriceResponse;
 import com.quantlime.infra.toss.dto.TossPriceResponse.TossPrice;
@@ -24,6 +29,8 @@ import com.quantlime.price.cache.PriceCacheStore;
 import com.quantlime.price.dto.response.PriceSnapshot;
 import com.quantlime.stock.StockFixture;
 import com.quantlime.stock.domain.Stock;
+import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
+import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.util.List;
@@ -39,6 +46,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.slf4j.LoggerFactory;
 
 @Tag("unit")
 @ExtendWith(MockitoExtension.class)
@@ -256,6 +264,99 @@ class DomesticMarketPriceSweepSchedulerTest {
         assertThat(meterRegistry.counter("market.sweep.chunk.skipped", "reason",
             TossApiErrorCode.RATE_LIMIT_EXCEEDED.getCode()).count()).isEqualTo(1.0);
         verify(domesticMarketRankingCache).update(List.of());
+    }
+
+    @Test
+    @DisplayName("[서킷이 열려 있으면 틱을 버리고 랭킹 캐시는 이전 값을 유지하며 사유 카운터만 올린다]")
+    void refresh_circuitOpen_skipsTickAndKeepsRankingCache() {
+        // given
+        Stock stock = StockFixture.createStock(STOCK_CODE, "삼성전자");
+        given(domesticMarketCalendarCache.isMarketOpenNow()).willReturn(true);
+        given(domesticListedStockCache.get()).willReturn(List.of(stock));
+        given(domesticPreviousCloseCache.get(anyList())).willReturn(Map.of());
+        given(tossApiClient.getCurrentPrices(anyString())).willThrow(circuitOpenException());
+
+        // when
+        domesticMarketPriceSweepScheduler.refreshRanking();
+
+        // then: 빈 랭킹으로 캐시를 덮어쓰면 안 된다(이전 캐시 유지)
+        verify(domesticMarketRankingCache, never()).update(anyList());
+        assertThat(meterRegistry.counter("market.sweep.chunk.skipped", "reason", "CIRCUIT_OPEN").count())
+            .isEqualTo(1.0);
+    }
+
+    @Test
+    @DisplayName("[서킷이 열려 있는 동안 100ms 틱이 반복돼도 WARN은 한 번만 남기고 카운터는 틱마다 올린다]")
+    void refresh_circuitOpenRepeatedly_logsWarnOnlyOnce() {
+        // given
+        Stock stock = StockFixture.createStock(STOCK_CODE, "삼성전자");
+        given(domesticMarketCalendarCache.isMarketOpenNow()).willReturn(true);
+        given(domesticListedStockCache.get()).willReturn(List.of(stock));
+        given(domesticPreviousCloseCache.get(anyList())).willReturn(Map.of());
+        given(tossApiClient.getCurrentPrices(anyString())).willThrow(circuitOpenException());
+        ListAppender<ILoggingEvent> appender = attachAppender();
+
+        try {
+            // when
+            for (int i = 0; i < 5; i++) {
+                domesticMarketPriceSweepScheduler.refreshRanking();
+            }
+
+            // then: SafeExecutor의 ERROR(스택트레이스)도 없고 WARN은 1건
+            assertThat(appender.list).filteredOn(e -> e.getLevel() == Level.ERROR).isEmpty();
+            assertThat(appender.list).filteredOn(e -> e.getLevel() == Level.WARN).hasSize(1);
+            assertThat(meterRegistry.counter("market.sweep.chunk.skipped", "reason", "CIRCUIT_OPEN").count())
+                .isEqualTo(5.0);
+        } finally {
+            detachAppender(appender);
+        }
+    }
+
+    @Test
+    @DisplayName("[서킷이 닫혀 정상 틱이 돌면 재개 INFO를 한 번 남기고, 다시 열리면 WARN을 다시 남긴다]")
+    void refresh_circuitRecovered_logsInfoThenWarnsAgainWhenReopened() {
+        // given: 열림 → 정상 → 다시 열림
+        Stock stock = StockFixture.createStock(STOCK_CODE, "삼성전자");
+        given(domesticMarketCalendarCache.isMarketOpenNow()).willReturn(true);
+        given(domesticListedStockCache.get()).willReturn(List.of(stock));
+        given(domesticPreviousCloseCache.get(anyList())).willReturn(Map.of());
+        given(tossApiClient.getCurrentPrices(anyString()))
+            .willThrow(circuitOpenException())
+            .willReturn(new TossPriceResponse(List.of()))
+            .willThrow(circuitOpenException());
+        ListAppender<ILoggingEvent> appender = attachAppender();
+
+        try {
+            // when
+            domesticMarketPriceSweepScheduler.refreshRanking();
+            domesticMarketPriceSweepScheduler.refreshRanking();
+            domesticMarketPriceSweepScheduler.refreshRanking();
+
+            // then
+            assertThat(appender.list).filteredOn(e -> e.getLevel() == Level.WARN).hasSize(2);
+            assertThat(appender.list).filteredOn(e -> e.getLevel() == Level.INFO).hasSize(1);
+            // 정상 틱(두 번째)만 랭킹 캐시를 갱신한다
+            verify(domesticMarketRankingCache, times(1)).update(List.of());
+        } finally {
+            detachAppender(appender);
+        }
+    }
+
+    private static CallNotPermittedException circuitOpenException() {
+        return CallNotPermittedException.createCallNotPermittedException(CircuitBreaker.ofDefaults("toss"));
+    }
+
+    private static ListAppender<ILoggingEvent> attachAppender() {
+        ListAppender<ILoggingEvent> appender = new ListAppender<>();
+        appender.start();
+        ((Logger) LoggerFactory.getLogger(DomesticMarketPriceSweepScheduler.class)).addAppender(appender);
+        ((Logger) LoggerFactory.getLogger(SafeExecutor.class)).addAppender(appender);
+        return appender;
+    }
+
+    private static void detachAppender(ListAppender<ILoggingEvent> appender) {
+        ((Logger) LoggerFactory.getLogger(DomesticMarketPriceSweepScheduler.class)).detachAppender(appender);
+        ((Logger) LoggerFactory.getLogger(SafeExecutor.class)).detachAppender(appender);
     }
 
     @Test
