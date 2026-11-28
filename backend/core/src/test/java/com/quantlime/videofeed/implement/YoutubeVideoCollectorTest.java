@@ -130,6 +130,22 @@ class YoutubeVideoCollectorTest {
     }
 
     @Test
+    @DisplayName("[라이브 방송 중이라 duration이 비어 온 영상도 예외 없이 durationSec=null로 수집한다]")
+    void collect_toleratesMissingDurationForLiveVideo() {
+        given(youtubeApiClient.getPlaylistItems("UUtest", null)).willReturn(page(null, 1, "live"));
+        given(youtubeApiClient.getVideos(anyList())).willReturn(new YoutubeVideosResponse(List.of(
+            new YoutubeVideosResponse.Item("live0",
+                new YoutubeVideosResponse.ContentDetails(null), new YoutubeVideosResponse.Statistics("1234")))));
+
+        List<CollectedVideo> result = youtubeVideoCollector.collect(channelSince(null));
+
+        assertThat(result).singleElement().satisfies(v -> {
+            assertThat(v.durationSec()).isNull();
+            assertThat(v.viewCount()).isEqualTo(1234L);
+        });
+    }
+
+    @Test
     @DisplayName("[상세 정보가 없는 영상도 길이·조회수를 null로 두고 목록에는 남긴다]")
     void collect_missingDetails_keepsVideoWithNulls() {
         given(youtubeApiClient.getPlaylistItems("UUtest", null)).willReturn(page(null, 1, "v"));
