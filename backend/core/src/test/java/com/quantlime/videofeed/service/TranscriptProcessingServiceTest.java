@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.BDDMockito.willThrow;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 
@@ -29,6 +31,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.test.util.ReflectionTestUtils;
 
 @Tag("unit")
@@ -91,6 +94,25 @@ class TranscriptProcessingServiceTest {
         assertThatThrownBy(() -> transcriptProcessingService.processVideo(1L))
             .isInstanceOf(ExternalApiException.class);
         verify(transcriptAppender).markFetchFailed(eq(1L), any());
+    }
+
+    @Test
+    @DisplayName("[저장 시점에 재시도 경합으로 유니크 제약에 걸리면 FAILED로 덮어쓰지 않고 조용히 스킵한다]")
+    void processVideo_persistRace_doesNotMarkFailed() {
+        // given
+        Video video = videoOf(1L, "vid-1");
+        given(videoReader.findById(1L)).willReturn(Optional.of(video));
+        TranscribeApiResponse response = new TranscribeApiResponse(
+            true, "youtube_auto_caption", "ko", "내용", 2, null);
+        given(pythonEngineClient.fetchTranscript(new TranscribeApiRequest("vid-1"))).willReturn(response);
+        willThrow(new DataIntegrityViolationException("uk_transcript"))
+            .given(transcriptAppender).persistResult(1L, response);
+
+        // when
+        transcriptProcessingService.processVideo(1L);
+
+        // then: 먼저 성공한 쪽의 TRANSCRIBED를 FAILED로 되돌리면 안 된다
+        verify(transcriptAppender, never()).markFetchFailed(any(), any());
     }
 
     @Test
