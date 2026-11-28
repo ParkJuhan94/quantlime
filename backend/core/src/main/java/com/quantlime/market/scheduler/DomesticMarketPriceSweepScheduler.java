@@ -15,11 +15,13 @@ import com.quantlime.price.dto.response.PriceSnapshot;
 import com.quantlime.price.util.ChangeRateCalculator;
 import com.quantlime.stock.domain.Stock;
 import com.quantlime.stock.dto.mapper.StockMapper;
+import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
@@ -74,6 +76,11 @@ public class DomesticMarketPriceSweepScheduler {
     // 횟수(429 등으로 그 틱의 일부 종목이 갱신되지 못한 횟수)를 계측한다.
     private static final String METRIC_SWEEP_DURATION = "market.sweep.duration";
     private static final String METRIC_CHUNK_SKIPPED = "market.sweep.chunk.skipped";
+    private static final String REASON_CIRCUIT_OPEN = "CIRCUIT_OPEN";
+
+    // 서킷 OPEN 로그를 상태 전환 시점에만 남기기 위한 플래그. 리더 한 스레드만
+    // 쓰지만 풀 스레드가 바뀔 수 있어 AtomicBoolean으로 가시성을 보장한다.
+    private final AtomicBoolean circuitOpenLogged = new AtomicBoolean(false);
 
     private final DomesticMarketCalendarCache domesticMarketCalendarCache;
     private final DomesticListedStockCache domesticListedStockCache;
@@ -135,13 +142,36 @@ public class DomesticMarketPriceSweepScheduler {
 
         List<MarketRankingResponse> ranking = new ArrayList<>();
         List<List<String>> chunks = chunk(stockCodes, TOSS_BATCH_SIZE);
-        for (int i = 0; i < chunks.size(); i++) {
-            ranking.addAll(fetchChunk(chunks.get(i), stockByCode, previousCloseByStockCode));
-            if (i < chunks.size() - 1 && !sleepBetweenChunks()) {
-                break;
+        try {
+            for (int i = 0; i < chunks.size(); i++) {
+                ranking.addAll(fetchChunk(chunks.get(i), stockByCode, previousCloseByStockCode));
+                if (i < chunks.size() - 1 && !sleepBetweenChunks()) {
+                    break;
+                }
             }
+        } catch (CallNotPermittedException e) {
+            // 서킷이 열려 있으면 이 틱을 통째로 버린다(랭킹 캐시는 이전 값 유지).
+            // 100ms 주기라 매 틱 ERROR+스택트레이스를 남기면 로그가 폭주하므로
+            // 열리는 순간 한 번만 WARN을 남기고 이후는 카운터만 올린다(2026-11-26).
+            onCircuitOpen(e);
+            return;
         }
+        onCircuitRecovered();
         domesticMarketRankingCache.update(ranking);
+    }
+
+    private void onCircuitOpen(CallNotPermittedException e) {
+        meterRegistry.counter(METRIC_CHUNK_SKIPPED, "reason", REASON_CIRCUIT_OPEN).increment();
+        if (circuitOpenLogged.compareAndSet(false, true)) {
+            log.warn("전종목 시세 갱신 중단: 토스 서킷이 열려 있어 호출을 건너뜁니다"
+                + "(서킷이 닫힐 때까지 이 로그는 다시 남기지 않음): error={}", e.getMessage());
+        }
+    }
+
+    private void onCircuitRecovered() {
+        if (circuitOpenLogged.compareAndSet(true, false)) {
+            log.info("전종목 시세 갱신 재개: 토스 서킷 호출이 다시 허용됩니다");
+        }
     }
 
     private boolean sleepBetweenChunks() {
