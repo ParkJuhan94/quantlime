@@ -13,8 +13,8 @@ import java.time.Duration;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
-import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.http.MediaType;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 /**
  * 웹훅은 컨트롤러가 200을 돌려주면 Toss 재전송이 멈추므로, 브로커 발행을 확인하지 못했을 때는 반드시
@@ -24,7 +24,7 @@ import org.springframework.http.MediaType;
 @Tag("integration")
 class PaymentWebhookPublishFailureTest extends ApiTestSupport {
 
-    @MockBean
+    @MockitoBean
     private KafkaEventSender kafkaEventSender;
 
     @Test

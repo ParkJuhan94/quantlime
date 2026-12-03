@@ -21,17 +21,17 @@ import java.time.Duration;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.testcontainers.containers.MySQLContainer;
 
 /**
  * 실제 MySQL(Testcontainers)에 Batch 메타 테이블을 만들어 Job을 끝까지 돌려 보는 통합 테스트의 공통 베이스. core 서비스는
- * 전부 mock이라 quant-engine·Toss·스코어/백테스트 테이블은 쓰지 않는다. {@code @MockBean} 조합을 이 클래스에 모아 서브클래스가
+ * 전부 mock이라 quant-engine·Toss·스코어/백테스트 테이블은 쓰지 않는다. {@code @MockitoBean} 조합을 이 클래스에 모아 서브클래스가
  * 같은 컨텍스트를 재사용하게 한다(조합이 다르면 컨텍스트가 새로 뜬다).
  *
  * <p>컨테이너는 클래스마다 새로 띄우지 않고 JVM에서 한 번만 띄운다 - 컨텍스트가 캐시되는 동안 컨테이너가 바뀌면 안 된다.
@@ -72,23 +72,23 @@ public abstract class BatchIntegrationTestSupport {
         }
     }
 
-    @MockBean
+    @MockitoBean
     protected StockMasterService stockMasterService;
-    @MockBean
+    @MockitoBean
     protected ScoreService scoreService;
-    @MockBean
+    @MockitoBean
     protected ScoreAppender scoreAppender;
-    @MockBean
+    @MockitoBean
     protected BacktestDatasetPreparationService datasetPreparationService;
-    @MockBean
+    @MockitoBean
     protected BacktestService backtestService;
-    @MockBean
+    @MockitoBean
     protected BacktestUniverseService universeService;
-    @MockBean
+    @MockitoBean
     protected CrossSectionalBacktestService crossSectionalService;
-    @MockBean
+    @MockitoBean
     protected BacktestReader backtestReader;
-    @MockBean
+    @MockitoBean
     protected SlackWebhookClient slackWebhookClient;
 
     @Autowired
