@@ -11,7 +11,7 @@ import com.quantlime.market.cache.OverseasIndexChartCache;
 import com.quantlime.market.cache.TossMarketRankingCache;
 import com.quantlime.price.cache.PriceCacheStore;
 import com.quantlime.watchlist.service.WatchlistService;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 /**
  * 시세·시장 캐시를 목으로 바꾸는 컨트롤러 테스트의 공용 부모.
@@ -22,36 +22,36 @@ import org.springframework.boot.test.mock.mockito.MockBean;
  */
 public abstract class MockedMarketApiTestSupport extends ApiTestSupport {
 
-    @MockBean
+    @MockitoBean
     protected MarketIndexCache marketIndexCache;
 
-    @MockBean(name = "domesticMarketRankingCache")
+    @MockitoBean(name = "domesticMarketRankingCache")
     protected MarketRankingCache domesticMarketRankingCache;
 
-    @MockBean
+    @MockitoBean
     protected TossMarketRankingCache tossMarketRankingCache;
 
-    @MockBean
+    @MockitoBean
     protected DomesticIndexMinuteChartCache domesticIndexMinuteChartCache;
 
-    @MockBean
+    @MockitoBean
     protected OverseasIndexChartCache overseasIndexChartCache;
 
-    @MockBean
+    @MockitoBean
     protected BitcoinChartCache bitcoinChartCache;
 
-    @MockBean
+    @MockitoBean
     protected ExchangeRateChartCache exchangeRateChartCache;
 
-    @MockBean
+    @MockitoBean
     protected UpbitApiClient upbitApiClient;
 
-    @MockBean
+    @MockitoBean
     protected WatchlistService watchlistService;
 
-    @MockBean
+    @MockitoBean
     protected TossApiClient tossApiClient;
 
-    @MockBean
+    @MockitoBean
     protected PriceCacheStore priceCacheStore;
 }

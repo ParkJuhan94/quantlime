@@ -28,7 +28,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 /**
  * VideoRetentionService/FeedCollectionFacade는 각각 락 획득 후 자기 자신의 다른
@@ -85,13 +85,13 @@ class VideoFeedTransactionProxyIntegrationTest extends ApiTestSupport {
     // FeedCollectionFacade.runAll()이 실제로 유튜브 API를 부르지 않도록
     // 수집/적재/필터링 협력 빈만 스텁한다 - 검증 대상은 그 뒤에 실행되는
     // updateLastCollectedAt(self-invocation) 하나뿐이다.
-    @MockBean
+    @MockitoBean
     private YoutubeVideoCollector youtubeVideoCollector;
 
-    @MockBean
+    @MockitoBean
     private VideoAppender videoAppender;
 
-    @MockBean
+    @MockitoBean
     private VideoFilterService videoFilterService;
 
     private Channel seedChannel(String suffix) {

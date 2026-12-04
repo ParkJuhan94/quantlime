@@ -32,8 +32,8 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 /**
  * 작업 2(컨슈머 lag 관측) 완료 기준 확인용 실험 - CI에서는 돌지 않는다({@code KAFKA_LAG_EXPERIMENT=true}일 때만).
@@ -72,7 +72,7 @@ class KafkaConsumerStallExperimentTest extends ApiTestSupport {
     @Autowired
     private MeterRegistry meterRegistry;
 
-    @MockBean
+    @MockitoBean
     private BillingProcessor billingProcessor;
 
     @Test
