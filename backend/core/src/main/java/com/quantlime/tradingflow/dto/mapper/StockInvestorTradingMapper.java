@@ -8,7 +8,7 @@ import com.quantlime.tradingflow.domain.StockInvestorTrading;
 import com.quantlime.tradingflow.dto.response.StockInvestorTradingResponse;
 import com.quantlime.tradingflow.dto.response.StockInvestorTradingResponse.InstitutionBreakdownResponse;
 import lombok.NoArgsConstructor;
-import org.springframework.lang.Nullable;
+import org.jspecify.annotations.Nullable;
 
 @NoArgsConstructor(access = PRIVATE)
 public final class StockInvestorTradingMapper {

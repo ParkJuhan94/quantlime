@@ -3,7 +3,7 @@ package com.quantlime.videofeed.domain.converter;
 import com.quantlime.videofeed.domain.TelegramFilterConfig;
 import jakarta.persistence.AttributeConverter;
 import jakarta.persistence.Converter;
-import org.springframework.lang.Nullable;
+import org.jspecify.annotations.Nullable;
 import tools.jackson.databind.ObjectMapper;
 
 @Converter

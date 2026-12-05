@@ -4,7 +4,7 @@ import com.quantlime.market.implement.IndexMinuteCandleCollector;
 import com.quantlime.price.cache.MinuteChartCacheStore;
 import com.quantlime.price.dto.response.MinuteChartResponse;
 import lombok.RequiredArgsConstructor;
-import org.springframework.lang.Nullable;
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 
 /**

@@ -2,8 +2,8 @@ package com.quantlime.batch.backtest;
 
 import com.quantlime.batch.common.BatchJobLaunchService;
 import lombok.RequiredArgsConstructor;
+import org.jspecify.annotations.Nullable;
 import org.springframework.batch.core.job.parameters.JobParametersBuilder;
-import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Component;
 
 /**

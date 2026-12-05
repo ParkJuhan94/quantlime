@@ -70,6 +70,8 @@ subprojects {
     dependencies {
         errorprone 'com.google.errorprone:error_prone_core:2.36.0'
         errorprone 'com.uber.nullaway:nullaway:0.12.3'
+        // null 계약 어노테이션(Spring 7에서 org.springframework.lang.Nullable이 deprecated) - 버전은 Boot BOM이 관리
+        implementation 'org.jspecify:jspecify'
         compileOnly 'org.projectlombok:lombok'
         annotationProcessor 'org.projectlombok:lombok'
         testCompileOnly 'org.projectlombok:lombok'

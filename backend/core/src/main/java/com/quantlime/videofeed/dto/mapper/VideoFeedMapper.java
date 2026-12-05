@@ -13,7 +13,7 @@ import com.quantlime.videofeed.dto.response.VideoFeedItemResponse;
 import com.quantlime.videofeed.dto.response.VideoFeedTickerResponse;
 import java.util.List;
 import lombok.NoArgsConstructor;
-import org.springframework.lang.Nullable;
+import org.jspecify.annotations.Nullable;
 
 @NoArgsConstructor(access = PRIVATE)
 public final class VideoFeedMapper {

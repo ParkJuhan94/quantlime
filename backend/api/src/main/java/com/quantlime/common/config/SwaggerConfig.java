@@ -154,6 +154,12 @@ public class SwaggerConfig {
         };
     }
 
+    // springdoc이 ModelConverter 빈을 전역 변환 체인에 등록한다
+    @Bean
+    public JSpecifyNullableModelConverter jSpecifyNullableModelConverter() {
+        return new JSpecifyNullableModelConverter();
+    }
+
     @Bean
     public OperationCustomizer operationCustomizer() {
         return (operation, handlerMethod) -> {

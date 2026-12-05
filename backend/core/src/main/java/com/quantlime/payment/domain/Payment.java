@@ -24,7 +24,7 @@ import java.time.LocalDateTime;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
-import org.springframework.lang.Nullable;
+import org.jspecify.annotations.Nullable;
 import org.springframework.util.Assert;
 
 // 청구 시도 이력. 최초 가입 결제가 실패한 경우(카드 등록은 됐지만 첫

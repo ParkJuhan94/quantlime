@@ -2,7 +2,7 @@ package com.quantlime.backtest.dto.response;
 
 import java.time.LocalDate;
 import java.util.List;
-import org.springframework.lang.Nullable;
+import org.jspecify.annotations.Nullable;
 
 public record BacktestResponse(
     String stockCode,

@@ -5,7 +5,7 @@ import com.quantlime.market.event.PriceRefreshRequestedEvent;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.UUID;
-import org.springframework.lang.Nullable;
+import org.jspecify.annotations.Nullable;
 
 /**
  * {@code price.refresh.requested} 토픽의 Kafka payload. videofeed의 "thin

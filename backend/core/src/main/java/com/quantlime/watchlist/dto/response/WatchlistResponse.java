@@ -1,7 +1,7 @@
 package com.quantlime.watchlist.dto.response;
 
 import java.time.LocalDateTime;
-import org.springframework.lang.Nullable;
+import org.jspecify.annotations.Nullable;
 
 public record WatchlistResponse(
     Long id,
