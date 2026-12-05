@@ -3,12 +3,12 @@ package com.quantlime.event.payment
 import com.quantlime.event.observability.KafkaDltNotifier
 import com.quantlime.payment.service.PaymentService
 import org.slf4j.LoggerFactory
+import org.springframework.kafka.annotation.BackOff
 import org.springframework.kafka.annotation.DltHandler
 import org.springframework.kafka.annotation.KafkaListener
 import org.springframework.kafka.annotation.RetryableTopic
 import org.springframework.kafka.support.KafkaHeaders
 import org.springframework.messaging.handler.annotation.Header
-import org.springframework.retry.annotation.Backoff
 import org.springframework.stereotype.Component
 
 /**
@@ -30,7 +30,7 @@ class PaymentWebhookConsumer(
     private val dltNotifier: KafkaDltNotifier,
 ) {
 
-    @RetryableTopic(attempts = "4", backoff = Backoff(delay = 30_000, multiplier = 3.0, maxDelay = 270_000))
+    @RetryableTopic(attempts = "4", backOff = BackOff(delay = 30_000, multiplier = 3.0, maxDelay = 270_000))
     @KafkaListener(topics = [PaymentTopics.PAYMENT_WEBHOOK_RECEIVED], groupId = "payment-webhook-collector")
     fun onWebhookReceived(message: PaymentWebhookReceivedMessage) {
         paymentService.processWebhookEvent(message.payloadHash, message.payload)

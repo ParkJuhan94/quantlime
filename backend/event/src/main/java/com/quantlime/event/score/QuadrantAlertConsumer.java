@@ -5,12 +5,12 @@ import com.quantlime.event.retry.RetryBackoff;
 import com.quantlime.notification.service.QuadrantChangeAlertService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.kafka.annotation.BackOff;
 import org.springframework.kafka.annotation.DltHandler;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.kafka.annotation.RetryableTopic;
 import org.springframework.kafka.support.KafkaHeaders;
 import org.springframework.messaging.handler.annotation.Header;
-import org.springframework.retry.annotation.Backoff;
 import org.springframework.stereotype.Component;
 
 /**
@@ -26,8 +26,8 @@ public class QuadrantAlertConsumer {
     private final QuadrantChangeAlertService quadrantChangeAlertService;
     private final KafkaDltNotifier dltNotifier;
 
-    @RetryableTopic(attempts = "4", backoff = @Backoff(delayExpression = RetryBackoff.DELAY_MS, multiplierExpression = RetryBackoff.MULTIPLIER,
-        maxDelayExpression = RetryBackoff.MAX_DELAY_MS))
+    @RetryableTopic(attempts = "4", backOff = @BackOff(delayString = RetryBackoff.DELAY_MS, multiplierString = RetryBackoff.MULTIPLIER,
+        maxDelayString = RetryBackoff.MAX_DELAY_MS))
     @KafkaListener(topics = ScoreTopics.QUADRANT_ALERT_REQUESTED, groupId = "quadrant-alert-notifier")
     public void onQuadrantAlertRequested(QuadrantAlertRequestedMessage message) {
         quadrantChangeAlertService.notifyUser(message.userId());

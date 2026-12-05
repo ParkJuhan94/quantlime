@@ -1,7 +1,7 @@
 package com.quantlime.batch.backtest;
 
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.batch.core.SkipListener;
+import org.springframework.batch.core.listener.SkipListener;
 
 /** skip된 종목 코드를 ERROR 로그로 남긴다 - 이력 부족 같은 종목별 실패를 끝난 뒤 추적하기 위함. */
 @Slf4j

@@ -16,10 +16,15 @@ dependencies {
     implementation 'org.jetbrains.kotlin:kotlin-reflect'
 
     implementation 'org.springframework.boot:spring-boot-starter-web'
+    // core 엔티티의 JPA 애너테이션(@GeneratedValue(IDENTITY) 등)을 컴파일러가 읽기 위한 용도 - 없으면 "unknown enum constant"
+    // 경고 2건이 난다(batch 모듈과 같은 처리, 런타임 JPA는 api가 제공한다)
+    compileOnly 'jakarta.persistence:jakarta.persistence-api'
 
     // 영상 피드 파이프라인 이벤트화(2026-09-14) - Kafka Producer/Consumer는
     // 이 모듈이 전담한다(모듈 표 "event: Kafka Producer/Consumer, 이벤트 설정" 참고).
-    implementation 'org.springframework.kafka:spring-kafka'
+    // Boot 4는 자동구성을 기술별 모듈로 나눠, spring-kafka만 있으면 KafkaTemplate·리스너 팩토리·KafkaProperties가
+    // 자동구성되지 않는다 - 자동구성 모듈(spring-boot-kafka)을 포함한 스타터로 바꿨다(2026-12, Boot 4 이전)
+    implementation 'org.springframework.boot:spring-boot-starter-kafka'
     testImplementation 'org.springframework.kafka:spring-kafka-test'
 
     // DLT 관측(2026-09-24) - @DltHandler에서 실패 카운터를 직접 등록한다

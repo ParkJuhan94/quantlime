@@ -27,7 +27,7 @@ import org.skyscreamer.jsonassert.JSONAssert;
 import org.skyscreamer.jsonassert.JSONCompareMode;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.config.BeanDefinition;
-import org.springframework.boot.autoconfigure.kafka.KafkaProperties;
+import org.springframework.boot.kafka.autoconfigure.KafkaProperties;
 import org.springframework.context.annotation.ClassPathScanningCandidateComponentProvider;
 import org.springframework.core.type.filter.AssignableTypeFilter;
 import org.springframework.kafka.support.serializer.ErrorHandlingDeserializer;
@@ -125,9 +125,9 @@ class KafkaMessageContractTest extends ApiTestSupport {
 
     private Object roundTrip(Object message) {
         JsonSerializer<Object> serializer = new JsonSerializer<>();
-        serializer.configure(kafkaProperties.buildProducerProperties(null), false);
+        serializer.configure(kafkaProperties.buildProducerProperties(), false);
         ErrorHandlingDeserializer<Object> deserializer = new ErrorHandlingDeserializer<>();
-        deserializer.configure(kafkaProperties.buildConsumerProperties(null), false);
+        deserializer.configure(kafkaProperties.buildConsumerProperties(), false);
 
         Headers headers = new RecordHeaders();
         byte[] bytes = serializer.serialize("contract-test-topic", headers, message);
@@ -163,7 +163,7 @@ class KafkaMessageContractTest extends ApiTestSupport {
     @DisplayName("[모든 메시지 타입의 와이어 JSON이 골든과 같고, 타입 헤더가 클래스 이름이다]")
     void everyMessageTypeSerializesToGoldenJson() throws Exception {
         JsonSerializer<Object> serializer = new JsonSerializer<>();
-        serializer.configure(kafkaProperties.buildProducerProperties(null), false);
+        serializer.configure(kafkaProperties.buildProducerProperties(), false);
 
         for (GoldenMessage golden : goldenMessages()) {
             // when
@@ -186,7 +186,7 @@ class KafkaMessageContractTest extends ApiTestSupport {
     @DisplayName("[이전 버전이 쓴 골든 메시지(배포 순간 브로커에 남은 메시지)를 지금 설정으로 같은 값으로 읽는다]")
     void everyGoldenMessageDeserializesWithProductionConfig() {
         ErrorHandlingDeserializer<Object> deserializer = new ErrorHandlingDeserializer<>();
-        deserializer.configure(kafkaProperties.buildConsumerProperties(null), false);
+        deserializer.configure(kafkaProperties.buildConsumerProperties(), false);
 
         for (GoldenMessage golden : goldenMessages()) {
             // given - 이전 버전 프로듀서가 남긴 헤더와 바이트

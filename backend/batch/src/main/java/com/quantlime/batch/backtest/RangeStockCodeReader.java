@@ -1,7 +1,7 @@
 package com.quantlime.batch.backtest;
 
 import java.util.List;
-import org.springframework.batch.item.support.AbstractItemCountingItemStreamItemReader;
+import org.springframework.batch.infrastructure.item.support.AbstractItemCountingItemStreamItemReader;
 import org.springframework.lang.Nullable;
 
 /**

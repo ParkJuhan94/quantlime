@@ -19,7 +19,8 @@ dependencies {
     // MarketControllerTest가 UpbitApiClient/UpbitCandle을 쓴다(비트코인 캔들 엔드포인트)
     testImplementation project(':upbit')
 
-    implementation 'org.springframework.boot:spring-boot-starter-web'
+    // Boot 4에서 spring-boot-starter-web은 폐기 예정이고 spring-boot-starter-webmvc로 바뀌었다
+    implementation 'org.springframework.boot:spring-boot-starter-webmvc'
     implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
     implementation 'org.springframework.boot:spring-boot-starter-data-redis'
     implementation 'org.springframework.boot:spring-boot-starter-security'
@@ -37,29 +38,34 @@ dependencies {
     implementation 'io.projectreactor.netty:reactor-netty'
     implementation 'io.netty:netty-all'
 
-    // springdoc 2.8.x가 Boot 3.5(Spring 6.2) 대응 라인이다(2.8.17은 Boot 3.5.13 기준 빌드, 3.x는 Boot 4 전용)
-    implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:2.8.17'
-    // springdoc 2.8.17은 Swagger UI 5.32.2를 번들한다. DOMPurify XSS 패치(5.32.14)를 쓰려고 웹자르만 올린다
-    // (버전은 application.yml의 springdoc.swagger-ui.version과 같이 올릴 것)
+    // springdoc 3.1.x가 Boot 4.1 대응 라인이다(3.1.1은 Boot 4.1.0 기준 빌드, 3.2.x는 Boot 4.2 기준)
+    implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:3.1.1'
+    // springdoc 3.1.1이 번들하는 Swagger UI도 5.32.14다. 웹자르 버전을 명시해 두는 건 이후 springdoc을 올릴 때
+    // application.yml의 springdoc.swagger-ui.version과 어긋나지 않게 하려는 것(둘을 같이 올릴 것)
     implementation 'org.webjars:swagger-ui:5.32.14'
 
     // Hibernate 자체 SQL 로거(show-sql)는 파라미터가 ?로 남고 실행시간이
     // 안 찍혀 datasource-proxy로 대체(파라미터 바인딩 + 실행시간 포함
-    // 완성형 SQL). 1.12.1이 Spring Boot 3.x 호환 버전(README 호환표 기준).
-    implementation 'com.github.gavlyukovskiy:datasource-proxy-spring-boot-starter:1.12.1'
+    // 완성형 SQL). 2.x가 Spring Boot 4 호환 라인(1.12.x는 Boot 3.x).
+    implementation 'com.github.gavlyukovskiy:datasource-proxy-spring-boot-starter:2.1.0'
 
-    runtimeOnly 'me.paulschwarz:spring-dotenv:4.0.0'
+    // Boot 4용은 아티팩트명이 springboot4-dotenv로 바뀌었다(spring-dotenv 4.x는 Boot 3.x 전용)
+    runtimeOnly 'me.paulschwarz:springboot4-dotenv:5.1.0'
 
     // 카프카 통합 테스트(2026-09-30) - 발행→실브로커 전송→컨슈머 소비를
     // 비동기로 검증할 때 폴링 대기가 필요. Thread.sleep 고정 대기 대신
     // 표준 폴링 라이브러리 사용(PaymentWebhookKafkaIntegrationTest 최초 도입).
     testImplementation 'org.awaitility:awaitility:4.2.2'
     testImplementation 'com.tngtech.archunit:archunit-junit5:1.3.0'
+    // Boot 4는 테스트 자동구성을 기술별 test 스타터로 나눴다 - MockMvc(@AutoConfigureMockMvc)
+    testImplementation 'org.springframework.boot:spring-boot-starter-webmvc-test'
 
     // 포이즌 필 통합 테스트(2026-10-01)가 역직렬화 불가 바이트를 브로커에 직접 보내려고
     // kafka-clients 프로듀서를 쓴다 - event 모듈이 spring-kafka를 implementation으로만
     // 선언해 api 테스트 클래스패스로 전이되지 않는다.
     testImplementation 'org.springframework.kafka:spring-kafka'
+    // KafkaMessageContractTest가 실제 설정(KafkaProperties)으로 직렬화기를 만든다 - Boot 4에서 자동구성 모듈로 분리됨
+    testImplementation 'org.springframework.boot:spring-boot-kafka'
 }
 
 tasks.named('bootJar') { enabled = true }

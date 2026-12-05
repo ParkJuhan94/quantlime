@@ -10,14 +10,14 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration;
+import org.springframework.boot.data.redis.autoconfigure.DataRedisAutoConfiguration;
 import org.springframework.context.annotation.Import;
 import org.springframework.data.redis.core.StringRedisTemplate;
 
 // 키 접두사·TTL은 실제 Redis 값으로 확인해야 의미가 있어 RedisLockServiceTest와
 // 같은 방식(Testcontainers Redis)으로 검증한다
 @Tag("integration")
-@Import(RedisAutoConfiguration.class)
+@Import(DataRedisAutoConfiguration.class)
 class RefreshTokenStoreTest extends DataJpaTestSupport {
 
     private static final long REFRESH_VALIDITY_MS = 3_600_000L;

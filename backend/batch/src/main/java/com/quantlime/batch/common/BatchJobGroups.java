@@ -7,7 +7,7 @@ import java.util.Map;
 
 /**
  * 동시에 실행하면 안 되는 Job 묶음. 같은 그룹 안에서는 이름이 다른 Job이어도 하나가 실행 중이면 나머지는 시작할 수 없다 -
- * 예전 백테스트 스케줄러의 Redis 락({@code lock:backtest-weekly})이 하던 역할을 JobExplorer 검사로 대신한다.
+ * 예전 백테스트 스케줄러의 Redis 락({@code lock:backtest-weekly})이 하던 역할을 JobRepository의 실행 중 Job 조회로 대신한다.
  * 그룹에 없는 Job은 자기 자신하고만 배제된다.
  */
 final class BatchJobGroups {

@@ -12,16 +12,16 @@ import java.util.List;
 import java.util.function.Predicate;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.batch.core.Job;
-import org.springframework.batch.core.Step;
 import org.springframework.batch.core.configuration.annotation.StepScope;
+import org.springframework.batch.core.job.Job;
 import org.springframework.batch.core.job.builder.JobBuilder;
 import org.springframework.batch.core.repository.JobRepository;
+import org.springframework.batch.core.step.Step;
 import org.springframework.batch.core.step.builder.StepBuilder;
 import org.springframework.batch.core.step.tasklet.Tasklet;
-import org.springframework.batch.item.ItemWriter;
-import org.springframework.batch.repeat.RepeatStatus;
-import org.springframework.batch.support.transaction.ResourcelessTransactionManager;
+import org.springframework.batch.infrastructure.item.ItemWriter;
+import org.springframework.batch.infrastructure.repeat.RepeatStatus;
+import org.springframework.batch.infrastructure.support.transaction.ResourcelessTransactionManager;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -105,6 +105,9 @@ public class ScoreRebuildJobConfig {
             codes -> scoreService.recalculateOverseasScoresChunk(codes));
     }
 
+    // Batch 6에서 chunk(int, PlatformTransactionManager)는 폐기 예정이다. 대체 API(chunk(int))는 새 청크 구현(ChunkOrientedStep)으로
+    // skip/retry 처리가 바뀌므로, 운영 데이터를 다루는 이 Step은 Boot 4 이전과 분리해 별도 PR에서 옮긴다(2026-12)
+    @SuppressWarnings("removal")
     private Step recalcStep(String stepName, Predicate<Stock> marketFilter, ChunkRecalculator recalculator) {
         ListedStockCodeReader reader = new ListedStockCodeReader(stepName + "Reader",
             () -> stockMasterService.getAllListedStocks().stream()

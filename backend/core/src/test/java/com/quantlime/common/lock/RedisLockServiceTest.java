@@ -11,7 +11,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration;
+import org.springframework.boot.data.redis.autoconfigure.DataRedisAutoConfiguration;
 import org.springframework.context.annotation.Import;
 import org.springframework.data.redis.core.StringRedisTemplate;
 
@@ -22,7 +22,7 @@ import org.springframework.data.redis.core.StringRedisTemplate;
 // 실제 빈으로 검증해야 하는 이유: 락 해제가 Lua CAS 스크립트로 Redis
 // 서버에서 직접 평가되므로 Mockito로는 그 동작 자체를 재현할 수 없다).
 @Tag("integration")
-@Import({RedisAutoConfiguration.class, RedisLockService.class})
+@Import({DataRedisAutoConfiguration.class, RedisLockService.class})
 class RedisLockServiceTest extends DataJpaTestSupport {
 
     @Autowired

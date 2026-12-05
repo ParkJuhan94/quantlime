@@ -7,7 +7,9 @@ dependencies {
     // 배치 실패 알림(BatchFailureNotifier)이 SlackWebhookClient를 직접 쓴다 - core가 slack을 implementation으로만 선언해 전이되지 않는다
     implementation project(':slack')
 
-    implementation 'org.springframework.boot:spring-boot-starter-batch'
+    // Boot 4의 spring-boot-starter-batch는 DB 없이(메모리) 메타데이터를 둔다 - 그대로 쓰면 실행 이력·restart가
+    // DB에 남지 않으므로 JDBC 잡 리포지토리를 쓰는 batch-jdbc 스타터로 바꿨다(2026-12, Boot 4 이전)
+    implementation 'org.springframework.boot:spring-boot-starter-batch-jdbc'
     // 메타 테이블 검사(JdbcTemplate)와 DataSource
     implementation 'org.springframework.boot:spring-boot-starter-jdbc'
     // core 엔티티(Stock)의 JPA 애너테이션을 컴파일러가 읽기 위한 용도 - 런타임 JPA는 api가 제공한다

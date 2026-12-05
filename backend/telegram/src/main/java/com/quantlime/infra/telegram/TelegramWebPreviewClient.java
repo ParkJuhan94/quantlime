@@ -10,6 +10,7 @@ import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import lombok.RequiredArgsConstructor;
@@ -72,7 +73,8 @@ public class TelegramWebPreviewClient {
                 // ?after= 커서 요청은 "새 글 없음"이 정상 결과라 빈 목록이어도
                 // 구조 이상으로 취급하지 않는다 - 그 외(최신/과거 페이지 요청)는
                 // 항상 내용이 있어야 정상이라 방어적으로 검증한다.
-                return parsePage(html, afterMessageId == null);
+                // RestClient body()는 빈 본문이면 null이다(Spring 7부터 @Nullable 표기) - 파서에서 실패하던 것을 이유와 함께 명시한다
+                return parsePage(Objects.requireNonNull(html, "웹 프리뷰 응답 본문이 비어 있습니다"), afterMessageId == null);
             },
             IllegalStateException.class,
             TelegramApiErrorCode.PREVIEW_PARSE_FAILED);

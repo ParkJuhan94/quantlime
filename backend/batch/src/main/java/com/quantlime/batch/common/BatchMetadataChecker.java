@@ -23,7 +23,8 @@ public class BatchMetadataChecker {
     static final List<String> REQUIRED_TABLES = List.of(
         "BATCH_JOB_INSTANCE", "BATCH_JOB_EXECUTION", "BATCH_JOB_EXECUTION_PARAMS",
         "BATCH_JOB_EXECUTION_CONTEXT", "BATCH_STEP_EXECUTION", "BATCH_STEP_EXECUTION_CONTEXT",
-        "BATCH_JOB_SEQ", "BATCH_JOB_EXECUTION_SEQ", "BATCH_STEP_EXECUTION_SEQ");
+        // Spring Batch 6에서 BATCH_JOB_SEQ가 BATCH_JOB_INSTANCE_SEQ로 바뀌었다(batch/schema-mysql.sql이 기동 때 이름을 옮긴다)
+        "BATCH_JOB_INSTANCE_SEQ", "BATCH_JOB_EXECUTION_SEQ", "BATCH_STEP_EXECUTION_SEQ");
 
     private final JdbcTemplate jdbcTemplate;
     private final AtomicInteger missingCount = new AtomicInteger();

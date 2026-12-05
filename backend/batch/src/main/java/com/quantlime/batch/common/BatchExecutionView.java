@@ -2,8 +2,9 @@ package com.quantlime.batch.common;
 
 import java.time.LocalDateTime;
 import java.util.List;
-import org.springframework.batch.core.JobExecution;
-import org.springframework.batch.core.StepExecution;
+import org.springframework.batch.core.job.JobExecution;
+import org.springframework.batch.core.step.StepExecution;
+import org.springframework.lang.Nullable;
 
 /**
  * 배치 실행 상태 조회 응답 - Step별 읽기/쓰기/skip 수로 어디까지 진행됐는지 보여준다. 최근 실행 목록은 파티션이 많은 Job의 응답이
@@ -19,8 +20,8 @@ public record BatchExecutionView(
     String exitDescription,
     // 시작 직전(STARTING)에는 startTime이 비어 있어 목록 정렬·표시에 쓰는 기준 시각이다
     LocalDateTime createTime,
-    LocalDateTime startTime,
-    LocalDateTime endTime,
+    @Nullable LocalDateTime startTime,
+    @Nullable LocalDateTime endTime,
     List<StepView> steps) {
 
     public record StepView(String name, String status, long readCount, long writeCount, long skipCount,

@@ -5,10 +5,10 @@ import com.quantlime.event.retry.RetryBackoff;
 import com.quantlime.videofeed.service.TranscriptProcessingService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.kafka.annotation.BackOff;
 import org.springframework.kafka.annotation.DltHandler;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.kafka.annotation.RetryableTopic;
-import org.springframework.retry.annotation.Backoff;
 import org.springframework.stereotype.Component;
 
 /**
@@ -29,8 +29,8 @@ public class TranscriptRequestConsumer {
     private final TranscriptProcessingService transcriptProcessingService;
     private final KafkaDltNotifier dltNotifier;
 
-    @RetryableTopic(attempts = "4", backoff = @Backoff(delayExpression = RetryBackoff.DELAY_MS, multiplierExpression = RetryBackoff.MULTIPLIER,
-        maxDelayExpression = RetryBackoff.MAX_DELAY_MS))
+    @RetryableTopic(attempts = "4", backOff = @BackOff(delayString = RetryBackoff.DELAY_MS, multiplierString = RetryBackoff.MULTIPLIER,
+        maxDelayString = RetryBackoff.MAX_DELAY_MS))
     @KafkaListener(topics = VideoFeedTopics.VIDEO_SELECTED, groupId = "transcript-collector")
     public void onVideoSelected(VideoSelectedMessage message) {
         transcriptProcessingService.processVideo(message.videoId());

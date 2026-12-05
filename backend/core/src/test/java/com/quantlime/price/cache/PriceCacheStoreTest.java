@@ -61,7 +61,7 @@ class PriceCacheStoreTest {
         org.mockito.Mockito.doAnswer(invocation -> {
             savedJson[0] = invocation.getArgument(1);
             return null;
-        }).when(valueOperations).set(anyString(), anyString(), any());
+        }).when(valueOperations).set(anyString(), anyString(), any(Duration.class));
         priceCacheStore.save(snapshot);
         given(valueOperations.get(anyString())).willReturn(savedJson[0]);
 
