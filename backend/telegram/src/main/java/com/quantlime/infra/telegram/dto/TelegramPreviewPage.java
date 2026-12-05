@@ -1,7 +1,7 @@
 package com.quantlime.infra.telegram.dto;
 
 import java.util.List;
-import org.springframework.lang.Nullable;
+import org.jspecify.annotations.Nullable;
 
 public record TelegramPreviewPage(
     @Nullable String channelTitle,

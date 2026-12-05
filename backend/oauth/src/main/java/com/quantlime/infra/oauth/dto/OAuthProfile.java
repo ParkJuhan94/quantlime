@@ -1,6 +1,6 @@
 package com.quantlime.infra.oauth.dto;
 
-import org.springframework.lang.Nullable;
+import org.jspecify.annotations.Nullable;
 
 public record OAuthProfile(
     String provider,

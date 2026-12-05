@@ -4,7 +4,7 @@ import com.quantlime.event.envelope.DomainEventEnvelope;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.UUID;
-import org.springframework.lang.Nullable;
+import org.jspecify.annotations.Nullable;
 
 /**
  * {@code subscription.renewal.due} 토픽의 payload - videofeed와 동일한

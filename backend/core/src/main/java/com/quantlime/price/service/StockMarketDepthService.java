@@ -12,7 +12,7 @@ import com.quantlime.price.dto.response.TradeResponse;
 import com.quantlime.stock.service.StockMasterService;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
-import org.springframework.lang.Nullable;
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 
 /**

@@ -24,7 +24,7 @@ import java.time.LocalDate;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
-import org.springframework.lang.Nullable;
+import org.jspecify.annotations.Nullable;
 import org.springframework.util.Assert;
 
 // 사용자 1명당 구독 1건(row)만 유지한다 - 갱신/해지/재구독은 새 row를

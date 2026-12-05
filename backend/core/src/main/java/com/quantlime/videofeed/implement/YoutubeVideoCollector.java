@@ -14,7 +14,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
-import org.springframework.lang.Nullable;
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;
 
 /**
@@ -111,7 +111,7 @@ public class YoutubeVideoCollector {
         return detailsById;
     }
 
-    private CollectedVideo toCollectedVideo(PlaylistItemRef ref, @Nullable YoutubeVideosResponse.Item details) {
+    private CollectedVideo toCollectedVideo(PlaylistItemRef ref, YoutubeVideosResponse.@Nullable Item details) {
         // 라이브 방송 중이거나 예정된 프리미어처럼 아직 러닝타임이 확정되지
         // 않은 영상은 contentDetails.duration 자체가 비어 온다(Duration.parse가
         // null을 그대로 던지면 스트림 처리 중 예외가 터져 그 배치 전체가

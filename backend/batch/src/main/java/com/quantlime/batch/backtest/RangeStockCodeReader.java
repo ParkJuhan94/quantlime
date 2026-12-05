@@ -1,8 +1,8 @@
 package com.quantlime.batch.backtest;
 
 import java.util.List;
+import org.jspecify.annotations.Nullable;
 import org.springframework.batch.infrastructure.item.support.AbstractItemCountingItemStreamItemReader;
-import org.springframework.lang.Nullable;
 
 /**
  * 유니버스 종목 코드 목록의 [start, end) 구간을 순서대로 한 건씩 읽는다. 목록 순서는 데이터셋 준비 Step이 정한 것(거래대금

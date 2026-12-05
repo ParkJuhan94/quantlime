@@ -16,7 +16,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
-import org.springframework.lang.Nullable;
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;
 
 /**
@@ -71,7 +71,7 @@ public class YoutubeMetadataCollector {
     }
 
     @Nullable
-    private BigDecimal toVelocity(YoutubePlaylistItemsResponse.Item item, @Nullable YoutubeVideosResponse.Item details) {
+    private BigDecimal toVelocity(YoutubePlaylistItemsResponse.Item item, YoutubeVideosResponse.@Nullable Item details) {
         if (details == null || details.statistics() == null || details.statistics().viewCount() == null) {
             return null;
         }

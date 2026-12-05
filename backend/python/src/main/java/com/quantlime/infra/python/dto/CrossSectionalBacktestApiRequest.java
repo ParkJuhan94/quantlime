@@ -3,7 +3,7 @@ package com.quantlime.infra.python.dto;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.quantlime.infra.python.dto.BacktestApiRequest.OhlcvApiItem;
 import java.util.List;
-import org.springframework.lang.Nullable;
+import org.jspecify.annotations.Nullable;
 
 // (축, horizon) 하나당 1건씩 호출한다 - 500종목 규모에서 8개 조합을 한
 // 호출에 몰아넣으면 PythonEngineClient read timeout(60초)을 넘긴다는 게

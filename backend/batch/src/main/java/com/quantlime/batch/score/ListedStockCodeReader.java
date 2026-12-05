@@ -2,8 +2,8 @@ package com.quantlime.batch.score;
 
 import java.util.List;
 import java.util.function.Supplier;
+import org.jspecify.annotations.Nullable;
 import org.springframework.batch.infrastructure.item.support.AbstractItemCountingItemStreamItemReader;
-import org.springframework.lang.Nullable;
 
 /**
  * 상장 종목 코드를 정렬된 순서로 한 건씩 읽는다. 읽은 위치는 부모 클래스가 ExecutionContext에 저장하므로

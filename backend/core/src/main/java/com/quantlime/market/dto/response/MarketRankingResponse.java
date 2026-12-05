@@ -1,6 +1,6 @@
 package com.quantlime.market.dto.response;
 
-import org.springframework.lang.Nullable;
+import org.jspecify.annotations.Nullable;
 
 /**
  * {@code currency}/{@code tradingVolume}/{@code tradingAmount}는 2026-07-29

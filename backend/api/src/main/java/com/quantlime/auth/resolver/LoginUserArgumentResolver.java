@@ -2,8 +2,8 @@ package com.quantlime.auth.resolver;
 
 import com.quantlime.auth.exception.AuthErrorCode;
 import com.quantlime.common.exception.UnauthorizedException;
+import org.jspecify.annotations.Nullable;
 import org.springframework.core.MethodParameter;
-import org.springframework.lang.Nullable;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;

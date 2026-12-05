@@ -1,6 +1,6 @@
 package com.quantlime.price.dto.response;
 
-import org.springframework.lang.Nullable;
+import org.jspecify.annotations.Nullable;
 
 public record TradeResponse(
     @Nullable Double price,

@@ -2,9 +2,9 @@ package com.quantlime.batch.common;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import org.jspecify.annotations.Nullable;
 import org.springframework.batch.core.job.JobExecution;
 import org.springframework.batch.core.step.StepExecution;
-import org.springframework.lang.Nullable;
 
 /**
  * 배치 실행 상태 조회 응답 - Step별 읽기/쓰기/skip 수로 어디까지 진행됐는지 보여준다. 최근 실행 목록은 파티션이 많은 Job의 응답이

@@ -32,7 +32,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.lang.Nullable;
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;
 
 /**
@@ -301,8 +301,7 @@ public class MarketIndexCache {
      * 종가를 아직 못 구했으면(백필 전 등) 등락률만 null로 두고 현재가는
      * 그대로 보여준다(값을 꾸며내지 않음).
      */
-    @Nullable
-    private MarketIndexResponse.IndexQuote fetchIndexQuote(String indexCode, Map<String, String> prices) {
+    private MarketIndexResponse.@Nullable IndexQuote fetchIndexQuote(String indexCode, Map<String, String> prices) {
         String lastPrice = prices.get(indexCode);
         if (lastPrice == null) {
             log.warn("Toss 응답에 국내 지수 현재가 없음, 예시 데이터로 폴백: indexCode={}", indexCode);
@@ -325,8 +324,7 @@ public class MarketIndexCache {
      * ETF인 경우 지수 엔드포인트가 아니라 종목 엔드포인트를 쓴다. 미국
      * 시장이라 정규장 마감 중엔 overMarketPriceInfo로 프리/애프터마켓
      * 시세가 함께 온다(실제 호출로 확인).  */
-    @Nullable
-    private MarketIndexResponse.IndexQuote fetchWorldIndexQuote(OverseasIndexCode code) {
+    private MarketIndexResponse.@Nullable IndexQuote fetchWorldIndexQuote(OverseasIndexCode code) {
         try {
             NaverIndexBasicResponse basic = code.isEtf()
                 ? naverFinanceApiClient.getWorldStockBasic(code.getReutersCode())

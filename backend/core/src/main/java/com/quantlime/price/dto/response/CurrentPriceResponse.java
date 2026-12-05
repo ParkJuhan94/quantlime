@@ -1,6 +1,6 @@
 package com.quantlime.price.dto.response;
 
-import org.springframework.lang.Nullable;
+import org.jspecify.annotations.Nullable;
 
 /**
  * {@code price}는 2026-07-29 해외(USD) 실시간가 지원을 위해 Long에서

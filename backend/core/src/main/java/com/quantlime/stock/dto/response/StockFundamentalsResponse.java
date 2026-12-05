@@ -1,6 +1,6 @@
 package com.quantlime.stock.dto.response;
 
-import org.springframework.lang.Nullable;
+import org.jspecify.annotations.Nullable;
 
 /**
  * 시총/PER/PBR/PSR/부채비율 등 밸류에이션 지표. 네이버 금융 비공식 API
