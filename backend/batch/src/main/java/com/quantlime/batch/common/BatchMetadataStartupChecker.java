@@ -7,10 +7,9 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.batch.core.BatchStatus;
 import org.springframework.batch.core.ExitStatus;
-import org.springframework.batch.core.JobExecution;
-import org.springframework.batch.core.StepExecution;
-import org.springframework.batch.core.explore.JobExplorer;
+import org.springframework.batch.core.job.JobExecution;
 import org.springframework.batch.core.repository.JobRepository;
+import org.springframework.batch.core.step.StepExecution;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
@@ -30,7 +29,6 @@ import org.springframework.stereotype.Component;
 public class BatchMetadataStartupChecker {
 
     private final BatchMetadataChecker metadataChecker;
-    private final JobExplorer jobExplorer;
     private final JobRepository jobRepository;
     private final Clock clock;
     private final BatchFailureNotifier failureNotifier;
@@ -42,8 +40,9 @@ public class BatchMetadataStartupChecker {
             log.error("배치 메타 테이블 누락 - Job 실행이 거부됩니다: missing={}", missing);
             return;
         }
-        for (String jobName : jobExplorer.getJobNames()) {
-            for (JobExecution execution : jobExplorer.findRunningJobExecutions(jobName)) {
+        // Spring Batch 6에서 JobExplorer가 폐기되고 조회 메서드가 JobRepository로 합쳐졌다
+        for (String jobName : jobRepository.getJobNames()) {
+            for (JobExecution execution : jobRepository.findRunningJobExecutions(jobName)) {
                 markFailed(execution);
             }
         }

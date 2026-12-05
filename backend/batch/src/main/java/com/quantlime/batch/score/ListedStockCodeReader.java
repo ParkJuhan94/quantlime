@@ -2,7 +2,7 @@ package com.quantlime.batch.score;
 
 import java.util.List;
 import java.util.function.Supplier;
-import org.springframework.batch.item.support.AbstractItemCountingItemStreamItemReader;
+import org.springframework.batch.infrastructure.item.support.AbstractItemCountingItemStreamItemReader;
 import org.springframework.lang.Nullable;
 
 /**

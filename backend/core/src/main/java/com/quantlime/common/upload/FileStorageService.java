@@ -9,6 +9,7 @@ import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -60,7 +61,7 @@ public class FileStorageService {
         }
     }
 
-    private String extractExtension(String originalFilename) {
+    private String extractExtension(@Nullable String originalFilename) {
         if (originalFilename == null || !originalFilename.contains(".")) {
             return "";
         }

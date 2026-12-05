@@ -11,13 +11,13 @@ import java.util.List;
 import java.util.Map;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.batch.core.BatchStatus;
-import org.springframework.batch.core.Job;
-import org.springframework.batch.core.JobExecution;
-import org.springframework.batch.core.JobInstance;
-import org.springframework.batch.core.JobParameters;
-import org.springframework.batch.core.JobParametersBuilder;
-import org.springframework.batch.core.explore.JobExplorer;
-import org.springframework.batch.core.launch.support.TaskExecutorJobLauncher;
+import org.springframework.batch.core.configuration.support.MapJobRegistry;
+import org.springframework.batch.core.job.Job;
+import org.springframework.batch.core.job.JobExecution;
+import org.springframework.batch.core.job.JobInstance;
+import org.springframework.batch.core.job.parameters.JobParameters;
+import org.springframework.batch.core.job.parameters.JobParametersBuilder;
+import org.springframework.batch.core.launch.support.TaskExecutorJobOperator;
 import org.springframework.batch.core.repository.JobRepository;
 import org.springframework.core.task.SimpleAsyncTaskExecutor;
 import org.springframework.stereotype.Service;
@@ -26,36 +26,52 @@ import org.springframework.stereotype.Service;
  * 배치 Job을 비동기로 시작/재시작한다. 호출자(관리자 API)는 executionId만 받아 바로 돌아가고 진행 상황은 조회 API로 본다 -
  * 스코어 재구성은 1.5시간이 걸려 요청 하나로 붙잡을 수 없다.
  *
- * <p>같은 이름의 Job이 이미 실행 중이면 파라미터가 달라도 시작하지 않는다. Boot가 만드는 기본 JobLauncher 대신 전용
- * 비동기 런처를 이 클래스 안에서만 쓴다 - 런처나 Executor를 빈으로 등록하면 Boot의 기본 자동 구성(applicationTaskExecutor,
- * jobLauncher)이 물러나 다른 곳의 동작이 바뀐다.
+ * <p>같은 이름의 Job이 이미 실행 중이면 파라미터가 달라도 시작하지 않는다. Boot가 만드는 기본 JobOperator 대신 전용
+ * 비동기 오퍼레이터를 이 클래스 안에서만 쓴다 - 오퍼레이터나 Executor를 빈으로 등록하면 Boot의 기본 자동 구성
+ * (applicationTaskExecutor, jobOperator)이 물러나 다른 곳의 동작이 바뀐다. Spring Batch 6에서 JobLauncher·JobExplorer가
+ * 폐기돼 시작은 JobOperator, 조회는 JobRepository로 옮겼다(2026-12, Boot 4 이전).
  */
 @Slf4j
 @Service
 public class BatchJobLaunchService {
 
-    private final JobExplorer jobExplorer;
+    private final JobRepository jobRepository;
     private static final int MAX_RECENT_EXECUTIONS = 50;
 
     private final Map<String, Job> jobsByName = new HashMap<>();
     private final BatchMetadataChecker metadataChecker;
     private final Clock clock;
-    private final TaskExecutorJobLauncher jobLauncher;
+    private final TaskExecutorJobOperator jobOperator;
 
-    public BatchJobLaunchService(JobRepository jobRepository, JobExplorer jobExplorer, List<Job> jobs,
+    public BatchJobLaunchService(JobRepository jobRepository, List<Job> jobs,
                                  BatchMetadataChecker metadataChecker, Clock clock) {
-        this.jobExplorer = jobExplorer;
+        this.jobRepository = jobRepository;
         jobs.forEach(job -> jobsByName.put(job.getName(), job));
         this.metadataChecker = metadataChecker;
         this.clock = clock;
-        this.jobLauncher = new TaskExecutorJobLauncher();
-        this.jobLauncher.setJobRepository(jobRepository);
-        this.jobLauncher.setTaskExecutor(new SimpleAsyncTaskExecutor("batch-launcher-"));
+        this.jobOperator = new TaskExecutorJobOperator();
+        this.jobOperator.setJobRepository(jobRepository);
+        // Batch 6의 JobOperator는 JobRegistry가 필수다. start(Job, ...)로 Job을 직접 넘기므로 조회에는 쓰이지 않지만,
+        // 빈으로 등록하지 않는 원칙(위 클래스 주석)을 지키려고 이 클래스의 Job들로 채운 전용 레지스트리를 준다
+        this.jobOperator.setJobRegistry(registryOf(jobs));
+        this.jobOperator.setTaskExecutor(new SimpleAsyncTaskExecutor("batch-launcher-"));
         try {
-            this.jobLauncher.afterPropertiesSet();
+            this.jobOperator.afterPropertiesSet();
         } catch (Exception e) {
             throw new IllegalStateException("배치 런처 초기화 실패", e);
         }
+    }
+
+    private static MapJobRegistry registryOf(List<Job> jobs) {
+        MapJobRegistry registry = new MapJobRegistry();
+        try {
+            for (Job job : jobs) {
+                registry.register(job);
+            }
+        } catch (Exception e) {
+            throw new IllegalStateException("배치 Job 레지스트리 초기화 실패", e);
+        }
+        return registry;
     }
 
     /** from 이후 스코어를 지우고 전종목을 다시 계산하는 Job을 시작한다. 항상 새 JobInstance다. */
@@ -105,8 +121,8 @@ public class BatchJobLaunchService {
         int size = Math.max(1, Math.min(limit, MAX_RECENT_EXECUTIONS));
         List<JobExecution> executions = new ArrayList<>();
         for (String jobName : jobsByName.keySet()) {
-            for (JobInstance instance : jobExplorer.getJobInstances(jobName, 0, size)) {
-                executions.addAll(jobExplorer.getJobExecutions(instance));
+            for (JobInstance instance : jobRepository.getJobInstances(jobName, 0, size)) {
+                executions.addAll(jobRepository.getJobExecutions(instance));
             }
         }
         return executions.stream()
@@ -117,7 +133,7 @@ public class BatchJobLaunchService {
     }
 
     private JobExecution requireExecution(long executionId) {
-        JobExecution execution = jobExplorer.getJobExecution(executionId);
+        JobExecution execution = jobRepository.getJobExecution(executionId);
         if (execution == null) {
             throw new NotFoundException(BatchErrorCode.NOT_FOUND_EXECUTION);
         }
@@ -135,7 +151,7 @@ public class BatchJobLaunchService {
     private void guardLaunchable(String jobName) {
         metadataChecker.requireComplete();
         for (String exclusive : BatchJobGroups.exclusiveWith(jobName)) {
-            if (!jobExplorer.findRunningJobExecutions(exclusive).isEmpty()) {
+            if (!jobRepository.findRunningJobExecutions(exclusive).isEmpty()) {
                 throw new BatchLaunchRejectedException(
                     "이미 실행 중인 배치가 있습니다: running=%s, requested=%s".formatted(exclusive, jobName));
             }
@@ -144,7 +160,8 @@ public class BatchJobLaunchService {
 
     private long run(Job job, JobParameters parameters) {
         try {
-            JobExecution execution = jobLauncher.run(job, parameters);
+            // start(Job, JobParameters)는 폐기된 JobLauncher.run과 같다 - 같은 파라미터의 FAILED/STOPPED 인스턴스면 이어서 실행한다
+            JobExecution execution = jobOperator.start(job, parameters);
             log.info("배치 Job 시작: jobName={}, executionId={}", job.getName(), execution.getId());
             return execution.getId();
         } catch (Exception e) {

@@ -53,6 +53,8 @@ public abstract class BatchIntegrationTestSupport {
         registry.add("spring.datasource.username", MYSQL::getUsername);
         registry.add("spring.datasource.password", MYSQL::getPassword);
         registry.add("spring.batch.jdbc.initialize-schema", () -> "always");
+        // 운영(application.yml)과 같은 스키마 스크립트 - Batch 6 시퀀스 이름 변경(RENAME)을 포함한다
+        registry.add("spring.batch.jdbc.schema", () -> "classpath:batch/schema-mysql.sql");
         registry.add("spring.batch.job.enabled", () -> "false");
     }
 

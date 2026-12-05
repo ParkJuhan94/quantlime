@@ -32,7 +32,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.orm.jpa.TestEntityManager;
+import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
 
 // VideoRetentionServiceTest와 동일한 이유(실제 여러 테이블에 걸친 삭제 검증)로
 // 격리된 Testcontainers MySQL(DataJpaTestSupport)에서 실제 DELETE까지 확인한다.

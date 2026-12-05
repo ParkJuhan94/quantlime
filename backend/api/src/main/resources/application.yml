@@ -1,6 +1,11 @@
 spring:
   application:
     name: quantlime
+  # Boot 4는 Jackson 3가 기본이지만 Jackson 3 이전은 별도 PR로 미뤘다(2026-12) - Jackson 3를 클래스패스에서 빼고
+  # (루트 build.gradle) API 응답 변환기를 Jackson 2로 명시해 3.5.16과 같은 JSON을 낸다. Jackson 3 이전 때 이 줄도 지운다.
+  http:
+    converters:
+      preferred-json-mapper: jackson2
   profiles:
     active: dev
   datasource:
@@ -33,6 +38,10 @@ spring:
       enabled: false
     jdbc:
       initialize-schema: always
+      # Batch 6의 BATCH_JOB_SEQ → BATCH_JOB_INSTANCE_SEQ 이름 변경을 기동 때 처리하는 스크립트(맨 앞 RENAME + 6.0 표준
+      # 스키마). continue-on-error(기본 true)로 실패한 문장을 건너뛰어 멱등해지므로 함께 명시한다 - 경위는 스크립트 머리말 참고
+      schema: classpath:batch/schema-mysql.sql
+      continue-on-error: true
   data:
     redis:
       host: ${REDIS_HOST:localhost}

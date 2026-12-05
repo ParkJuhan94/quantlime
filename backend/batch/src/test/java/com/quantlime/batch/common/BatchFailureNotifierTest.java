@@ -18,10 +18,10 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.batch.core.BatchStatus;
 import org.springframework.batch.core.ExitStatus;
-import org.springframework.batch.core.JobExecution;
-import org.springframework.batch.core.JobInstance;
-import org.springframework.batch.core.JobParameters;
-import org.springframework.batch.core.StepExecution;
+import org.springframework.batch.core.job.JobExecution;
+import org.springframework.batch.core.job.JobInstance;
+import org.springframework.batch.core.job.parameters.JobParameters;
+import org.springframework.batch.core.step.StepExecution;
 
 @Tag("unit")
 @ExtendWith(MockitoExtension.class)
@@ -34,7 +34,7 @@ class BatchFailureNotifierTest {
     private BatchFailureNotifier notifier;
 
     private JobExecution execution(BatchStatus status, BatchStatus stepStatus) {
-        JobExecution execution = new JobExecution(new JobInstance(1L, "backtestWeeklyJob"), 9L, new JobParameters());
+        JobExecution execution = new JobExecution(9L, new JobInstance(1L, "backtestWeeklyJob"), new JobParameters());
         execution.setStatus(status);
         StepExecution step = new StepExecution("backtestUniverseWorkerStep:universe1", execution);
         step.setStatus(stepStatus);

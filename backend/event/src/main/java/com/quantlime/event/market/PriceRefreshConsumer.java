@@ -7,10 +7,10 @@ import com.quantlime.market.service.PriceRefreshBatchGate;
 import com.quantlime.score.domain.PeerGroup;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.kafka.annotation.BackOff;
 import org.springframework.kafka.annotation.DltHandler;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.kafka.annotation.RetryableTopic;
-import org.springframework.retry.annotation.Backoff;
 import org.springframework.stereotype.Component;
 
 /**
@@ -62,8 +62,8 @@ public class PriceRefreshConsumer {
     private final PriceRefreshBatchGate priceRefreshBatchGate;
     private final KafkaDltNotifier dltNotifier;
 
-    @RetryableTopic(attempts = "4", backoff = @Backoff(delayExpression = RetryBackoff.DELAY_MS, multiplierExpression = RetryBackoff.MULTIPLIER,
-        maxDelayExpression = RetryBackoff.MAX_DELAY_MS))
+    @RetryableTopic(attempts = "4", backOff = @BackOff(delayString = RetryBackoff.DELAY_MS, multiplierString = RetryBackoff.MULTIPLIER,
+        maxDelayString = RetryBackoff.MAX_DELAY_MS))
     @KafkaListener(topics = MarketTopics.PRICE_REFRESH_REQUESTED, groupId = "price-refresh-collector",
         concurrency = "1", properties = {"max.poll.records=20", "max.poll.interval.ms=600000"})
     public void onPriceRefreshRequested(PriceRefreshRequestedMessage message) {

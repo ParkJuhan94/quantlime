@@ -8,14 +8,14 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration;
+import org.springframework.boot.data.redis.autoconfigure.DataRedisAutoConfiguration;
 import org.springframework.context.annotation.Import;
 import org.springframework.data.redis.core.StringRedisTemplate;
 
 // SETNX 원자성과 TTL은 Redis 서버가 보장하는 동작이라 Mockito로는 재현할 수 없다 -
 // RedisLockServiceTest와 동일하게 TestContainerSupport의 실제 Redis 컨테이너로 검증한다
 @Tag("integration")
-@Import({RedisAutoConfiguration.class, PaymentWebhookDedupStore.class})
+@Import({DataRedisAutoConfiguration.class, PaymentWebhookDedupStore.class})
 class PaymentWebhookDedupStoreTest extends DataJpaTestSupport {
 
     @Autowired

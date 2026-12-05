@@ -10,7 +10,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration;
+import org.springframework.boot.data.redis.autoconfigure.DataRedisAutoConfiguration;
 import org.springframework.context.annotation.Import;
 import org.springframework.data.redis.core.StringRedisTemplate;
 
@@ -20,7 +20,7 @@ import org.springframework.data.redis.core.StringRedisTemplate;
  * PaymentWebhookDedupStoreTest}와 동일하게 TestContainerSupport의 실제 Redis로 검증한다.
  */
 @Tag("integration")
-@Import({RedisAutoConfiguration.class, PriceRefreshBatchGate.class})
+@Import({DataRedisAutoConfiguration.class, PriceRefreshBatchGate.class})
 class PriceRefreshBatchGateTest extends DataJpaTestSupport {
 
     // 첫 확인에서 끝나지 않으면 대기 없이 곧바로 false를 반환하게 하는 값(폴링 간격 2초를 기다리지 않는다).

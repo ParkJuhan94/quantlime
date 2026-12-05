@@ -78,6 +78,9 @@ public class PriceCacheStore {
         }
         try {
             redisTemplate.executePipelined(new SessionCallback<Object>() {
+                // executePipelined 콜백은 null을 돌려줘야 한다(결과는 파이프라인이 모은다). Spring Data Redis 4가 반환값을
+                // non-null로 표기해 NullAway가 경고하므로 이 메서드만 끈다(2026-12, Boot 4 이전)
+                @SuppressWarnings("NullAway")
                 @Override
     @Nullable
                 public Object execute(RedisOperations operations) {
@@ -143,6 +146,8 @@ public class PriceCacheStore {
         List<Object> rawResults;
         try {
             rawResults = redisTemplate.executePipelined(new SessionCallback<Object>() {
+                // executePipelined 콜백은 null을 돌려줘야 한다 - 위 saveAll과 같은 이유
+                @SuppressWarnings("NullAway")
                 @Override
     @Nullable
                 public Object execute(RedisOperations operations) {

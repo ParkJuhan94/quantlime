@@ -10,6 +10,7 @@ import java.io.UncheckedIOException;
 import java.nio.charset.Charset;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
@@ -52,7 +53,8 @@ public class KisOverseasStockMasterClient {
                     .uri("/common/master/{code}mst.cod.zip", exchangeCode)
                     .retrieve()
                     .body(byte[].class);
-                return parseMasterFile(zipBytes);
+                // RestClient body()는 빈 본문이면 null이다(Spring 7부터 @Nullable 표기) - 파서에서 NPE가 나던 것을 이유와 함께 명시한다
+                return parseMasterFile(Objects.requireNonNull(zipBytes, "마스터파일 응답 본문이 비어 있습니다"));
             });
     }
 

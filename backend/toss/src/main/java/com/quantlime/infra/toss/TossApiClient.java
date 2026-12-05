@@ -219,7 +219,7 @@ public class TossApiClient {
     }
 
     @Nullable
-    private Long parseSecondsHeader(String value) {
+    private Long parseSecondsHeader(@Nullable String value) {
         if (value == null || value.isBlank()) {
             return null;
         }

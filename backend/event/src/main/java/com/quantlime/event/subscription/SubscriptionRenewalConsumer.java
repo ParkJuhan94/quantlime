@@ -5,12 +5,12 @@ import com.quantlime.event.retry.RetryBackoff;
 import com.quantlime.payment.service.PaymentService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.kafka.annotation.BackOff;
 import org.springframework.kafka.annotation.DltHandler;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.kafka.annotation.RetryableTopic;
 import org.springframework.kafka.support.KafkaHeaders;
 import org.springframework.messaging.handler.annotation.Header;
-import org.springframework.retry.annotation.Backoff;
 import org.springframework.stereotype.Component;
 
 /**
@@ -34,8 +34,8 @@ public class SubscriptionRenewalConsumer {
     private final PaymentService paymentService;
     private final KafkaDltNotifier dltNotifier;
 
-    @RetryableTopic(attempts = "4", backoff = @Backoff(delayExpression = RetryBackoff.DELAY_MS, multiplierExpression = RetryBackoff.MULTIPLIER,
-        maxDelayExpression = RetryBackoff.MAX_DELAY_MS))
+    @RetryableTopic(attempts = "4", backOff = @BackOff(delayString = RetryBackoff.DELAY_MS, multiplierString = RetryBackoff.MULTIPLIER,
+        maxDelayString = RetryBackoff.MAX_DELAY_MS))
     @KafkaListener(topics = SubscriptionTopics.SUBSCRIPTION_RENEWAL_DUE, groupId = "subscription-renewal-collector")
     public void onRenewalDue(SubscriptionRenewalDueMessage message) {
         paymentService.chargeRenewal(message.subscriptionId(), message.billingDate());
