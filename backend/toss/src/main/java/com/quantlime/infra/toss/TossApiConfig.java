@@ -1,6 +1,5 @@
 package com.quantlime.infra.toss;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.quantlime.common.config.HttpClientFactorySupport;
 import com.quantlime.infra.toss.realtime.TossRealtimeClient;
 import jakarta.annotation.PostConstruct;
@@ -14,6 +13,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.util.StringUtils;
 import org.springframework.web.client.RestClient;
+import tools.jackson.databind.ObjectMapper;
 
 @Slf4j
 @Configuration

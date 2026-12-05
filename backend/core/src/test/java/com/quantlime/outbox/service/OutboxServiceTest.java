@@ -2,8 +2,6 @@ package com.quantlime.outbox.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.SerializationFeature;
 import com.quantlime.common.config.JpaAuditingConfig;
 import com.quantlime.outbox.domain.OutboxEvent;
 import com.quantlime.outbox.domain.OutboxEventType;
@@ -29,6 +27,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.ObjectMapper;
 
 // 실제 커밋 경계(즉시 발행은 AFTER_COMMIT)와 감사 컬럼(createdAt) 기준 조회를 검증하려고 앰비언트 트랜잭션을 끈다.
 @Tag("integration")
@@ -54,10 +53,10 @@ class OutboxServiceTest extends DataJpaTestSupport {
             return Clock.systemDefaultZone();
         }
 
-        // 운영(Spring Boot 기본 ObjectMapper)과 같이 날짜를 ISO 문자열로 쓴다.
+        // 운영(Spring Boot 기본 ObjectMapper)과 같이 날짜를 ISO 문자열로 쓴다 - Jackson 3는 기본값이 ISO 문자열이다.
         @Bean
         ObjectMapper objectMapper() {
-            return new ObjectMapper().findAndRegisterModules().disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
+            return new ObjectMapper();
         }
     }
 

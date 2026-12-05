@@ -1,6 +1,5 @@
 package com.quantlime.videofeed.service;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.quantlime.common.exception.NotFoundException;
 import com.quantlime.videofeed.domain.Platform;
 import com.quantlime.videofeed.domain.Summary;
@@ -27,6 +26,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Slice;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.ObjectMapper;
 
 @Service
 @RequiredArgsConstructor

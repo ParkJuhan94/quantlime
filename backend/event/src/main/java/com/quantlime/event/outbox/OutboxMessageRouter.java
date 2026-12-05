@@ -1,13 +1,13 @@
 package com.quantlime.event.outbox;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.quantlime.event.subscription.SubscriptionRenewalDueMessage;
 import com.quantlime.event.subscription.SubscriptionTopics;
 import com.quantlime.outbox.dto.PendingOutboxEvent;
 import com.quantlime.subscription.event.SubscriptionRenewalDueEvent;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * 아웃박스 행(core의 도메인 payload)을 Kafka 토픽·메시지로 바꾼다. core는 Kafka를 모르므로 이 매핑은 event 모듈이
@@ -32,7 +32,7 @@ public class OutboxMessageRouter {
     private <T> T read(PendingOutboxEvent event, Class<T> type) {
         try {
             return objectMapper.readValue(event.payload(), type);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new IllegalStateException("아웃박스 payload 역직렬화 실패: outboxEventId=" + event.id(), e);
         }
     }

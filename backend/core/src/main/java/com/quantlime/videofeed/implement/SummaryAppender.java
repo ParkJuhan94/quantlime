@@ -1,6 +1,5 @@
 package com.quantlime.videofeed.implement;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.quantlime.common.exception.NotFoundException;
 import com.quantlime.infra.python.dto.SummarizeApiResponse;
 import com.quantlime.stock.repository.StockRepository;
@@ -19,6 +18,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * AI 요약 결과(외부 I/O)와 영속화를 분리한 짧은 트랜잭션 계층

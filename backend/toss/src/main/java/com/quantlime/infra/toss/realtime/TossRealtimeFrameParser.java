@@ -1,14 +1,14 @@
 package com.quantlime.infra.toss.realtime;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.OffsetDateTime;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * 수신 프레임을 top-level {@code type}으로 나눠 리스너에 전달한다. 스펙은 필드 추가를 예고하므로
@@ -26,7 +26,7 @@ class TossRealtimeFrameParser {
         JsonNode root;
         try {
             root = objectMapper.readTree(text);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             log.warn("토스 웹소켓 프레임 파싱 실패: {}", e.getOriginalMessage());
             return;
         }

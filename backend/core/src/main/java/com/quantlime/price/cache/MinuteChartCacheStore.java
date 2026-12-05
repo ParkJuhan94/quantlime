@@ -1,7 +1,5 @@
 package com.quantlime.price.cache;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.quantlime.price.dto.response.MinuteChartResponse;
 import java.time.Duration;
 import java.util.Optional;
@@ -11,6 +9,8 @@ import org.springframework.dao.DataAccessException;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Component;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * 종목 분봉 차트 페이지를 Redis에 짧게 캐싱한다(2026-10-01 결정 - 분봉은 DB에 저장하지
@@ -44,7 +44,7 @@ public class MinuteChartCacheStore {
         } catch (DataAccessException e) {
             log.warn("분봉 캐시 조회 실패(Redis 연결): stockCode={}, error={}", stockCode, e.getMessage());
             return Optional.empty();
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             log.warn("분봉 캐시 파싱 실패: stockCode={}, error={}", stockCode, e.getMessage());
             return Optional.empty();
         }
@@ -54,7 +54,7 @@ public class MinuteChartCacheStore {
         try {
             String json = objectMapper.writeValueAsString(response);
             redisTemplate.opsForValue().set(key(stockCode, before), json, before == null ? LATEST_TTL : HISTORY_TTL);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             log.warn("분봉 캐시 저장 실패(직렬화): stockCode={}, error={}", stockCode, e.getMessage(), e);
         } catch (DataAccessException e) {
             log.warn("분봉 캐시 저장 실패(Redis 연결): stockCode={}, error={}", stockCode, e.getMessage());

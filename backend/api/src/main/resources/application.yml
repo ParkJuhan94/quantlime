@@ -1,11 +1,6 @@
 spring:
   application:
     name: quantlime
-  # Boot 4는 Jackson 3가 기본이지만 Jackson 3 이전은 별도 PR로 미뤘다(2026-12) - Jackson 3를 클래스패스에서 빼고
-  # (루트 build.gradle) API 응답 변환기를 Jackson 2로 명시해 3.5.16과 같은 JSON을 낸다. Jackson 3 이전 때 이 줄도 지운다.
-  http:
-    converters:
-      preferred-json-mapper: jackson2
   profiles:
     active: dev
   datasource:
@@ -69,11 +64,11 @@ spring:
       # @RetryableTopic/DLT가 그 예외를 그대로 이어받는다.
       value-deserializer: org.springframework.kafka.support.serializer.ErrorHandlingDeserializer
       properties:
-        spring.deserializer.value.delegate.class: org.springframework.kafka.support.serializer.JsonDeserializer
+        spring.deserializer.value.delegate.class: org.springframework.kafka.support.serializer.JacksonJsonDeserializer
         spring.json.trusted.packages: com.quantlime.event.videofeed,com.quantlime.event.market,com.quantlime.event.subscription,com.quantlime.event.payment,com.quantlime.event.telegramfeed,com.quantlime.event.score
     producer:
       key-serializer: org.apache.kafka.common.serialization.StringSerializer
-      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JacksonJsonSerializer
       properties:
         # send()가 메타데이터를 못 얻을 때(브로커 다운 + 최초 발행) 기본 60초까지 호출 스레드를
         # 붙든다 - 웹훅 요청 스레드나 스케줄러의 발행 루프가 건당 60초씩 멈추는 걸 막는다

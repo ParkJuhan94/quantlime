@@ -9,7 +9,6 @@ import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.verify;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.quantlime.market.domain.RankingPeriod;
 import com.quantlime.score.dto.response.ScoreRankingResponse;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
@@ -29,6 +28,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.QueryTimeoutException;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.ValueOperations;
+import tools.jackson.databind.ObjectMapper;
 
 @Tag("unit")
 @ExtendWith(MockitoExtension.class)
@@ -45,7 +45,7 @@ class ScoreRankingCacheStoreTest {
 
     @BeforeEach
     void setUp() {
-        store = new ScoreRankingCacheStore(redisTemplate, new ObjectMapper().findAndRegisterModules(), meterRegistry);
+        store = new ScoreRankingCacheStore(redisTemplate, new ObjectMapper(), meterRegistry);
     }
 
     private double count(String result) {
@@ -72,7 +72,7 @@ class ScoreRankingCacheStoreTest {
     @DisplayName("[캐시에 있는 JSON은 원래 응답 객체로 복원되고 hit로 집계된다]")
     void find_hit_deserializesAndCountsHit() throws Exception {
         // given
-        String json = new ObjectMapper().findAndRegisterModules().writeValueAsString(List.of(score("000001")));
+        String json = new ObjectMapper().writeValueAsString(List.of(score("000001")));
         given(redisTemplate.opsForValue()).willReturn(valueOperations);
         given(valueOperations.get("score:ranking:domestic")).willReturn(json);
 

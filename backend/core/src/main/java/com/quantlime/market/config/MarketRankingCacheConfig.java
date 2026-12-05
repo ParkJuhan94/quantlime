@@ -1,11 +1,11 @@
 package com.quantlime.market.config;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.quantlime.market.cache.MarketRankingCache;
 import com.quantlime.market.cache.TossMarketRankingCache;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * {@link MarketRankingCache}는 생성자로 시장 범위(scope)를 주입받는
