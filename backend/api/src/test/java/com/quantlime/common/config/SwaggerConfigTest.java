@@ -4,12 +4,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.quantlime.support.ApiTestSupport;
 import java.nio.charset.StandardCharsets;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 class SwaggerConfigTest extends ApiTestSupport {
 
@@ -27,8 +27,8 @@ class SwaggerConfigTest extends ApiTestSupport {
     void adminGroup() throws Exception {
         JsonNode paths = docs("2. 관리자").get("paths");
 
-        paths.fieldNames().forEachRemaining(path -> assertThat(path).startsWith("/api/admin/"));
-        JsonNode operation = paths.elements().next().elements().next();
+        paths.propertyNames().forEach(path -> assertThat(path).startsWith("/api/admin/"));
+        JsonNode operation = paths.values().iterator().next().values().iterator().next();
         assertThat(operation.get("security").toString()).contains("bearerAuth");
         assertThat(operation.get("responses").has("401")).isTrue();
         assertThat(operation.get("responses").has("403")).isTrue();
@@ -41,8 +41,8 @@ class SwaggerConfigTest extends ApiTestSupport {
         JsonNode admin = docs("2. 관리자").get("paths");
 
         assertThat(dataOps.size()).isPositive();
-        dataOps.fieldNames().forEachRemaining(path -> assertThat(path).startsWith("/api/admin/data/"));
-        admin.fieldNames().forEachRemaining(path -> assertThat(path).doesNotStartWith("/api/admin/data/"));
+        dataOps.propertyNames().forEach(path -> assertThat(path).startsWith("/api/admin/data/"));
+        admin.propertyNames().forEach(path -> assertThat(path).doesNotStartWith("/api/admin/data/"));
     }
 
     @Test
@@ -51,7 +51,7 @@ class SwaggerConfigTest extends ApiTestSupport {
         JsonNode doc = docs("1. 사용자");
         JsonNode paths = doc.get("paths");
 
-        paths.fieldNames().forEachRemaining(path ->
+        paths.propertyNames().forEach(path ->
             assertThat(path).doesNotStartWith("/api/admin/").doesNotStartWith("/api/webhooks/"));
         assertThat(doc.at("/components/schemas/ErrorResponseTemplate").isMissingNode()).isFalse();
 
@@ -65,7 +65,7 @@ class SwaggerConfigTest extends ApiTestSupport {
     void webhookGroup() throws Exception {
         JsonNode paths = docs("3. 웹훅").get("paths");
 
-        paths.fieldNames().forEachRemaining(path -> assertThat(path).startsWith("/api/webhooks/"));
+        paths.propertyNames().forEach(path -> assertThat(path).startsWith("/api/webhooks/"));
         assertThat(paths.toString()).doesNotContain("bearerAuth");
     }
 

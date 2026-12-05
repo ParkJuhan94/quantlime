@@ -10,8 +10,6 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.quantlime.price.dto.response.PriceSnapshot;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.time.Duration;
@@ -32,6 +30,8 @@ import org.springframework.data.redis.core.RedisOperations;
 import org.springframework.data.redis.core.SessionCallback;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.ValueOperations;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Redis 장애·직렬화/파싱 실패를 "캐시 미스/건너뜀"으로 흡수하는 경로와 히트율 카운터 검증.
@@ -61,8 +61,8 @@ class PriceCacheStoreFailureTest {
         return meterRegistry.counter("price.cache.access", "result", result).count();
     }
 
-    private static JsonProcessingException jsonError() {
-        return new JsonProcessingException("boom") {
+    private static JacksonException jsonError() {
+        return new JacksonException("boom") {
         };
     }
 

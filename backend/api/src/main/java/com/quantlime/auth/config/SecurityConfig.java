@@ -1,6 +1,5 @@
 package com.quantlime.auth.config;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.quantlime.auth.exception.AuthErrorCode;
 import com.quantlime.auth.filter.JwtAuthenticationFilter;
 import com.quantlime.auth.filter.SyncApiKeyAuthenticationFilter;
@@ -24,6 +23,7 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+import tools.jackson.databind.ObjectMapper;
 
 @Configuration
 @EnableWebSecurity

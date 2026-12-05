@@ -12,8 +12,6 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import com.quantlime.common.lock.RedisLockService;
 import com.quantlime.event.publish.KafkaEventSender;
 import com.quantlime.event.publish.KafkaPublishException;
@@ -40,6 +38,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import tools.jackson.databind.ObjectMapper;
 
 @Tag("unit")
 @ExtendWith(MockitoExtension.class)
@@ -62,7 +61,7 @@ class OutboxRelayTest {
 
     @BeforeEach
     void setUp() {
-        ObjectMapper objectMapper = new ObjectMapper().registerModule(new JavaTimeModule());
+        ObjectMapper objectMapper = new ObjectMapper();
         relay = new OutboxRelay(outboxService, new OutboxMessageRouter(objectMapper), eventSender,
             redisLockService, clock, registry);
     }

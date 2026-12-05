@@ -1,7 +1,5 @@
 package com.quantlime.outbox.implement;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.quantlime.outbox.domain.OutboxEvent;
 import com.quantlime.outbox.domain.OutboxEventType;
 import com.quantlime.outbox.event.OutboxEventRecordedEvent;
@@ -11,6 +9,8 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * 아웃박스 행을 적재한다. 호출자의 트랜잭션에 합류하므로(없으면 새로 연다) 업무 변경과 같은 커밋에 묶인다.
@@ -41,7 +41,7 @@ public class OutboxEventAppender {
     private String toJson(Object payload) {
         try {
             return objectMapper.writeValueAsString(payload);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new IllegalStateException("아웃박스 payload 직렬화에 실패했습니다.", e);
         }
     }

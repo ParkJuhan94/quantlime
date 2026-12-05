@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.verify;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.quantlime.market.dto.response.MarketRankingResponse;
 import java.time.Duration;
 import java.util.List;
@@ -19,6 +18,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.redis.RedisConnectionFailureException;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.ValueOperations;
+import tools.jackson.databind.ObjectMapper;
 
 // PriceCacheStoreTest와 동일 패턴(Mockito로 StringRedisTemplate/ValueOperations를
 // 직접 목(mock) - 실제 Redis 컨테이너 없이 직렬화/키/TTL을 검증) - 이

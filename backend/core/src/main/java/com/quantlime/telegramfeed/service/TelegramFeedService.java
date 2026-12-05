@@ -1,6 +1,5 @@
 package com.quantlime.telegramfeed.service;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.quantlime.common.exception.NotFoundException;
 import com.quantlime.telegramfeed.domain.TelegramDigest;
 import com.quantlime.telegramfeed.domain.TelegramDigestTicker;
@@ -29,6 +28,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Slice;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.ObjectMapper;
 
 // VideoFeedService(유튜브)와 구조적으로 동일하되 대상이 글이 아니라 채널×날짜
 // 다이제스트다(2026-08-15 재설계). 공개 조회 전용, 관리자 정보는 노출하지 않는다.

@@ -1,6 +1,5 @@
 package com.quantlime.telegramfeed.implement;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.quantlime.infra.python.dto.SummarizeApiResponse;
 import com.quantlime.stock.repository.StockRepository;
 import com.quantlime.telegramfeed.domain.TelegramDigest;
@@ -16,6 +15,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * SummaryAppender(유튜브)와 구조는 비슷하지만 대상이 글이 아니라

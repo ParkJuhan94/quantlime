@@ -1,8 +1,5 @@
 package com.quantlime.score.cache;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.quantlime.market.domain.RankingPeriod;
 import com.quantlime.score.dto.response.ScoreRankingResponse;
 import io.micrometer.core.instrument.MeterRegistry;
@@ -15,6 +12,9 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataAccessException;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Component;
+import tools.jackson.core.JacksonException;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * {@code /api/dashboard/scores?watchlistOnly=false} 전체 랭킹 응답을 통째로
@@ -68,7 +68,7 @@ public class ScoreRankingCacheStore {
                 });
             meterRegistry.counter(METRIC_ACCESS, "result", "hit").increment();
             return Optional.of(ranking);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             log.warn("스코어 랭킹 캐시 파싱 실패: scope={}, error={}", scope, e.getMessage(), e);
             meterRegistry.counter(METRIC_ACCESS, "result", "miss").increment();
             return Optional.empty();
@@ -79,7 +79,7 @@ public class ScoreRankingCacheStore {
         try {
             String json = objectMapper.writeValueAsString(ranking);
             redisTemplate.opsForValue().set(key(scope), json, TTL);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             log.warn("스코어 랭킹 캐시 저장 실패(직렬화): scope={}, error={}", scope, e.getMessage(), e);
         } catch (DataAccessException e) {
             log.warn("스코어 랭킹 캐시 저장 실패(Redis 연결): scope={}, error={}", scope, e.getMessage());

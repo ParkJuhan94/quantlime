@@ -55,13 +55,6 @@ subprojects {
 
         tasks.named('bootJar') { enabled = false }
         tasks.named('jar') { enabled = true }
-
-        // Boot 3에서는 starter-web → starter-json이 모든 Boot 모듈에 Jackson 2(databind·jsr310 등)를 넣어 줬다.
-        // 아래 Jackson 3 제외로 그 경로가 사라지므로, 폐기 예정 브리지인 spring-boot-jackson2로 같은 구성을 준다
-        // (Jackson 2 ObjectMapper 자동구성 포함). Jackson 3 이전 PR에서 제외 블록과 함께 지운다.
-        dependencies {
-            implementation 'org.springframework.boot:spring-boot-jackson2'
-        }
     }
 
     dependencyManagement {
@@ -72,19 +65,6 @@ subprojects {
             // 서킷브레이커/벌크헤드(core 모듈, 2026-08-17 도입) - Boot 4 대응은 2.4.0부터(resilience4j-spring-boot4)
             mavenBom "io.github.resilience4j:resilience4j-bom:2.4.0"
         }
-    }
-
-    // Jackson 2 유지(2026-12, Boot 4 이전): Boot 4 스타터는 Jackson 3(tools.jackson)를 끌고 온다. 클래스패스에 함께 있으면
-    // RestClient.builder()로 만든 외부 API 클라이언트 15곳이 Spring 7 기본값에 따라 Jackson 3로 응답을 파싱해(기본형 null
-    // 실패 등 기본값 차이) 직렬화 변화가 Boot 4 이전에 섞인다. 그래서 Jackson 3와 Boot의 Jackson 3 자동구성을 빼고,
-    // spring-boot-jackson2(폐기 예정 브리지)로 3.5.16과 같은 동작을 유지한다. Jackson 3 이전 PR에서 이 블록을 지운다.
-    configurations.configureEach {
-        exclude group: 'tools.jackson.core'
-        exclude group: 'tools.jackson.module'
-        exclude group: 'tools.jackson.dataformat'
-        exclude group: 'tools.jackson.datatype'
-        exclude group: 'org.springframework.boot', module: 'spring-boot-jackson'
-        exclude group: 'org.springframework.boot', module: 'spring-boot-starter-jackson'
     }
 
     dependencies {

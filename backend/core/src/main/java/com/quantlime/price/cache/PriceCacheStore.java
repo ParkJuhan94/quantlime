@@ -1,7 +1,5 @@
 package com.quantlime.price.cache;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.quantlime.price.dto.response.PriceSnapshot;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Duration;
@@ -17,6 +15,8 @@ import org.springframework.data.redis.core.SessionCallback;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Component;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * 종목별 최신 시세 스냅샷({@link PriceSnapshot})을 Redis에 저장한다.
@@ -48,7 +48,7 @@ public class PriceCacheStore {
         try {
             String json = objectMapper.writeValueAsString(snapshot);
             redisTemplate.opsForValue().set(key(snapshot.stockCode()), json, TTL);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             log.warn("시세 캐시 저장 실패(직렬화): stockCode={}, error={}",
                 snapshot.stockCode(), e.getMessage(), e);
         } catch (DataAccessException e) {
@@ -88,7 +88,7 @@ public class PriceCacheStore {
                         try {
                             String json = objectMapper.writeValueAsString(snapshot);
                             operations.opsForValue().set(key(snapshot.stockCode()), json, TTL);
-                        } catch (JsonProcessingException e) {
+                        } catch (JacksonException e) {
                             log.warn("시세 캐시 일괄 저장 중 직렬화 실패(해당 종목만 스킵): stockCode={}, error={}",
                                 snapshot.stockCode(), e.getMessage(), e);
                         }
@@ -123,7 +123,7 @@ public class PriceCacheStore {
             Optional<PriceSnapshot> snapshot = Optional.of(objectMapper.readValue(json, PriceSnapshot.class));
             recordAccess(true);
             return snapshot;
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             log.warn("시세 캐시 파싱 실패: stockCode={}, error={}", stockCode, e.getMessage(), e);
             recordAccess(false);
             return Optional.empty();
@@ -171,7 +171,7 @@ public class PriceCacheStore {
             String stockCode = stockCodes.get(i);
             try {
                 result.put(stockCode, objectMapper.readValue((String) raw, PriceSnapshot.class));
-            } catch (JsonProcessingException e) {
+            } catch (JacksonException e) {
                 log.warn("시세 캐시 일괄 조회 중 파싱 실패(해당 종목만 스킵): stockCode={}, error={}",
                     stockCode, e.getMessage(), e);
             }

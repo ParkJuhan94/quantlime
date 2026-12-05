@@ -1,10 +1,10 @@
 package com.quantlime.videofeed.domain.converter;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.quantlime.videofeed.domain.ChannelFilterConfig;
 import jakarta.persistence.AttributeConverter;
 import jakarta.persistence.Converter;
 import org.springframework.lang.Nullable;
+import tools.jackson.databind.ObjectMapper;
 
 @Converter
 public class ChannelFilterConfigConverter implements AttributeConverter<ChannelFilterConfig, String> {

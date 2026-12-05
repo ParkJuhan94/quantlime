@@ -2,8 +2,6 @@ package com.quantlime.common.json;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.quantlime.market.dto.response.MarketRankingResponse;
 import com.quantlime.price.dto.response.MinuteChartResponse;
 import com.quantlime.price.dto.response.PriceSnapshot;
@@ -20,6 +18,8 @@ import org.junit.jupiter.api.Test;
 import org.skyscreamer.jsonassert.JSONAssert;
 import org.skyscreamer.jsonassert.JSONCompareMode;
 import org.springframework.beans.factory.annotation.Autowired;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * 애플리케이션 {@link ObjectMapper} 빈으로 DB·Redis에 저장하는 JSON의 형태를 고정한다(2026-12-04,

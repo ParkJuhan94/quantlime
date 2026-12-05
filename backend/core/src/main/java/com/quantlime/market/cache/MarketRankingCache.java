@@ -1,8 +1,5 @@
 package com.quantlime.market.cache;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.quantlime.market.dto.response.MarketRankingResponse;
 import java.time.Duration;
 import java.time.Instant;
@@ -13,6 +10,9 @@ import java.util.stream.Stream;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataAccessException;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import tools.jackson.core.JacksonException;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * "관심종목만 보기(gainers/losers)" 랭킹의 최신 스냅샷. 리더 인스턴스의
@@ -70,7 +70,7 @@ public class MarketRankingCache {
         try {
             String json = objectMapper.writeValueAsString(ranking);
             redisTemplate.opsForValue().set(key(), json, REDIS_TTL);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             log.warn("랭킹 캐시 저장 실패(직렬화): scope={}, error={}", scope, e.getMessage(), e);
         } catch (DataAccessException e) {
             log.warn("랭킹 캐시 저장 실패(Redis 연결): scope={}, error={}", scope, e.getMessage());
@@ -143,7 +143,7 @@ public class MarketRankingCache {
         }
         try {
             localCache = objectMapper.readValue(json, RANKING_LIST_TYPE);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             log.warn("랭킹 캐시 파싱 실패, 직전 스냅샷 유지: scope={}, error={}", scope, e.getMessage(), e);
         }
     }

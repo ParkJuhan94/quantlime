@@ -1,7 +1,5 @@
 package com.quantlime.infra.toss.realtime;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.WebSocket;
@@ -18,6 +16,8 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.lang.Nullable;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * 토스 실시간 웹소켓(AsyncAPI 3.0, docs/toss-asyncapi.json) 클라이언트. 프로토콜만 다루고
@@ -132,7 +132,7 @@ public class TossRealtimeClient {
             });
             try {
                 send(objectMapper.writeValueAsString(declaration));
-            } catch (JsonProcessingException e) {
+            } catch (JacksonException e) {
                 throw new IllegalStateException("구독 선언 직렬화 실패", e);
             }
         }

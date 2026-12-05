@@ -9,8 +9,6 @@ import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.quantlime.price.dto.response.MinuteChartResponse;
 import java.time.Duration;
 import java.util.List;
@@ -26,6 +24,8 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.redis.RedisConnectionFailureException;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.ValueOperations;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 
 @Tag("unit")
 @ExtendWith(MockitoExtension.class)
@@ -104,7 +104,7 @@ class MinuteChartCacheStoreTest {
         assertThatCode(() -> store.save("005930", null, RESPONSE)).doesNotThrowAnyException();
 
         ObjectMapper failing = mock(ObjectMapper.class);
-        given(failing.writeValueAsString(any())).willThrow(new JsonProcessingException("boom") {
+        given(failing.writeValueAsString(any())).willThrow(new JacksonException("boom") {
         });
         MinuteChartCacheStore failingStore = new MinuteChartCacheStore(redisTemplate, failing);
         assertThatCode(() -> failingStore.save("005930", null, RESPONSE)).doesNotThrowAnyException();

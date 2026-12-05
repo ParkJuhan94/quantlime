@@ -31,7 +31,7 @@ import org.springframework.boot.kafka.autoconfigure.KafkaProperties;
 import org.springframework.context.annotation.ClassPathScanningCandidateComponentProvider;
 import org.springframework.core.type.filter.AssignableTypeFilter;
 import org.springframework.kafka.support.serializer.ErrorHandlingDeserializer;
-import org.springframework.kafka.support.serializer.JsonSerializer;
+import org.springframework.kafka.support.serializer.JacksonJsonSerializer;
 
 /**
  * 모든 Kafka 메시지 타입이 <b>실제 애플리케이션 설정(application.yml의 직렬화기/역직렬화기/trusted
@@ -47,7 +47,7 @@ import org.springframework.kafka.support.serializer.JsonSerializer;
 @Tag("integration")
 class KafkaMessageContractTest extends ApiTestSupport {
 
-    // Spring Kafka JsonSerializer가 붙이고 JsonDeserializer가 읽는 타입 헤더
+    // Spring Kafka JacksonJsonSerializer가 붙이고 JacksonJsonDeserializer가 읽는 타입 헤더
     // (AbstractJavaTypeMapper.DEFAULT_CLASSID_FIELD_NAME). 이름을 직접 적어 두어야
     // 상수 값이 바뀌었을 때 이 테스트가 그 변화를 잡는다.
     private static final String TYPE_ID_HEADER = "__TypeId__";
@@ -77,54 +77,78 @@ class KafkaMessageContractTest extends ApiTestSupport {
     private static final Instant GOLDEN_OCCURRED_AT = Instant.parse("2026-09-30T06:00:00.123456789Z");
 
     /**
-     * 메시지 타입별 고정 샘플과, Boot 3.5.16 + Jackson 2의 실제 직렬화 결과(골든).
+     * 날짜 필드의 와이어 표기. 프로듀서는 Spring Kafka의 자체 매퍼(Boot ObjectMapper가 아님)를 쓴다.
+     * <ul>
+     *   <li>{@link #ISO}: 지금(Jackson 3, 2026-12~) 쓰는 표기. {@code JacksonMapperUtils.enhancedJsonMapper}의
+     *       기본값이라 API·outbox JSON과 같다.</li>
+     *   <li>{@link #LEGACY_NUMERIC}: Jackson 2 시절({@code JacksonUtils.enhancedObjectMapper}) 표기.
+     *       Instant는 "초.나노초" 숫자, LocalDate는 [년,월,일] 배열. 배포 순간 브로커(토픽·DLT)에 남아
+     *       있을 수 있어 읽기만 계속 검증한다.</li>
+     * </ul>
+     */
+    private enum WireFormat {
+        ISO("\"occurredAt\":\"2026-09-30T06:00:00.123456789Z\""),
+        LEGACY_NUMERIC("\"occurredAt\":1790748000.123456789");
+
+        private final String occurredAtToken;
+
+        WireFormat(String occurredAtToken) {
+            this.occurredAtToken = occurredAtToken;
+        }
+
+        private String date(int year, int month, int day) {
+            return this == ISO
+                ? "\"%04d-%02d-%02d\"".formatted(year, month, day)
+                : "[%d,%d,%d]".formatted(year, month, day);
+        }
+
+        private String envelopeJson(String bodyFields) {
+            return "{\"eventId\":\"00000000-0000-0000-0000-000000000001\","
+                + occurredAtToken + ",\"version\":1," + bodyFields + "}";
+        }
+    }
+
+    /**
+     * 메시지 타입별 고정 샘플과 그 실제 직렬화 결과(골든). 두 표기 모두 실제 출력에서 만들었다
+     * (LEGACY_NUMERIC은 Boot 3.5.16 + Jackson 2, ISO는 Boot 4.1.3 + Jackson 3).
      *
      * <p>왕복 테스트는 직렬화기와 역직렬화기가 함께 바뀌면 포맷이 달라져도 통과한다. 그런데 배포 순간
      * 브로커(토픽·DLT)에는 이전 버전이 쓴 메시지가 남아 있다. 그래서 (1) 지금 쓰는 JSON이 골든과 같은지,
      * (2) 골든 바이트를 지금 설정으로 읽을 수 있는지를 따로 본다(2026-12-04, Boot 4 이전 0b 1단계).
      * 이 테스트가 깨지면 골든을 고치기 전에, 남아 있는 옛 메시지를 새 코드가 읽을 수 있는지부터 확인할 것.
      */
-    private static List<GoldenMessage> goldenMessages() {
+    private static List<GoldenMessage> goldenMessages(WireFormat f) {
         return List.of(
             new GoldenMessage(new VideoSelectedMessage(GOLDEN_EVENT_ID, GOLDEN_OCCURRED_AT, 1, 1L),
-                envelopeJson("\"videoId\":1")),
+                f.envelopeJson("\"videoId\":1")),
             new GoldenMessage(new VideoTranscribedMessage(GOLDEN_EVENT_ID, GOLDEN_OCCURRED_AT, 1, 2L),
-                envelopeJson("\"videoId\":2")),
+                f.envelopeJson("\"videoId\":2")),
             new GoldenMessage(new PriceRefreshRequestedMessage(GOLDEN_EVENT_ID, GOLDEN_OCCURRED_AT, 1,
                 "run-1", "005930", "domestic", LocalDate.of(2026, 9, 30)),
-                envelopeJson("\"runId\":\"run-1\",\"stockCode\":\"005930\",\"peerGroup\":\"domestic\","
-                    + "\"latestScoreDate\":[2026,9,30]")),
+                f.envelopeJson("\"runId\":\"run-1\",\"stockCode\":\"005930\",\"peerGroup\":\"domestic\","
+                    + "\"latestScoreDate\":" + f.date(2026, 9, 30))),
             new GoldenMessage(new PriceRefreshRequestedMessage(GOLDEN_EVENT_ID, GOLDEN_OCCURRED_AT, 1,
                 "run-1", "AAPL", "overseas", null),
-                envelopeJson("\"runId\":\"run-1\",\"stockCode\":\"AAPL\",\"peerGroup\":\"overseas\","
+                f.envelopeJson("\"runId\":\"run-1\",\"stockCode\":\"AAPL\",\"peerGroup\":\"overseas\","
                     + "\"latestScoreDate\":null")),
             new GoldenMessage(new SubscriptionRenewalDueMessage(GOLDEN_EVENT_ID, GOLDEN_OCCURRED_AT, 1,
                 3L, LocalDate.of(2026, 10, 31)),
-                envelopeJson("\"subscriptionId\":3,\"billingDate\":[2026,10,31]")),
+                f.envelopeJson("\"subscriptionId\":3,\"billingDate\":" + f.date(2026, 10, 31))),
             new GoldenMessage(new PaymentWebhookReceivedMessage(GOLDEN_EVENT_ID, GOLDEN_OCCURRED_AT, 1,
                 "hash-1", "{\"eventType\":\"X\"}"),
-                envelopeJson("\"payloadHash\":\"hash-1\",\"payload\":\"{\\\"eventType\\\":\\\"X\\\"}\"")),
+                f.envelopeJson("\"payloadHash\":\"hash-1\",\"payload\":\"{\\\"eventType\\\":\\\"X\\\"}\"")),
             new GoldenMessage(new TelegramDigestGenerationRequestedMessage(GOLDEN_EVENT_ID, GOLDEN_OCCURRED_AT, 1,
                 4L, LocalDate.of(2026, 9, 30)),
-                envelopeJson("\"channelId\":4,\"date\":[2026,9,30]")),
+                f.envelopeJson("\"channelId\":4,\"date\":" + f.date(2026, 9, 30))),
             new GoldenMessage(new QuadrantAlertRequestedMessage(GOLDEN_EVENT_ID, GOLDEN_OCCURRED_AT, 1, 5L),
-                envelopeJson("\"userId\":5")));
-    }
-
-    // Kafka JsonSerializer는 Boot ObjectMapper가 아니라 자체 매퍼(JacksonUtils.enhancedObjectMapper)를
-    // 써서, Instant는 "초.나노초" 숫자, LocalDate는 [년,월,일] 배열로 나간다(API·outbox JSON과 다르다).
-    private static final String GOLDEN_OCCURRED_AT_TOKEN = "\"occurredAt\":1790748000.123456789";
-
-    private static String envelopeJson(String bodyFields) {
-        return "{\"eventId\":\"00000000-0000-0000-0000-000000000001\","
-            + GOLDEN_OCCURRED_AT_TOKEN + ",\"version\":1," + bodyFields + "}";
+                f.envelopeJson("\"userId\":5")));
     }
 
     private record GoldenMessage(Object sample, String json) {
     }
 
     private Object roundTrip(Object message) {
-        JsonSerializer<Object> serializer = new JsonSerializer<>();
+        JacksonJsonSerializer<Object> serializer = new JacksonJsonSerializer<>();
         serializer.configure(kafkaProperties.buildProducerProperties(), false);
         ErrorHandlingDeserializer<Object> deserializer = new ErrorHandlingDeserializer<>();
         deserializer.configure(kafkaProperties.buildConsumerProperties(), false);
@@ -162,10 +186,10 @@ class KafkaMessageContractTest extends ApiTestSupport {
     @Test
     @DisplayName("[모든 메시지 타입의 와이어 JSON이 골든과 같고, 타입 헤더가 클래스 이름이다]")
     void everyMessageTypeSerializesToGoldenJson() throws Exception {
-        JsonSerializer<Object> serializer = new JsonSerializer<>();
+        JacksonJsonSerializer<Object> serializer = new JacksonJsonSerializer<>();
         serializer.configure(kafkaProperties.buildProducerProperties(), false);
 
-        for (GoldenMessage golden : goldenMessages()) {
+        for (GoldenMessage golden : goldenMessages(WireFormat.ISO)) {
             // when
             Headers headers = new RecordHeaders();
             byte[] bytes = serializer.serialize("contract-test-topic", headers, golden.sample());
@@ -175,7 +199,7 @@ class KafkaMessageContractTest extends ApiTestSupport {
             String actualJson = new String(bytes, StandardCharsets.UTF_8);
             JSONAssert.assertEquals(name, golden.json(), actualJson, JSONCompareMode.STRICT);
             // JSONAssert는 숫자를 double로 비교해 나노초 손실을 못 잡으므로 원문 토큰을 따로 본다
-            assertThat(actualJson).as("%s occurredAt 원문", name).contains(GOLDEN_OCCURRED_AT_TOKEN);
+            assertThat(actualJson).as("%s occurredAt 원문", name).contains(WireFormat.ISO.occurredAtToken);
             assertThat(new String(headers.lastHeader(TYPE_ID_HEADER).value(), StandardCharsets.UTF_8))
                 .as("%s 타입 헤더", name)
                 .isEqualTo(golden.sample().getClass().getName());
@@ -183,30 +207,32 @@ class KafkaMessageContractTest extends ApiTestSupport {
     }
 
     @Test
-    @DisplayName("[이전 버전이 쓴 골든 메시지(배포 순간 브로커에 남은 메시지)를 지금 설정으로 같은 값으로 읽는다]")
+    @DisplayName("[지금 표기와 이전 버전 표기(배포 순간 브로커에 남은 메시지)의 골든을 모두 같은 값으로 읽는다]")
     void everyGoldenMessageDeserializesWithProductionConfig() {
         ErrorHandlingDeserializer<Object> deserializer = new ErrorHandlingDeserializer<>();
         deserializer.configure(kafkaProperties.buildConsumerProperties(), false);
 
-        for (GoldenMessage golden : goldenMessages()) {
-            // given - 이전 버전 프로듀서가 남긴 헤더와 바이트
-            Headers headers = new RecordHeaders();
-            headers.add(TYPE_ID_HEADER, golden.sample().getClass().getName().getBytes(StandardCharsets.UTF_8));
+        for (WireFormat format : WireFormat.values()) {
+            for (GoldenMessage golden : goldenMessages(format)) {
+                // given - 프로듀서가 남긴 헤더와 바이트
+                Headers headers = new RecordHeaders();
+                headers.add(TYPE_ID_HEADER, golden.sample().getClass().getName().getBytes(StandardCharsets.UTF_8));
 
-            // when
-            Object actual = deserializer.deserialize("contract-test-topic", headers,
-                golden.json().getBytes(StandardCharsets.UTF_8));
+                // when
+                Object actual = deserializer.deserialize("contract-test-topic", headers,
+                    golden.json().getBytes(StandardCharsets.UTF_8));
 
-            // then
-            assertThat(actual).as("%s 골든 읽기", golden.sample().getClass().getSimpleName())
-                .isEqualTo(golden.sample());
+                // then
+                assertThat(actual).as("%s %s 골든 읽기", format, golden.sample().getClass().getSimpleName())
+                    .isEqualTo(golden.sample());
+            }
         }
     }
 
     @Test
     @DisplayName("[모든 메시지 타입에 골든이 있다]")
     void goldenMessagesCoverEveryMessageType() {
-        Set<String> covered = goldenMessages().stream()
+        Set<String> covered = goldenMessages(WireFormat.ISO).stream()
             .map(g -> g.sample().getClass().getName())
             .collect(Collectors.toSet());
 

@@ -1,10 +1,10 @@
 package com.quantlime.videofeed.domain.converter;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.quantlime.videofeed.domain.TelegramFilterConfig;
 import jakarta.persistence.AttributeConverter;
 import jakarta.persistence.Converter;
 import org.springframework.lang.Nullable;
+import tools.jackson.databind.ObjectMapper;
 
 @Converter
 public class TelegramFilterConfigConverter implements AttributeConverter<TelegramFilterConfig, String> {
