@@ -100,6 +100,25 @@ class TossTokenManagerTest {
     }
 
     @Test
+    @DisplayName("[응답에 expires_in이 없어도 토큰을 저장하고 TTL은 최소값(60초)으로 둔다]")
+    void getAccessToken_missingExpiresIn_usesMinTtl() {
+        // given: expires_in은 OAuth 2.0에서 선택 필드다
+        when(valueOperations.get(REDIS_TOKEN_KEY)).thenReturn(null);
+        mockServer.expect(requestTo(BASE_URL + "/oauth2/token"))
+            .andRespond(withSuccess(
+                "{\"access_token\":\"new-token\",\"token_type\":\"Bearer\"}",
+                MediaType.APPLICATION_JSON));
+
+        // when
+        String token = tossTokenManager.getAccessToken();
+
+        // then
+        assertThat(token).isEqualTo("new-token");
+        verify(valueOperations).set(REDIS_TOKEN_KEY, "new-token", Duration.ofSeconds(60));
+        mockServer.verify();
+    }
+
+    @Test
     @DisplayName("[invalidateToken 호출 시 Redis에 캐시된 토큰을 삭제한다]")
     void invalidateToken_deletesCachedToken() {
         // when
