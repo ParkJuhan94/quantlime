@@ -6,7 +6,7 @@ on:
   workflow_dispatch: {}
 
 # CodeQL actions/missing-workflow-permissions - 기본은 읽기 전용, build-and-push만 잡 단위로 packages: write를 올린다
-# (deploy 잡은 SSH 시크릿만 쓰고 GITHUB_TOKEN 권한이 필요 없다)
+# (deploy 잡은 SSH 시크릿만 쓰고 GITHUB_TOKEN 권한이 필요 없다. record-deploy만 ref 생성용 contents: write)
 permissions:
   contents: read
 
@@ -92,3 +92,38 @@ jobs:
             docker compose -f docker-compose.prod.yml -f docker-compose.monitoring.yml --env-file .env.prod pull
             docker compose -f docker-compose.prod.yml -f docker-compose.monitoring.yml --env-file .env.prod up -d
             docker image prune -f
+
+  # 운영에 나간 커밋을 git에 남긴다 - 배포 대부분이 workflow_dispatch라 v* 태그가
+  # 2026-09-26 v1.1.1에서 멈춰, 운영 커밋을 알려면 Actions 기록을 뒤져야 했다.
+  # - deploy-YYYYMMDD-HHMM(KST) 태그: 불변 배포 이력. 강제로 옮기는 단일 태그(prod)는
+  #   다른 클론의 fetch가 "would clobber existing tag"로 실패할 수 있어(EC2 스크립트의
+  #   git fetch 포함) 쓰지 않는다
+  # - deploy/prod 브랜치: 현재 운영 위치. 브랜치는 fetch가 강제 갱신을 받아 주므로
+  #   git log origin/deploy/prod..origin/main 한 줄로 미배포 커밋이 보인다
+  # 기록 대상은 이미지를 빌드한 github.sha다. 배포와 별도 잡이라 여기서 실패해도
+  # 배포 성공 여부는 바뀌지 않는다. GITHUB_TOKEN으로 만든 ref는 워크플로를 다시
+  # 트리거하지 않고, 태그명도 v*와 겹치지 않는다.
+  record-deploy:
+    needs: deploy
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      SHA: ${{ github.sha }}
+    steps:
+      - name: 배포 태그 생성
+        run: |
+          tag="deploy-$(TZ=Asia/Seoul date +%Y%m%d-%H%M)"
+          gh api "repos/$REPO/git/refs" -f ref="refs/tags/$tag" -f sha="$SHA" --silent
+          echo "tagged $tag -> $SHA" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: deploy/prod 브랜치 이동
+        run: |
+          if gh api "repos/$REPO/git/ref/heads/deploy/prod" --silent 2>/dev/null; then
+            gh api -X PATCH "repos/$REPO/git/refs/heads/deploy/prod" -f sha="$SHA" -F force=true --silent
+          else
+            gh api "repos/$REPO/git/refs" -f ref="refs/heads/deploy/prod" -f sha="$SHA" --silent
+          fi
+          echo "deploy/prod -> $SHA" >> "$GITHUB_STEP_SUMMARY"
