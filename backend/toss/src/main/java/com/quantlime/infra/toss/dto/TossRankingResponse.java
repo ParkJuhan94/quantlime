@@ -2,6 +2,7 @@ package com.quantlime.infra.toss.dto;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import java.util.List;
+import org.springframework.lang.Nullable;
 
 /**
  * GET /api/v1/rankings 응답. 랭킹이 집계되지 않은 조합(예: 장 시작
@@ -25,9 +26,11 @@ public record TossRankingResponse(
     ) {
     }
 
+    // rank는 읽는 곳이 없다(순서는 배열 순서를 쓴다). 기본형이면 Jackson 3에서 이 필드 하나가 빠져도
+    // 랭킹 전체 파싱이 실패하므로 래퍼로 둔다.
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record RankingItem(
-        int rank,
+        @Nullable Integer rank,
         String symbol,
         String currency,
         RankingPrice price,

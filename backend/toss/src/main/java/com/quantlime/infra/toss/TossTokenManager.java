@@ -90,15 +90,16 @@ public class TossTokenManager {
                 throw new ExternalApiException(TossApiErrorCode.TOKEN_ISSUANCE_FAILED);
             }
 
-            long ttl = Math.max(
-                response.expiresIn() - TOKEN_REFRESH_MARGIN_SECONDS, MIN_TOKEN_TTL_SECONDS);
+            // expires_in이 없으면 0으로 보고 최소 TTL을 쓴다(Jackson 2가 기본형 long에 0을 넣던 동작과 같다)
+            long expiresIn = response.expiresIn() == null ? 0 : response.expiresIn();
+            long ttl = Math.max(expiresIn - TOKEN_REFRESH_MARGIN_SECONDS, MIN_TOKEN_TTL_SECONDS);
             redisTemplate.opsForValue().set(
                 REDIS_TOKEN_KEY,
                 response.accessToken(),
                 Duration.ofSeconds(ttl)
             );
 
-            log.info("토스증권 API 토큰 갱신 완료: expiresIn={}초", response.expiresIn());
+            log.info("토스증권 API 토큰 갱신 완료: expiresIn={}초", expiresIn);
             return response.accessToken();
         } catch (ExternalApiException e) {
             retryNotBefore = Instant.now().plusSeconds(FAILURE_BACKOFF_SECONDS);
