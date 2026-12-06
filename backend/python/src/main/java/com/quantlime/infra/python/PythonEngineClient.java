@@ -9,6 +9,8 @@ import com.quantlime.infra.python.dto.CrossSectionNormalizeApiRequest;
 import com.quantlime.infra.python.dto.CrossSectionNormalizeApiResponse;
 import com.quantlime.infra.python.dto.CrossSectionalBacktestApiRequest;
 import com.quantlime.infra.python.dto.CrossSectionalBacktestApiResponse;
+import com.quantlime.infra.python.dto.FlowScoreBatchApiRequest;
+import com.quantlime.infra.python.dto.FlowScoreSeriesBatchApiResponse;
 import com.quantlime.infra.python.dto.ScoreBatchApiRequest;
 import com.quantlime.infra.python.dto.ScoreSeriesBatchApiResponse;
 import com.quantlime.infra.python.dto.SummarizeApiRequest;
@@ -73,6 +75,7 @@ public class PythonEngineClient {
     private static final String ENDPOINT_BACKTEST = "backtest";
     private static final String ENDPOINT_CROSS_SECTIONAL_BACKTEST = "cross-sectional-backtest";
     private static final String ENDPOINT_NORMALIZE = "normalize";
+    private static final String ENDPOINT_FLOW_SCORE = "flow-score";
     private static final String ENDPOINT_TRANSCRIBE = "transcribe";
     private static final String ENDPOINT_SUMMARIZE = "summarize";
 
@@ -107,6 +110,28 @@ public class PythonEngineClient {
             return response;
         } catch (ExternalApiException e) {
             recordOutcome(ENDPOINT_SCORE, OUTCOME_FAILURE, sample);
+            throw e;
+        }
+    }
+
+    // 수급 점수(표시 지표)는 기술 점수와 같은 서킷·타임아웃을 쓴다 - 같은 quant-engine 프로세스의 가벼운 롤링 계산이다.
+    // 재시도는 없다(quant-engine 호출은 재시도 제외 대상, CLAUDE.md §10).
+    @CircuitBreaker(name = "quant-engine-score")
+    @Bulkhead(name = "quant-engine-score")
+    public FlowScoreSeriesBatchApiResponse calculateFlowScoreSeries(FlowScoreBatchApiRequest request) {
+        Timer.Sample sample = Timer.start(meterRegistry);
+        try {
+            FlowScoreSeriesBatchApiResponse response = ExternalApiInvoker.call(
+                PythonEngineErrorCode.FLOW_SCORE_CALCULATION_FAILED, () ->
+                    pythonEngineScoreRestClient.post()
+                        .uri("/calculate/flow-score/series")
+                        .body(request)
+                        .retrieve()
+                        .body(FlowScoreSeriesBatchApiResponse.class));
+            recordOutcome(ENDPOINT_FLOW_SCORE, OUTCOME_SUCCESS, sample);
+            return response;
+        } catch (ExternalApiException e) {
+            recordOutcome(ENDPOINT_FLOW_SCORE, OUTCOME_FAILURE, sample);
             throw e;
         }
     }
