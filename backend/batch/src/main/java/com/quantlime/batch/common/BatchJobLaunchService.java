@@ -1,5 +1,6 @@
 package com.quantlime.batch.common;
 
+import com.quantlime.batch.flowscore.FlowScoreJobConfig;
 import com.quantlime.batch.score.ScoreRebuildJobConfig;
 import com.quantlime.common.exception.NotFoundException;
 import java.time.Clock;
@@ -78,6 +79,17 @@ public class BatchJobLaunchService {
     public long launchScoreRebuild(LocalDate from) {
         return launch(ScoreRebuildJobConfig.JOB_NAME,
             newParameters().addString(ScoreRebuildJobConfig.PARAM_FROM, from.toString()).toJobParameters());
+    }
+
+    /**
+     * {@code [from, to]} 날짜의 수급 점수를 계산하는 Job을 시작한다(일 배치는 하루치, 관리자 백필은 과거 구간). 항상 새
+     * JobInstance다.
+     */
+    public long launchFlowScore(LocalDate from, LocalDate to) {
+        return launch(FlowScoreJobConfig.JOB_NAME, newParameters()
+            .addString(FlowScoreJobConfig.PARAM_FROM, from.toString())
+            .addString(FlowScoreJobConfig.PARAM_TO, to.toString())
+            .toJobParameters());
     }
 
     /**
