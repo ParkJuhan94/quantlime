@@ -2,6 +2,7 @@ package com.quantlime.price.scheduler;
 
 import com.quantlime.common.exception.ExternalApiException;
 import com.quantlime.common.lock.PriceRelayLeaderGate;
+import com.quantlime.common.resilience.CircuitStateLogGate;
 import com.quantlime.common.util.SafeExecutor;
 import com.quantlime.infra.toss.TossApiClient;
 import com.quantlime.infra.toss.dto.TossPriceResponse;
@@ -17,6 +18,8 @@ import com.quantlime.price.util.ChangeRateCalculator;
 import com.quantlime.stock.domain.Stock;
 import com.quantlime.stock.dto.mapper.StockMapper;
 import com.quantlime.stock.implement.StockReader;
+import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
+import io.micrometer.core.instrument.MeterRegistry;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -68,6 +71,10 @@ public class OverseasWatchlistPriceScheduler {
     // MarketRankingResponse.currency - 해외 전용 경로라 항상 USD(예전
     // MarketRankingService.overseasWatchlistRanking과 동일 규칙).
     private static final String CURRENCY_USD = "USD";
+    private static final String MARKET_TAG = "overseas";
+
+    // 서킷 OPEN 로그를 상태 전환 시점에만 남기기 위한 게이트(국내 스윕과 공용 헬퍼, 2026-12-06).
+    private final CircuitStateLogGate circuitStateLogGate = new CircuitStateLogGate();
 
     private final OverseasMarketCalendarCache overseasMarketCalendarCache;
     // 필드명이 PriceCacheConfig의 @Bean 메서드명과 일치해야 Spring이 같은
@@ -89,6 +96,7 @@ public class OverseasWatchlistPriceScheduler {
     private final SimpMessagingTemplate messagingTemplate;
     private final PriceRelayLeaderGate priceRelayLeaderGate;
     private final PriceTopicSubscriptionTracker priceTopicSubscriptionTracker;
+    private final MeterRegistry meterRegistry;
 
     // 전용 풀(SchedulerConfig.priceSweepTaskScheduler)에서 실행 - 사유는
     // DomesticMarketPriceSweepScheduler 참고(2026-08-17).
@@ -123,10 +131,34 @@ public class OverseasWatchlistPriceScheduler {
             .collect(Collectors.toMap(Stock::getStockCode, Function.identity(), (a, b) -> a));
 
         List<MarketRankingResponse> ranking = new ArrayList<>();
-        for (List<String> chunkCodes : chunk(stockCodes, TOSS_BATCH_SIZE)) {
-            ranking.addAll(fetchAndBroadcastChunk(chunkCodes, previousCloseByCode, stockByCode));
+        try {
+            for (List<String> chunkCodes : chunk(stockCodes, TOSS_BATCH_SIZE)) {
+                ranking.addAll(fetchAndBroadcastChunk(chunkCodes, previousCloseByCode, stockByCode));
+            }
+        } catch (CallNotPermittedException e) {
+            // 서킷이 열려 있으면 이 틱을 통째로 버린다 - 빈 랭킹으로 캐시를 덮어쓰지 않고
+            // 이전 값을 유지한다. 3초 주기마다 ERROR+스택트레이스가 쌓이지 않도록 열리는
+            // 순간 한 번만 WARN을 남기고 이후는 카운터만 올린다(국내 스윕과 동일, 2026-12-06).
+            onCircuitOpen(e);
+            return;
         }
+        onCircuitRecovered();
         overseasMarketRankingCache.update(ranking);
+    }
+
+    private void onCircuitOpen(CallNotPermittedException e) {
+        meterRegistry.counter(CircuitStateLogGate.METRIC_TICK_SKIPPED,
+            "market", MARKET_TAG, "reason", CircuitStateLogGate.REASON_CIRCUIT_OPEN).increment();
+        if (circuitStateLogGate.shouldLogOpen()) {
+            log.warn("해외 관심종목 시세 갱신 중단: 토스 서킷이 열려 있어 호출을 건너뜁니다"
+                + "(서킷이 닫힐 때까지 이 로그는 다시 남기지 않음): error={}", e.getMessage());
+        }
+    }
+
+    private void onCircuitRecovered() {
+        if (circuitStateLogGate.shouldLogRecovery()) {
+            log.info("해외 관심종목 시세 갱신 재개: 토스 서킷 호출이 다시 허용됩니다");
+        }
     }
 
     private List<MarketRankingResponse> fetchAndBroadcastChunk(

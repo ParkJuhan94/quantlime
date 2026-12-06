@@ -10,10 +10,16 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import com.quantlime.common.exception.ExternalApiException;
 import com.quantlime.common.lock.PriceRelayLeaderGate;
+import com.quantlime.common.util.SafeExecutor;
 import com.quantlime.infra.toss.TossApiClient;
 import com.quantlime.infra.toss.dto.TossPriceResponse;
 import com.quantlime.infra.toss.exception.TossApiErrorCode;
@@ -29,6 +35,10 @@ import com.quantlime.stock.domain.ListingStatus;
 import com.quantlime.stock.domain.MarketType;
 import com.quantlime.stock.domain.Stock;
 import com.quantlime.stock.implement.StockReader;
+import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
+import io.github.resilience4j.circuitbreaker.CircuitBreaker;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
@@ -39,7 +49,9 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.slf4j.LoggerFactory;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 
 @Tag("unit")
@@ -77,6 +89,9 @@ class OverseasWatchlistPriceSchedulerTest {
 
     @Mock
     private PriceTopicSubscriptionTracker priceTopicSubscriptionTracker;
+
+    @Spy
+    private MeterRegistry meterRegistry = new SimpleMeterRegistry();
 
     @InjectMocks
     private OverseasWatchlistPriceScheduler overseasWatchlistPriceScheduler;
@@ -130,6 +145,101 @@ class OverseasWatchlistPriceSchedulerTest {
 
         // then
         verify(tossApiClient, never()).getCurrentPrices(anyString());
+    }
+
+    @Test
+    @DisplayName("[서킷이 열려 있으면 틱을 버리고 랭킹 캐시는 이전 값을 유지하며 틱 스킵 카운터만 올린다]")
+    void refresh_circuitOpen_skipsTickAndKeepsRankingCache() {
+        // given
+        givenOpenMarketWithOneWatchlistedStock();
+        given(tossApiClient.getCurrentPrices(anyString())).willThrow(circuitOpenException());
+
+        // when
+        overseasWatchlistPriceScheduler.refreshAndBroadcast();
+
+        // then: 빈 랭킹으로 캐시를 덮어쓰면 안 된다(이전 캐시 유지)
+        verify(overseasMarketRankingCache, never()).update(anyList());
+        verify(priceCacheStore, never()).saveAll(anyList());
+        assertThat(tickSkipped()).isEqualTo(1.0);
+    }
+
+    @Test
+    @DisplayName("[서킷이 열려 있는 동안 틱이 반복돼도 WARN은 한 번만 남기고 ERROR는 남기지 않는다]")
+    void refresh_circuitOpenRepeatedly_logsWarnOnlyOnce() {
+        // given
+        givenOpenMarketWithOneWatchlistedStock();
+        given(tossApiClient.getCurrentPrices(anyString())).willThrow(circuitOpenException());
+        ListAppender<ILoggingEvent> appender = attachAppender();
+
+        try {
+            // when
+            for (int i = 0; i < 5; i++) {
+                overseasWatchlistPriceScheduler.refreshAndBroadcast();
+            }
+
+            // then: SafeExecutor의 ERROR(스택트레이스)도 없고 WARN은 1건
+            assertThat(appender.list).filteredOn(e -> e.getLevel() == Level.ERROR).isEmpty();
+            assertThat(appender.list).filteredOn(e -> e.getLevel() == Level.WARN).hasSize(1);
+            assertThat(tickSkipped()).isEqualTo(5.0);
+        } finally {
+            detachAppender(appender);
+        }
+    }
+
+    @Test
+    @DisplayName("[서킷이 닫혀 정상 틱이 돌면 재개 INFO를 한 번 남기고, 다시 열리면 WARN을 다시 남긴다]")
+    void refresh_circuitRecovered_logsInfoThenWarnsAgainWhenReopened() {
+        // given: 열림 → 정상 → 다시 열림
+        givenOpenMarketWithOneWatchlistedStock();
+        given(tossApiClient.getCurrentPrices(anyString()))
+            .willThrow(circuitOpenException())
+            .willReturn(new TossPriceResponse(List.of()))
+            .willThrow(circuitOpenException());
+        ListAppender<ILoggingEvent> appender = attachAppender();
+
+        try {
+            // when
+            overseasWatchlistPriceScheduler.refreshAndBroadcast();
+            overseasWatchlistPriceScheduler.refreshAndBroadcast();
+            overseasWatchlistPriceScheduler.refreshAndBroadcast();
+
+            // then
+            assertThat(appender.list).filteredOn(e -> e.getLevel() == Level.WARN).hasSize(2);
+            assertThat(appender.list).filteredOn(e -> e.getLevel() == Level.INFO).hasSize(1);
+            // 정상 틱(두 번째)만 랭킹 캐시를 갱신한다
+            verify(overseasMarketRankingCache, times(1)).update(List.of());
+        } finally {
+            detachAppender(appender);
+        }
+    }
+
+    private void givenOpenMarketWithOneWatchlistedStock() {
+        given(overseasMarketCalendarCache.isMarketOpenNow()).willReturn(true);
+        given(overseasWatchlistedStockCodeCache.get()).willReturn(List.of(STOCK_CODE));
+        given(overseasPreviousCloseCache.get(List.of(STOCK_CODE))).willReturn(Map.of());
+        given(stockReader.findByStockCodeIn(List.of(STOCK_CODE))).willReturn(List.of());
+    }
+
+    private double tickSkipped() {
+        return meterRegistry.counter("market.sweep.tick.skipped", "market", "overseas", "reason", "CIRCUIT_OPEN")
+            .count();
+    }
+
+    private static CallNotPermittedException circuitOpenException() {
+        return CallNotPermittedException.createCallNotPermittedException(CircuitBreaker.ofDefaults("toss"));
+    }
+
+    private static ListAppender<ILoggingEvent> attachAppender() {
+        ListAppender<ILoggingEvent> appender = new ListAppender<>();
+        appender.start();
+        ((Logger) LoggerFactory.getLogger(OverseasWatchlistPriceScheduler.class)).addAppender(appender);
+        ((Logger) LoggerFactory.getLogger(SafeExecutor.class)).addAppender(appender);
+        return appender;
+    }
+
+    private static void detachAppender(ListAppender<ILoggingEvent> appender) {
+        ((Logger) LoggerFactory.getLogger(OverseasWatchlistPriceScheduler.class)).detachAppender(appender);
+        ((Logger) LoggerFactory.getLogger(SafeExecutor.class)).detachAppender(appender);
     }
 
     @Test
