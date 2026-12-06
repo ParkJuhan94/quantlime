@@ -299,7 +299,7 @@ export function RankingTable({ watchlistCodes, onToggleWatch }: RankingTableProp
   const [period, setPeriodState] = useState<Period>(() => rankingFilterStorage.read().period)
   const [watchlistOnly, setWatchlistOnlyState] = useState<boolean>(() => rankingFilterStorage.read().watchlistOnly)
   const { isAuthenticated } = useAuth()
-  const { isPremium, isResolving } = useIsPremium()
+  const { hasPremiumAccess: isPremium, isResolving } = useIsPremium()
 
   function setScope(next: Scope) {
     setScopeState(next)

@@ -3,6 +3,8 @@
 export const env = {
   apiBaseUrl: import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8080',
   tossPaymentsClientKey: import.meta.env.VITE_TOSS_PAYMENTS_CLIENT_KEY ?? '',
+  // 공개 체험 모드 - 서버 subscription.access.open과 짝. 'true'일 때만 켜진다(기본 잠금).
+  openAccess: import.meta.env.VITE_OPEN_ACCESS === 'true',
   // 알림(Web Push) - Firebase 콘솔 > 프로젝트 설정 > 일반의 웹 앱 설정값.
   // 미설정 시 useFcmRegistration/firebaseClient가 조용히 건너뛴다.
   firebase: {
