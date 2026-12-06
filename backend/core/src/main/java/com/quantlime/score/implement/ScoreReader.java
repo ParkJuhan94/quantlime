@@ -1,5 +1,6 @@
 package com.quantlime.score.implement;
 
+import com.quantlime.score.domain.PeerGroup;
 import com.quantlime.score.domain.Score;
 import com.quantlime.score.repository.ScoreRepository;
 import com.quantlime.stock.domain.MarketType;
@@ -24,6 +25,10 @@ public class ScoreReader {
     /** 종목별 최신 스코어 산출일 스냅샷 - 배치 시작 시 한 번만 조회해 재사용한다. */
     public Map<String, LocalDate> findLatestScoreDateByStockCode() {
         return scoreRepository.findLatestScoreDateByStockCode();
+    }
+
+    public long countNormalizedOn(LocalDate scoreDate, PeerGroup peerGroup) {
+        return scoreRepository.countNormalizedOn(scoreDate, peerGroup);
     }
 
     public List<Score> findLatestScores(List<String> stockCodes) {

@@ -5,6 +5,7 @@ import com.quantlime.score.domain.PeerGroup;
 import com.quantlime.stock.service.StockMasterService;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
+import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -95,11 +96,25 @@ public class PriceRefreshFailureHandler {
             && e.getCause() instanceof HttpClientErrorException.NotFound;
     }
 
+    /**
+     * 기동 시 두 그룹의 카운터를 0으로 미리 등록한다 - 첫 실패 때 처음 생기는 시리즈는 Prometheus {@code increase()}가
+     * 첫 증가분을 놓쳐 {@code PriceRefreshFailuresSwallowed} 알림이 한 번의 폭주를 못 볼 수 있다(2026-12-07).
+     */
+    @PostConstruct
+    void registerCounters() {
+        for (PeerGroup peerGroup : PeerGroup.values()) {
+            failureCounter(peerGroup);
+        }
+    }
+
     private void recordFailure(PeerGroup peerGroup) {
-        Counter.builder("market.price.refresh.failures")
+        failureCounter(peerGroup).increment();
+    }
+
+    private Counter failureCounter(PeerGroup peerGroup) {
+        return Counter.builder("market.price.refresh.failures")
             .tag("peerGroup", peerGroup.getWireValue())
             .description("가격 갱신 중 삼켜진(재시도/DLT로 가지 않는) 외부 API 실패 수")
-            .register(meterRegistry)
-            .increment();
+            .register(meterRegistry);
     }
 }

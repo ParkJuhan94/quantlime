@@ -50,6 +50,15 @@ class PriceRefreshFailureHandlerTest {
     }
 
     @Test
+    @DisplayName("[기동 시 두 그룹의 실패 카운터를 0으로 선등록한다 - 첫 실패부터 increase()가 증가를 본다]")
+    void registerCounters_preRegistersBothGroupsAtZero() {
+        handler.registerCounters();
+
+        assertThat(failureCount("domestic")).isZero();
+        assertThat(failureCount("overseas")).isZero();
+    }
+
+    @Test
     @DisplayName("[국내 종목이 Toss stock-not-found(404)를 내면 가격 미커버로 표시해 이후 대상에서 제외한다]")
     void handleDomestic_stockNotFound_marksPriceUnsupported() {
         handler.handleDomestic(DOMESTIC_CODE, candleFailure(HttpStatus.NOT_FOUND));

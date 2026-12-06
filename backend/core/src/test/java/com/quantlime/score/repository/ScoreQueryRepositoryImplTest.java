@@ -52,6 +52,28 @@ class ScoreQueryRepositoryImplTest extends DataJpaTestSupport {
     }
 
     @Test
+    @DisplayName("[countNormalizedOn은 그 날짜·피어그룹에서 백분위가 채워진 행만 센다]")
+    void countNormalizedOn_countsOnlyNormalizedRowsOfDateAndGroup() {
+        // given: 7/18 국내 정규화 2건 + 정규화 안 된 1건, 7/17 국내 1건, 7/18 해외 1건
+        LocalDate day = LocalDate.of(2026, 7, 18);
+        scoreRepository.save(score("005930", day, 90.0));
+        scoreRepository.save(score("000660", day, 80.0));
+        scoreRepository.save(Score.of("035420", day, 50.0, 50.0, 50.0, null, null, Divergence.of(false, null), false));
+        scoreRepository.save(score("005930", day.minusDays(1), 70.0));
+        Score overseas = Score.of("AAPL", day, 50.0, 50.0, 50.0, null, null, Divergence.of(false, null), false);
+        overseas.applyNormalization(60.0, 60.0, 60.0, PeerGroup.OVERSEAS);
+        scoreRepository.save(overseas);
+
+        // when
+        long domestic = scoreRepository.countNormalizedOn(day, PeerGroup.DOMESTIC);
+        long overseasCount = scoreRepository.countNormalizedOn(day, PeerGroup.OVERSEAS);
+
+        // then
+        assertThat(domestic).isEqualTo(2);
+        assertThat(overseasCount).isEqualTo(1);
+    }
+
+    @Test
     @DisplayName("[전 종목 중 각 종목의 최신 스코어만 골라 종합백분위 내림차순 상위 N개를 반환한다]")
     void findTopScoresOrderByCompositeScoreDesc_returnsLatestPerStockTopN() {
         // given: 005930은 어제(60점)·오늘(90점) 두 건 - 최신(오늘) 것만 잡혀야 한다.
