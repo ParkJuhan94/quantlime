@@ -215,15 +215,18 @@ public class DataOpsAdminController {
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
         if (from.isAfter(to)) {
-            return ResponseEntity.badRequest().body("from은 to보다 늦을 수 없습니다: from=%s, to=%s".formatted(from, to));
+            return ResponseEntity.badRequest().body("from은 to보다 늦을 수 없습니다.");
         }
         log.info("[admin] 수급 점수 백필 배치 시작 요청: from={}, to={}", from, to);
         try {
             long executionId = batchJobLaunchService.launchFlowScore(from, to);
             return ResponseEntity.accepted()
-                .body("수급 점수 백필 시작: from=%s, to=%s, executionId=%d".formatted(from, to, executionId));
+                .body("수급 점수 백필 시작: executionId=%d".formatted(executionId));
         } catch (BatchLaunchRejectedException e) {
-            return ResponseEntity.status(HttpStatus.CONFLICT).body(e.getMessage());
+            // 거부 사유(실행 중·메타 테이블 누락)는 로그로만 남기고 응답에는 고정 문구를 쓴다 - 예외 메시지를 응답에 노출하지 않는다
+            log.warn("[admin] 수급 점수 백필 시작 거부: {}", e.getMessage());
+            return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body("이미 실행 중인 배치가 있거나 배치를 시작할 수 없습니다. 배치 실행 이력과 서버 로그를 확인하세요.");
         }
     }
 
