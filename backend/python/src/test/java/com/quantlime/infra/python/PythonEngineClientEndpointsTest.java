@@ -15,6 +15,8 @@ import com.quantlime.infra.python.dto.CrossSectionNormalizeApiRequest;
 import com.quantlime.infra.python.dto.CrossSectionNormalizeApiResponse;
 import com.quantlime.infra.python.dto.CrossSectionalBacktestApiRequest;
 import com.quantlime.infra.python.dto.CrossSectionalBacktestApiResponse;
+import com.quantlime.infra.python.dto.FlowScoreBatchApiRequest;
+import com.quantlime.infra.python.dto.FlowScoreSeriesBatchApiResponse;
 import com.quantlime.infra.python.dto.ScoreBatchApiRequest;
 import com.quantlime.infra.python.dto.ScoreSeriesBatchApiResponse;
 import com.quantlime.infra.python.dto.TranscribeApiRequest;
@@ -49,6 +51,7 @@ class PythonEngineClientEndpointsTest {
     private static final String BASE_URL = "https://python-engine.test";
 
     private static final String SCORE_URI = "/calculate/score/series";
+    private static final String FLOW_SCORE_URI = "/calculate/flow-score/series";
 
     private MockRestServiceServer mockServer;
     // 스코어는 짧은 read timeout의 전용 RestClient로 나간다 - 서버를 따로 묶어 라우팅을 검증한다.
@@ -73,7 +76,7 @@ class PythonEngineClientEndpointsTest {
     }
 
     private MockRestServiceServer serverFor(String uri) {
-        return SCORE_URI.equals(uri) ? scoreMockServer : mockServer;
+        return SCORE_URI.equals(uri) || FLOW_SCORE_URI.equals(uri) ? scoreMockServer : mockServer;
     }
 
     @Test
@@ -100,6 +103,34 @@ class PythonEngineClientEndpointsTest {
         assertThat(calls("success")).isEqualTo(1.0);
         assertThat(calls("failure")).isZero();
         assertThat(meterRegistry.get("python-engine.calls").tag("endpoint", "score").tag("outcome", "success")
+            .counter().count()).isEqualTo(1.0);
+        scoreMockServer.verify();
+        mockServer.verify();
+    }
+
+    @Test
+    @DisplayName("[수급 점수 시계열은 전용 클라이언트로 /calculate/flow-score/series에 null 순매수를 포함해 보내고 null 점수를 그대로 매핑한다]")
+    void calculateFlowScoreSeries_postsAndMaps() {
+        scoreMockServer.expect(requestTo(BASE_URL + FLOW_SCORE_URI))
+            .andExpect(method(HttpMethod.POST))
+            .andExpect(jsonPath("$.stocks[0].stock_code").value("005930"))
+            .andExpect(jsonPath("$.stocks[0].days[0].foreign_net").value(300.0))
+            .andExpect(jsonPath("$.stocks[0].days[0].pension_net").doesNotExist())
+            .andRespond(withSuccess("""
+                {"scores":[{"stock_code":"005930","daily_scores":[{"date":"2026-12-05","smart_money":61.5,
+                "foreign":55.0,"institution":70.0,"pension_fund":null,"investment_trust":null}]}]}
+                """, MediaType.APPLICATION_JSON));
+
+        FlowScoreSeriesBatchApiResponse response = client.calculateFlowScoreSeries(new FlowScoreBatchApiRequest(List.of(
+            new FlowScoreBatchApiRequest.StockFlowApiRequest("005930", List.of(
+                new FlowScoreBatchApiRequest.FlowDayApiItem("2026-12-05", 1000.0, 300.0, 200.0, null, null))))));
+
+        FlowScoreSeriesBatchApiResponse.DailyFlowScoreApiResponse day = response.scores().get(0).dailyScores().get(0);
+        assertThat(day.smartMoney()).isEqualTo(61.5);
+        assertThat(day.institution()).isEqualTo(70.0);
+        assertThat(day.pensionFund()).isNull();
+        assertThat(day.investmentTrust()).isNull();
+        assertThat(meterRegistry.get("python-engine.calls").tag("endpoint", "flow-score").tag("outcome", "success")
             .counter().count()).isEqualTo(1.0);
         scoreMockServer.verify();
         mockServer.verify();
@@ -192,6 +223,8 @@ class PythonEngineClientEndpointsTest {
         return Stream.of(
             Arguments.of("스코어 시계열", SCORE_URI, "PYE_000",
                 (Consumer<PythonEngineClient>) c -> c.calculateScoreSeries(new ScoreBatchApiRequest(List.of()))),
+            Arguments.of("수급 점수 시계열", FLOW_SCORE_URI, "PYE_008",
+                (Consumer<PythonEngineClient>) c -> c.calculateFlowScoreSeries(new FlowScoreBatchApiRequest(List.of()))),
             Arguments.of("백테스트", "/backtest/score", "PYE_001",
                 (Consumer<PythonEngineClient>) c -> c.runBacktest(new BacktestApiRequest("A", List.of(bar), List.of(bar)))),
             Arguments.of("횡단면 백테스트", "/backtest/cross-sectional", "PYE_005",

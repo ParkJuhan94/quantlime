@@ -104,6 +104,17 @@ export interface InstitutionBreakdown {
   pensionFundNetBuyVolume: number
 }
 
+// 종목 수급 점수(0~100) - 외국인·기관 순매수의 강도와 지속성을 합친 표시 지표. 계산 윈도우에 결측이 있으면 해당 값은 null.
+// 서버가 204(해외 종목·미계산)를 주면 클라이언트는 null로 다룬다.
+export interface StockFlowScoreResponse {
+  tradeDate: string
+  smartMoney: number | null
+  foreign: number | null
+  institution: number | null
+  pensionFund: number | null
+  investmentTrust: number | null
+}
+
 export interface StockInvestorTradingResponse {
   tradeDate: string
   individualNetBuyVolume: number | null

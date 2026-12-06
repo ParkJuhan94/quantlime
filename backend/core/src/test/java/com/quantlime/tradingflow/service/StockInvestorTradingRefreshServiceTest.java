@@ -13,6 +13,7 @@ import com.quantlime.common.lock.RedisLockService;
 import com.quantlime.price.implement.DailyPriceReader;
 import com.quantlime.stock.StockFixture;
 import com.quantlime.stock.service.StockMasterService;
+import com.quantlime.tradingflow.event.StockInvestorTradingRefreshedEvent;
 import com.quantlime.tradingflow.implement.StockInvestorTradingCollector;
 import com.quantlime.tradingflow.implement.StockInvestorTradingCollector.UpsertSummary;
 import com.quantlime.tradingflow.implement.StockInvestorTradingReader;
@@ -32,6 +33,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.core.task.TaskExecutor;
 import org.springframework.core.task.TaskRejectedException;
 
@@ -57,6 +59,9 @@ class StockInvestorTradingRefreshServiceTest {
     private RedisLockService redisLockService;
 
     @Mock
+    private ApplicationEventPublisher eventPublisher;
+
+    @Mock
     private TaskExecutor stockInvestorTradingBackfillTaskExecutor;
 
     private StockInvestorTradingRefreshService service;
@@ -67,7 +72,7 @@ class StockInvestorTradingRefreshServiceTest {
     @BeforeEach
     void setUp() {
         service = new StockInvestorTradingRefreshService(stockMasterService, dailyPriceReader, collector, reader,
-            redisLockService, clock, stockInvestorTradingBackfillTaskExecutor);
+            redisLockService, clock, eventPublisher, stockInvestorTradingBackfillTaskExecutor);
     }
 
     @SuppressWarnings("unchecked")
@@ -166,6 +171,58 @@ class StockInvestorTradingRefreshServiceTest {
 
         assertThat(result.get().aborted()).isFalse();
         assertThat(result.get().failedCount()).isEqualTo(failuresBeforeSuccess * 2);
+    }
+
+    @Test
+    @DisplayName("[중단 없이 끝나면 저장된 최근 거래일로 갱신 완료 이벤트를 발행한다]")
+    void refreshAll_completed_publishesRefreshedEvent() {
+        lockAlwaysAcquired();
+        given(stockMasterService.getAllListedStocks()).willReturn(List.of());
+        given(dailyPriceReader.findDomesticCodesByTradingValueDesc(any())).willReturn(List.of());
+        given(reader.findLatestTradeDate()).willReturn(Optional.of(LocalDate.of(2026, 10, 26)));
+
+        service.refreshAllExclusively();
+
+        verify(eventPublisher).publishEvent(new StockInvestorTradingRefreshedEvent(LocalDate.of(2026, 10, 26)));
+    }
+
+    @Test
+    @DisplayName("[연속 실패로 중단되면 이벤트를 발행하지 않는다 - 수급이 덜 갱신된 채 점수를 계산하지 않기 위함]")
+    void refreshAll_aborted_doesNotPublishEvent() {
+        lockAlwaysAcquired();
+        int total = StockInvestorTradingRefreshService.MAX_CONSECUTIVE_FAILURES + 5;
+        List<com.quantlime.stock.domain.Stock> stocks = new java.util.ArrayList<>();
+        for (int i = 0; i < total; i++) {
+            stocks.add(StockFixture.createStock(String.format("%06d", i), "종목" + i));
+        }
+        given(stockMasterService.getAllListedStocks()).willReturn(stocks);
+        given(dailyPriceReader.findDomesticCodesByTradingValueDesc(any())).willReturn(List.of());
+        given(collector.refreshRecent(any(), anyInt())).willThrow(new IllegalStateException("circuit open"));
+
+        service.refreshAllExclusively();
+
+        verify(eventPublisher, never()).publishEvent(any(Object.class));
+    }
+
+    @Test
+    @DisplayName("[락을 쥐고 있어 실행하지 못했거나 백필만 한 경우에는 이벤트를 발행하지 않는다]")
+    void lockHeldOrBackfill_doesNotPublishEvent() {
+        given(redisLockService.runExclusively(any(), any(), any())).willReturn(Optional.empty());
+        service.refreshAllExclusively();
+
+        verify(eventPublisher, never()).publishEvent(any(Object.class));
+    }
+
+    @Test
+    @DisplayName("[이벤트 발행이 실패해도 갱신 결과는 그대로 돌려준다]")
+    void refreshAll_publishFailure_isSwallowed() {
+        lockAlwaysAcquired();
+        given(stockMasterService.getAllListedStocks()).willReturn(List.of());
+        given(dailyPriceReader.findDomesticCodesByTradingValueDesc(any())).willReturn(List.of());
+        given(reader.findLatestTradeDate()).willReturn(Optional.of(LocalDate.of(2026, 10, 26)));
+        willThrow(new IllegalStateException("listener down")).given(eventPublisher).publishEvent(any(Object.class));
+
+        assertThat(service.refreshAllExclusively()).contains(new RefreshResult(0, 0, 0, 0, false));
     }
 
     @Test

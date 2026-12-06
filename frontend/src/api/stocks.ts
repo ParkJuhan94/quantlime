@@ -4,6 +4,7 @@ import type {
   DailyChartResponse,
   OrderbookResponse,
   MinuteChartResponse,
+  StockFlowScoreResponse,
   StockInvestorTradingResponse,
   PageResponse,
   PriceLimitResponse,
@@ -90,4 +91,10 @@ export async function getInvestorTrading(stockCode: string, count = 20): Promise
     params: { count },
   })
   return data
+}
+
+// 국내 종목의 최신 수급 점수(구독자 전용, 공개 체험 모드 포함 판정은 서버). 해외 종목이거나 아직 계산된 값이 없으면 서버가 204라 null.
+export async function getFlowScore(stockCode: string): Promise<StockFlowScoreResponse | null> {
+  const { data, status } = await apiClient.get<StockFlowScoreResponse | ''>(`/api/stocks/${stockCode}/flow-score`)
+  return status === 204 || data === '' ? null : data
 }

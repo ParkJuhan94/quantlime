@@ -26,6 +26,44 @@ class ScoreBatchRequest(BaseModel):
     stocks: list[StockScoreRequest]
 
 
+class FlowDayItem(BaseModel):
+    """종목 하나의 하루치 수급 입력. 순매수 컬럼은 잠정 행 등으로 비어 있을 수 있다."""
+
+    date: date
+    volume: float | None = None
+    foreign_net: float | None = None
+    institution_net: float | None = None
+    pension_net: float | None = None
+    trust_net: float | None = None
+
+
+class StockFlowRequest(BaseModel):
+    stock_code: str
+    days: list[FlowDayItem]
+
+
+class FlowScoreBatchRequest(BaseModel):
+    stocks: list[StockFlowRequest]
+
+
+class DailyFlowScoreResponse(BaseModel):
+    date: date
+    smart_money: float | None
+    foreign: float | None
+    institution: float | None
+    pension_fund: float | None
+    investment_trust: float | None
+
+
+class StockFlowScoreSeriesResponse(BaseModel):
+    stock_code: str
+    daily_scores: list[DailyFlowScoreResponse]
+
+
+class FlowScoreSeriesBatchResponse(BaseModel):
+    scores: list[StockFlowScoreSeriesResponse]
+
+
 class DivergenceResponse(BaseModel):
     flag: bool
     message: str | None = None

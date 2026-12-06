@@ -10,6 +10,7 @@ import com.quantlime.backtest.service.BacktestUniverseService;
 import com.quantlime.backtest.service.CrossSectionalBacktestService;
 import com.quantlime.batch.common.BatchExecutionView;
 import com.quantlime.batch.common.BatchJobLaunchService;
+import com.quantlime.flowscore.service.FlowScoreService;
 import com.quantlime.infra.slack.SlackWebhookClient;
 import com.quantlime.score.implement.ScoreAppender;
 import com.quantlime.score.service.ScoreService;
@@ -80,6 +81,8 @@ public abstract class BatchIntegrationTestSupport {
     protected ScoreService scoreService;
     @MockitoBean
     protected ScoreAppender scoreAppender;
+    @MockitoBean
+    protected FlowScoreService flowScoreService;
     @MockitoBean
     protected BacktestDatasetPreparationService datasetPreparationService;
     @MockitoBean
