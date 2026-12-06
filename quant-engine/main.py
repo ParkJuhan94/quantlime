@@ -21,6 +21,7 @@ from prometheus_fastapi_instrumentator import Instrumentator
 
 from calculator.backtest import run_backtest
 from calculator.cross_sectional import run_cross_sectional_backtest
+from calculator.flow_score import FLOW_CANDIDATES, compute_flow_scores
 from calculator.indicators import compute_all_indicators
 from calculator.normalization import StockAxisScores, normalize_cross_section
 from calculator.scorer import SCORE_VERSION, compute_scores
@@ -34,12 +35,17 @@ from schemas import (
     CrossSectionNormalizedItem,
     CrossSectionNormalizeRequest,
     CrossSectionNormalizeResponse,
+    DailyFlowScoreResponse,
     DailyScoreResponse,
     DivergenceResponse,
+    FlowScoreBatchRequest,
+    FlowScoreSeriesBatchResponse,
     HorizonStatResponse,
     ScoreBatchRequest,
     ScoreSeriesBatchResponse,
     StabilityStatResponse,
+    StockFlowRequest,
+    StockFlowScoreSeriesResponse,
     StockScoreRequest,
     StockScoreSeriesResponse,
     SummarizeRequest,
@@ -123,6 +129,38 @@ def calculate_score_series(request: ScoreBatchRequest) -> ScoreSeriesBatchRespon
         for stock in request.stocks
     ]
     return ScoreSeriesBatchResponse(scores=results)
+
+
+def _compute_flow_score_series(stock: StockFlowRequest) -> list[DailyFlowScoreResponse]:
+    df = pd.DataFrame([item.model_dump() for item in stock.days])
+    if df.empty:
+        return []
+    # None이 섞인 컬럼이 object dtype으로 들어와도 NaN으로 통일해 롤링 계산이 결측을 인식하게 한다.
+    for column in ("volume", "foreign_net", "institution_net", "pension_net", "trust_net"):
+        df[column] = pd.to_numeric(df[column], errors="coerce")
+    scores_df = compute_flow_scores(df)
+    return [
+        DailyFlowScoreResponse(
+            date=row["date"],
+            **{name: (None if pd.isna(row[name]) else float(row[name])) for name in FLOW_CANDIDATES},
+        )
+        for row in scores_df.to_dict("records")
+    ]
+
+
+@app.post("/calculate/flow-score/series", response_model=FlowScoreSeriesBatchResponse)
+def calculate_flow_score_series(request: FlowScoreBatchRequest) -> FlowScoreSeriesBatchResponse:
+    """종목별 일 수급 행을 넣으면 날짜별 수급 점수(후보 5개) 시계열을 돌려준다.
+
+    표시 지표 전용이다(종합점수·등급·랭킹에는 연결하지 않는다 - 검증 게이트 미달,
+    `docs/SCORING_DESIGN.md` "수급 점수 연구 v0"). 워밍업(79거래일) 미만이거나 윈도우
+    안에 결측이 있는 날은 값이 null이다. 응답 이름은 `FLOW_CANDIDATES` 키와 같아야 한다.
+    """
+    results = [
+        StockFlowScoreSeriesResponse(stock_code=stock.stock_code, daily_scores=_compute_flow_score_series(stock))
+        for stock in request.stocks
+    ]
+    return FlowScoreSeriesBatchResponse(scores=results)
 
 
 @app.post("/backtest/score", response_model=BacktestResponse)

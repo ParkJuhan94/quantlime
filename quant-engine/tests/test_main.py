@@ -292,3 +292,66 @@ class TestSummarize:
             )
 
             assert response.status_code == 500
+
+
+class TestCalculateFlowScoreSeries:
+    @staticmethod
+    def _days(count: int, net: float | None = 100.0) -> list[dict]:
+        start = date(2025, 1, 1)
+        return [
+            {
+                "date": (start + timedelta(days=i)).isoformat(),
+                "volume": 1000.0,
+                "foreign_net": net,
+                "institution_net": net,
+                "pension_net": net,
+                "trust_net": net,
+            }
+            for i in range(count)
+        ]
+
+    def test_returns_series_with_five_candidates(self):
+        body = {"stocks": [{"stock_code": "005930", "days": self._days(120)}]}
+
+        response = client.post("/calculate/flow-score/series", json=body)
+
+        assert response.status_code == 200
+        stock = response.json()["scores"][0]
+        assert stock["stock_code"] == "005930"
+        assert len(stock["daily_scores"]) == 120
+        last = stock["daily_scores"][-1]
+        assert set(last) == {"date", "smart_money", "foreign", "institution", "pension_fund", "investment_trust"}
+        assert all(0 <= last[name] <= 100 for name in last if name != "date")
+
+    def test_warmup_shorter_than_79_days_is_all_null(self):
+        body = {"stocks": [{"stock_code": "005930", "days": self._days(78)}]}
+
+        response = client.post("/calculate/flow-score/series", json=body)
+
+        daily = response.json()["scores"][0]["daily_scores"]
+        assert len(daily) == 78
+        assert all(row[name] is None for row in daily for name in row if name != "date")
+
+    def test_missing_net_becomes_null_not_nan(self):
+        # 기관 세부(연기금·투신)가 전부 비어 있는 종목: 해당 후보만 null, 나머지는 값이 있다
+        days = self._days(120)
+        for day in days:
+            day["pension_net"] = None
+            day["trust_net"] = None
+        body = {"stocks": [{"stock_code": "005930", "days": days}]}
+
+        response = client.post("/calculate/flow-score/series", json=body)
+
+        assert response.status_code == 200
+        last = response.json()["scores"][0]["daily_scores"][-1]
+        assert last["pension_fund"] is None
+        assert last["investment_trust"] is None
+        assert last["smart_money"] is not None
+
+    def test_empty_days_returns_empty_series(self):
+        body = {"stocks": [{"stock_code": "005930", "days": []}]}
+
+        response = client.post("/calculate/flow-score/series", json=body)
+
+        assert response.status_code == 200
+        assert response.json()["scores"][0]["daily_scores"] == []
