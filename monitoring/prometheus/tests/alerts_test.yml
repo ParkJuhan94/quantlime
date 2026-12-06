@@ -502,3 +502,164 @@ tests:
             exp_annotations:
               summary: "MySQL 백업이 26시간 이상 갱신되지 않음"
               description: "매일 21:30 KST 크론(scripts/backup-mysql.sh)이 26시간 이상 성공하지 못했습니다 - 백업 자체가 조용히 실패하고 있을 수 있습니다(set -e라 실패 시 이 메트릭이 갱신되지 않음)."
+
+  # --- 스코어 신선도(2026-12-07) ---
+  # 8/25 재현: 배치가 KOSPI 직전에 끊겨 KOSPI 커버리지만 0.68에 머문다(12-04 로컬 실측값). KOSDAQ은 1이라 울리지 않고,
+  # 그룹 최신일은 움직였으니 지연 지표는 0이다 - 커버리지가 이 경우를 혼자 맡는다.
+  - interval: 1m
+    input_series:
+      - series: 'quantlime_score_coverage_ratio{market="KOSPI"}'
+        values: '0.6841x200'
+      - series: 'quantlime_score_coverage_ratio{market="KOSDAQ"}'
+        values: '1x200'
+      # 종목이 없는 시장은 NaN - promtool은 NaN에 xN 반복 표기를 못 써서 130개를 그대로 적는다
+      - series: 'quantlime_score_coverage_ratio{market="KONEX"}'
+        values: 'NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN NaN'
+      - series: 'quantlime_score_batch_overdue{peer_group="domestic"}'
+        values: '0x200'
+    alert_rule_test:
+      - eval_time: 110m
+        alertname: ScoreMarketCoverageLow
+        exp_alerts: []
+      - eval_time: 125m
+        alertname: ScoreMarketCoverageLow
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              market: KOSPI
+            exp_annotations:
+              summary: "스코어 갱신 누락: KOSPI 종목의 68.41%만 최신"
+              description: "KOSPI 종목 중 피어그룹 최신 스코어일에 스코어가 있는 비율이 2시간 넘게 90% 미만입니다 - 배치가 중간에 끊겼거나(2026-08-25 KOSPI 사례) 실패가 삼켜졌을 가능성이 큽니다(PriceRefreshFailuresSwallowed, CircuitBreakerOpen 확인). 복구는 관리자 화면에서 전종목 갱신을 다시 돌립니다."
+      - eval_time: 125m
+        alertname: ScoreBatchOverdue
+        exp_alerts: []
+
+  # 정상 배치 램프: 먼저 끝난 종목이 그룹 최신일을 당겨 커버리지가 0.05까지 떨어졌다가 100분(fan-in 대기 상한) 안에
+  # 1로 돌아온다 - 2시간을 못 채워 울리지 않는다.
+  - interval: 1m
+    input_series:
+      - series: 'quantlime_score_coverage_ratio{market="KOSPI"}'
+        values: '1 0.05x9 0.2x9 0.4x9 0.6x9 0.8x19 0.85x19 0.89x9 0.95x9 1x150'
+    alert_rule_test:
+      # 90분 넘게 이어진 램프가 2시간을 채웠다면 이 시각엔 발화 중이어야 한다 - 회복 뒤 시각으로 평가하면 아무 것도 검증하지 못한다
+      - eval_time: 125m
+        alertname: ScoreMarketCoverageLow
+        exp_alerts: []
+
+  # 전면 정지: 그룹 전체가 멈추면 커버리지는 1로 보이고 지연 지표가 1이 된다.
+  - interval: 1m
+    input_series:
+      - series: 'quantlime_score_coverage_ratio{market="KOSPI"}'
+        values: '1x60'
+      - series: 'quantlime_score_batch_overdue{peer_group="domestic"}'
+        values: '0x10 1x50'
+      - series: 'quantlime_score_batch_overdue{peer_group="overseas"}'
+        values: '0x60'
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: ScoreBatchOverdue
+        exp_alerts: []
+      - eval_time: 30m
+        alertname: ScoreBatchOverdue
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              peer_group: domestic
+            exp_annotations:
+              summary: "스코어 갱신 지연: domestic"
+              description: "domestic 그룹의 최신 스코어일이 기대일보다 이릅니다 - 15:36 전종목 갱신이 아예 돌지 않았거나(고아 락 lock:market-data-refresh, 스케줄러 정지) 그룹 전체가 실패했습니다. 백엔드 로그의 '스코어 갱신 지연'에 최신일과 기대일이 찍혀 있습니다."
+      - eval_time: 30m
+        alertname: ScoreMarketCoverageLow
+        exp_alerts: []
+
+  # 정규화 누락: 스코어는 있는데 백분위가 0건이면 울린다. 스코어가 없는 그룹(0/0)은 울리지 않는다.
+  - interval: 1m
+    input_series:
+      - series: 'quantlime_score_normalized_stocks{peer_group="domestic"}'
+        values: '0x150'
+      - series: 'quantlime_score_latest_stocks{peer_group="domestic"}'
+        values: '2588x150'
+      - series: 'quantlime_score_normalized_stocks{peer_group="overseas"}'
+        values: '0x150'
+      - series: 'quantlime_score_latest_stocks{peer_group="overseas"}'
+        values: '0x150'
+    alert_rule_test:
+      - eval_time: 110m
+        alertname: ScoreNormalizationMissing
+        exp_alerts: []
+      - eval_time: 130m
+        alertname: ScoreNormalizationMissing
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              peer_group: domestic
+            exp_annotations:
+              summary: "스코어 정규화 누락: domestic"
+              description: "domestic 그룹의 최신 스코어일에 횡단면 백분위가 채워진 행이 2시간 넘게 0건입니다 - 배치가 정규화 직전에 끊겼거나 quant-engine 정규화가 실패했습니다(QuantEngineFailureRate 확인). 관리자 화면의 전종목 갱신 재실행이 마지막 단계에서 정규화를 다시 합니다."
+
+  # 삼킨 실패: 기동 시 0으로 선등록된 카운터가 12-04처럼 한꺼번에 늘면 울리고, 산발적 실패(30분 50건)는 울리지 않는다.
+  - interval: 1m
+    input_series:
+      - series: 'market_price_refresh_failures_total{peerGroup="domestic"}'
+        values: '0x5 100 300 600 900 1070x20'
+      - series: 'market_price_refresh_failures_total{peerGroup="overseas"}'
+        values: '0+2x25'
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: PriceRefreshFailuresSwallowed
+        exp_alerts: []
+      - eval_time: 12m
+        alertname: PriceRefreshFailuresSwallowed
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              peerGroup: domestic
+            exp_annotations:
+              summary: "가격 갱신 실패 대량 스킵: domestic"
+              description: "최근 30분 동안 domestic 가격 갱신 실패 1.07k건이 재시도 없이 스킵됐습니다 - 배치는 '완료'로 끝나도 해당 종목 스코어는 갱신되지 않습니다. CircuitBreakerOpen·TossRateLimitSpike와 토스 토큰 충돌(로컬 서버가 같은 키로 떠 있는지)을 확인하고, 원인이 풀리면 전종목 갱신을 다시 돌립니다."
+
+  # 지표 부재: 백엔드가 떠 있는데 지표가 없으면 울리고, 백엔드가 내려가 있으면 BackendDown에 맡기고 울리지 않는다.
+  - interval: 1m
+    input_series:
+      - series: 'up{job="backend"}'
+        values: '1x40'
+    alert_rule_test:
+      - eval_time: 25m
+        alertname: ScoreFreshnessMetricMissing
+        exp_alerts: []
+      - eval_time: 35m
+        alertname: ScoreFreshnessMetricMissing
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              peer_group: domestic
+            exp_annotations:
+              summary: "스코어 신선도 지표가 존재하지 않음"
+              description: "quantlime_score_batch_overdue 지표가 30분 넘게 없습니다 - ScoreFreshnessMonitor가 등록되지 않았거나 지표 이름이 바뀌어 스코어 갱신 감시 알림 전체가 꺼진 상태입니다."
+
+  - interval: 1m
+    input_series:
+      - series: 'up{job="backend"}'
+        values: '0x40'
+    alert_rule_test:
+      - eval_time: 35m
+        alertname: ScoreFreshnessMetricMissing
+        exp_alerts: []
+
+  # 수집 중단: 수집 경과 시간이 30분을 넘긴 채 5분 이어지면 울린다(10분 주기라 정상은 600초 안팎).
+  - interval: 1m
+    input_series:
+      - series: 'quantlime_score_freshness_collect_age_seconds'
+        values: '0+60x40'
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: ScoreFreshnessCollectStalled
+        exp_alerts: []
+      - eval_time: 37m
+        alertname: ScoreFreshnessCollectStalled
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+            exp_annotations:
+              summary: "스코어 신선도 수집 중단"
+              description: "스코어 신선도 수집(10분 주기)이 30분 넘게 실패하고 있습니다 - 그동안 커버리지·지연 알림은 낡은 값을 봅니다. 백엔드 로그의 '스코어 신선도 수집 실패'와 MysqlDown을 확인하세요."
