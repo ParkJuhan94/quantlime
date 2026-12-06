@@ -3,6 +3,7 @@ package com.quantlime.common.startup;
 import com.quantlime.common.util.SafeExecutor;
 import com.quantlime.market.service.MarketDataRefreshService;
 import com.quantlime.price.scheduler.DomesticRegularCloseCaptureScheduler;
+import com.quantlime.price.service.OverseasPreviousCloseRefreshService;
 import com.quantlime.telegramfeed.service.TelegramCollectionFacade;
 import com.quantlime.telegramfeed.service.TelegramDigestGenerationFacade;
 import com.quantlime.telegramfeed.service.TelegramPostRetentionService;
@@ -86,6 +87,7 @@ public class StartupCatchUpRunner implements ApplicationRunner {
     private final MarketDataRefreshService marketDataRefreshService;
     private final StockInvestorTradingRefreshService stockInvestorTradingRefreshService;
     private final DomesticRegularCloseCaptureScheduler domesticRegularCloseCaptureScheduler;
+    private final OverseasPreviousCloseRefreshService overseasPreviousCloseRefreshService;
     private final FeedCollectionFacade feedCollectionFacade;
     private final TranscriptCollectionFacade transcriptCollectionFacade;
     private final SummaryCollectionFacade summaryCollectionFacade;
@@ -110,6 +112,10 @@ public class StartupCatchUpRunner implements ApplicationRunner {
             // refreshAllExclusively와 데이터 의존성이 없으므로 순서를 바꿔도 안전하다.
             SafeExecutor.runSafely("기동 시 정규장 종가 캡처(안전 시간대 한정)",
                 domesticRegularCloseCaptureScheduler::captureIfWithinStartupSafeWindow);
+            // 전종목 갭필은 국내부터 처리해 해외까지 20분 넘게 걸린다. 그 전에 끝나는 미국 애프터마켓(~08:00)
+            // 실시간 등락률이 맞는 전일 종가를 쓰도록 해외만 먼저 다시 받는다(OverseasPreviousCloseRefreshService 참고).
+            SafeExecutor.runSafely("기동 시 해외 전일 종가 선수집",
+                overseasPreviousCloseRefreshService::refreshAll);
             SafeExecutor.runSafely("기동 시 가격/스코어 갭필",
                 () -> marketDataRefreshService.refreshAllExclusively());
             // 가격 갭필 뒤에 둔다 - 둘 다 토스를 부르지만 레이트 리밋 그룹이 달라 서로 막지 않고, 갭필(대량 백필)이 먼저
