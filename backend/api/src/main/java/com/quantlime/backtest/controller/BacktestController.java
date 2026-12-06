@@ -35,7 +35,7 @@ public class BacktestController {
     @ApiResponse(useReturnTypeSchema = true)
     public ResponseEntity<BacktestResponse> getBacktestResult(
         @PathVariable String stockCode, @OptionalLoginUser Long userId) {
-        if (!subscriptionService.hasActivePremium(userId)) {
+        if (!subscriptionService.hasPremiumAccess(userId)) {
             throw new ForbiddenException(SubscriptionErrorCode.PREMIUM_REQUIRED);
         }
         return ResponseEntity.ok(backtestService.getBacktestResult(stockCode));
