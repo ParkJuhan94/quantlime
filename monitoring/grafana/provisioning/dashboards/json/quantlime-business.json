@@ -81,14 +81,18 @@
     },
     {
       "id": 5,
-      "title": "스윕 청크 스킵 발생률(429 등)",
+      "title": "스윕 스킵 발생률(청크: 429 등 / 틱: 서킷 OPEN)",
       "type": "timeseries",
       "gridPos": { "h": 8, "w": 6, "x": 12, "y": 8 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "targets": [
         {
           "expr": "sum(rate(market_sweep_chunk_skipped_total{job=\"backend\"}[5m])) by (reason)",
-          "legendFormat": "{{reason}}"
+          "legendFormat": "청크 {{reason}}"
+        },
+        {
+          "expr": "sum(rate(market_sweep_tick_skipped_total{job=\"backend\"}[5m])) by (market, reason)",
+          "legendFormat": "틱 {{market}} {{reason}}"
         }
       ]
     },
