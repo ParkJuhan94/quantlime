@@ -8,6 +8,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 
 import com.quantlime.market.service.MarketDataRefreshService;
 import com.quantlime.price.scheduler.DomesticRegularCloseCaptureScheduler;
+import com.quantlime.price.service.OverseasPreviousCloseRefreshService;
 import com.quantlime.telegramfeed.service.TelegramCollectionFacade;
 import com.quantlime.telegramfeed.service.TelegramDigestGenerationFacade;
 import com.quantlime.telegramfeed.service.TelegramPostRetentionService;
@@ -37,6 +38,9 @@ class StartupCatchUpRunnerTest {
 
     @Mock
     private DomesticRegularCloseCaptureScheduler domesticRegularCloseCaptureScheduler;
+
+    @Mock
+    private OverseasPreviousCloseRefreshService overseasPreviousCloseRefreshService;
 
     @Mock
     private FeedCollectionFacade feedCollectionFacade;
@@ -78,7 +82,7 @@ class StartupCatchUpRunnerTest {
     void setUp() {
         startupCatchUpRunner = new StartupCatchUpRunner(
             marketDataRefreshService, stockInvestorTradingRefreshService, domesticRegularCloseCaptureScheduler,
-            feedCollectionFacade,
+            overseasPreviousCloseRefreshService, feedCollectionFacade,
             transcriptCollectionFacade, summaryCollectionFacade, videoRetentionService,
             telegramCollectionFacade, telegramDigestGenerationFacade, telegramPostRetentionService,
             marketDataCatchUpTaskExecutor, videoFeedCatchUpTaskExecutor, telegramFeedCatchUpTaskExecutor);
@@ -111,6 +115,7 @@ class StartupCatchUpRunnerTest {
         verify(marketDataRefreshService).refreshAllExclusively();
         verify(stockInvestorTradingRefreshService).refreshIfMissed();
         verify(domesticRegularCloseCaptureScheduler).captureIfWithinStartupSafeWindow();
+        verify(overseasPreviousCloseRefreshService).refreshAll();
         verify(feedCollectionFacade).runAllExclusively();
         verify(transcriptCollectionFacade).publishBacklog();
         verify(summaryCollectionFacade).publishBacklog();
@@ -138,6 +143,26 @@ class StartupCatchUpRunnerTest {
         // then
         var order = inOrder(domesticRegularCloseCaptureScheduler, marketDataRefreshService);
         order.verify(domesticRegularCloseCaptureScheduler).captureIfWithinStartupSafeWindow();
+        order.verify(marketDataRefreshService).refreshAllExclusively();
+    }
+
+    @Test
+    @DisplayName("[해외 전일 종가 선수집은 가격/스코어 갭필보다 먼저 실행한다]")
+    void run_refreshesOverseasPreviousCloseBeforeMarketDataGapFill() {
+        // given: 갭필은 국내부터 처리해 해외까지 20분 넘게 걸려, 그 뒤면 08:00 전 미국 애프터마켓 등락률이
+        // 미확정 전일 종가를 쓴다
+        willAnswer(invocation -> {
+            Runnable task = invocation.getArgument(0);
+            task.run();
+            return null;
+        }).given(marketDataCatchUpTaskExecutor).execute(any());
+
+        // when
+        startupCatchUpRunner.run(null);
+
+        // then
+        var order = inOrder(overseasPreviousCloseRefreshService, marketDataRefreshService);
+        order.verify(overseasPreviousCloseRefreshService).refreshAll();
         order.verify(marketDataRefreshService).refreshAllExclusively();
     }
 
@@ -171,7 +196,7 @@ class StartupCatchUpRunnerTest {
         verify(videoFeedCatchUpTaskExecutor).execute(any());
         verify(telegramFeedCatchUpTaskExecutor).execute(any());
         verifyNoInteractions(marketDataRefreshService, stockInvestorTradingRefreshService,
-            domesticRegularCloseCaptureScheduler,
+            domesticRegularCloseCaptureScheduler, overseasPreviousCloseRefreshService,
             feedCollectionFacade, transcriptCollectionFacade, summaryCollectionFacade, videoRetentionService,
             telegramCollectionFacade, telegramDigestGenerationFacade, telegramPostRetentionService);
     }

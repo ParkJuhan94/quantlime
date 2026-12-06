@@ -55,6 +55,14 @@ public class PreviousCloseCache {
         return !cachedDate.equals(today) || !triedStockCodes.containsAll(stockCodes);
     }
 
+    /**
+     * 같은 날 안에 기준 종가 행이 다시 확정됐을 때 부른다. 날짜 단위 캐시라 그대로 두면 먼저 읽힌 미확정 값이 그날 내내
+     * 남는다(해외 전일 일봉은 정규장 마감 전 값으로 먼저 저장된다 - {@code OverseasPreviousCloseRefreshService} 참고).
+     */
+    public synchronized void invalidate() {
+        cachedDate = LocalDate.MIN;
+    }
+
     private synchronized void refresh(List<String> stockCodes, LocalDate today) {
         if (!needsRefresh(stockCodes, today)) {
             return; // 락 대기 중 다른 스레드가 이미 갱신함

@@ -118,6 +118,22 @@ class PreviousCloseCacheTest {
         assertThat(callCount).hasValue(1);
     }
 
+    @Test
+    @DisplayName("[무효화하면 같은 날 같은 종목도 다시 조회한다]")
+    void get_afterInvalidate_refetchesSameDay() {
+        // given: 해외 전일 일봉이 같은 날 다시 확정되는 경우(OverseasPreviousCloseRefreshService)
+        AtomicInteger callCount = new AtomicInteger();
+        PreviousCloseCache cache = cacheReturning(callCount, Map.of(STOCK_CODE, 70000.0));
+        cache.get(List.of(STOCK_CODE));
+
+        // when
+        cache.invalidate();
+        cache.get(List.of(STOCK_CODE));
+
+        // then
+        assertThat(callCount).hasValue(2);
+    }
+
     private PreviousCloseCache cacheReturning(AtomicInteger callCount, Map<String, Double> fixedResult) {
         BiFunction<List<String>, LocalDate, Map<String, Double>> fetcher = (codes, date) -> {
             callCount.incrementAndGet();
