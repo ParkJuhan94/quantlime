@@ -202,6 +202,31 @@ public class DataOpsAdminController {
         }
     }
 
+    @PostMapping("/flow-scores/backfill")
+    @Operation(summary = "수급 점수 백필(비동기 배치)",
+        description = "from~to 거래일의 종목별 수급 점수를 계산해 저장하는 Spring Batch Job을 시작하고 executionId를 바로 돌려준다. "
+            + "이미 있는 날짜는 덮어쓰니(upsert) 다시 실행해도 안전하다. 매일 18:30 수급 갱신이 끝나면 그날치는 자동으로 계산되므로, "
+            + "이 트리거는 과거 이력을 채우거나 수급 재수집 뒤 구간을 다시 계산할 때 쓴다. 점수 하나에 약 120거래일의 앞선 "
+            + "수급·일봉이 필요하니 수급 이력(/stock-investor-trading/backfill)이 먼저 채워져 있어야 한다. 진행은 "
+            + "GET /batch/executions/{id}, 실패 시 POST /batch/executions/{id}/restart로 끊긴 청크부터 이어서 한다. "
+            + "이미 실행 중이면 409, from이 to보다 늦으면 400.")
+    @ApiResponse(useReturnTypeSchema = true)
+    public ResponseEntity<String> backfillFlowScores(
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
+        if (from.isAfter(to)) {
+            return ResponseEntity.badRequest().body("from은 to보다 늦을 수 없습니다: from=%s, to=%s".formatted(from, to));
+        }
+        log.info("[admin] 수급 점수 백필 배치 시작 요청: from={}, to={}", from, to);
+        try {
+            long executionId = batchJobLaunchService.launchFlowScore(from, to);
+            return ResponseEntity.accepted()
+                .body("수급 점수 백필 시작: from=%s, to=%s, executionId=%d".formatted(from, to, executionId));
+        } catch (BatchLaunchRejectedException e) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(e.getMessage());
+        }
+    }
+
     @GetMapping("/batch/executions")
     @Operation(summary = "최근 배치 실행 목록",
         description = "모든 Job의 최근 실행을 만든 시각 내림차순으로 돌려준다(Step 없는 요약, limit 1~50, 기본 20). "

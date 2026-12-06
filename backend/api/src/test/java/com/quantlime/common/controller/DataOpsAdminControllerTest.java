@@ -154,6 +154,37 @@ class DataOpsAdminControllerTest {
     }
 
     @Test
+    @DisplayName("[수급 점수 백필은 from·to를 넘겨 배치를 시작하고 202로 executionId를 돌려준다]")
+    void backfillFlowScores_launchesBatch() throws Exception {
+        given(batchJobLaunchService.launchFlowScore(LocalDate.of(2026, 11, 1), LocalDate.of(2026, 12, 5)))
+            .willReturn(11L);
+
+        mockMvc.perform(post("/api/admin/data/flow-scores/backfill").param("from", "2026-11-01").param("to", "2026-12-05"))
+            .andExpect(status().isAccepted());
+
+        verify(batchJobLaunchService).launchFlowScore(LocalDate.of(2026, 11, 1), LocalDate.of(2026, 12, 5));
+    }
+
+    @Test
+    @DisplayName("[수급 점수 백필은 from이 to보다 늦으면 400이고 배치를 시작하지 않는다]")
+    void backfillFlowScores_invertedRange_isRejected() throws Exception {
+        mockMvc.perform(post("/api/admin/data/flow-scores/backfill").param("from", "2026-12-05").param("to", "2026-11-01"))
+            .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(batchJobLaunchService);
+    }
+
+    @Test
+    @DisplayName("[수급 점수 백필은 이미 실행 중이거나 메타 테이블이 없어 거부되면 409다]")
+    void backfillFlowScores_rejected_isConflict() throws Exception {
+        given(batchJobLaunchService.launchFlowScore(LocalDate.of(2026, 11, 1), LocalDate.of(2026, 12, 5)))
+            .willThrow(new BatchLaunchRejectedException("이미 실행 중인 배치가 있습니다"));
+
+        mockMvc.perform(post("/api/admin/data/flow-scores/backfill").param("from", "2026-11-01").param("to", "2026-12-05"))
+            .andExpect(status().isConflict());
+    }
+
+    @Test
     @DisplayName("[배치 실행 상태 조회는 서비스가 만든 뷰를 그대로 돌려준다]")
     void getBatchExecution_returnsView() throws Exception {
         given(batchJobLaunchService.getExecution(7L)).willReturn(

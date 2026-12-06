@@ -6,6 +6,7 @@ import com.quantlime.backtest.service.BacktestService;
 import com.quantlime.backtest.service.BacktestUniverseService;
 import com.quantlime.backtest.service.CrossSectionalBacktestService;
 import com.quantlime.batch.backtest.BacktestBatchLauncher;
+import com.quantlime.flowscore.service.FlowScoreService;
 import com.quantlime.infra.slack.SlackWebhookClient;
 import com.quantlime.infra.toss.TossApiClient;
 import com.quantlime.infra.tosspayments.TossPaymentsApiClient;
@@ -30,6 +31,9 @@ public abstract class MockedServicesApiTestSupport extends ApiTestSupport {
 
     @MockitoBean
     protected ScoreService scoreService;
+
+    @MockitoBean
+    protected FlowScoreService flowScoreService;
 
     @MockitoBean
     protected BacktestService backtestService;
