@@ -114,7 +114,7 @@ export function StockDetailPage() {
   function loadOlderDaily() {
     if (chartQuery.hasNextPage && !chartQuery.isFetchingNextPage) void chartQuery.fetchNextPage()
   }
-  const { isPremium, isResolving } = useIsPremium()
+  const { hasPremiumAccess: isPremium, isResolving } = useIsPremium()
   const scoreQuery = useStockScoreQuery(stockCode, isPremium)
   const fundamentalsQuery = useStockFundamentalsQuery(stockCode)
   const livePrices = useStockPriceSocket([stockCode])

@@ -53,3 +53,10 @@ springdoc:
     enabled: ${SPRINGDOC_ENABLED:false}
   swagger-ui:
     enabled: ${SPRINGDOC_ENABLED:false}
+
+# 공개 체험 모드(2026-12-06) - 아직 외부 사용자가 없는 단계라, 서비스를 처음 보는 사람이 구독·로그인 없이
+# 스코어·랭킹·백테스트를 볼 수 있게 연다. 다시 잠그려면 false로 바꾸고 프론트 빌드 인자 VITE_OPEN_ACCESS
+# (.github/workflows/cd.yml)도 함께 끈다. .env.prod가 아니라 여기 고정한 이유는 videofeed와 같다.
+subscription:
+  access:
+    open: true

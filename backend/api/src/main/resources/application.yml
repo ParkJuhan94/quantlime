@@ -368,6 +368,10 @@ subscription:
   # 빌링키(자동결제 권한 대표 토큰) 컬럼 암호화 키(base64 32바이트, AES-GCM).
   # 미설정 시 평문 저장(로컬 개발 전용) - BillingKeyConverter 참고.
   billing-key-encryption-key: ${SUBSCRIPTION_BILLING_KEY_ENCRYPTION_KEY:}
+  # 공개 체험 모드 - true면 구독·로그인 없이 스코어·랭킹·백테스트 조회를 연다
+  # (SubscriptionAccessProperties). 기본은 잠금, 운영은 application-prod.yml에서 켠다.
+  access:
+    open: false
 
 # 알림 기능(Web Push, 2026-09) - Firebase 콘솔에서 발급받은 서비스 계정
 # JSON 키 파일 경로. 미설정 시 FirebaseConfig가 경고만 남기고 FirebaseApp

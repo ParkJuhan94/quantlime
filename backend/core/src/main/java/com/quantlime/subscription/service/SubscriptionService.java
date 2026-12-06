@@ -6,6 +6,7 @@ import com.quantlime.notification.domain.NotificationType;
 import com.quantlime.notification.service.FcmPushService;
 import com.quantlime.outbox.domain.OutboxEventType;
 import com.quantlime.outbox.implement.OutboxEventAppender;
+import com.quantlime.subscription.config.SubscriptionAccessProperties;
 import com.quantlime.subscription.domain.Subscription;
 import com.quantlime.subscription.domain.SubscriptionPlan;
 import com.quantlime.subscription.domain.SubscriptionStatus;
@@ -36,6 +37,7 @@ public class SubscriptionService {
     private final FcmPushService fcmPushService;
     private final OutboxEventAppender outboxEventAppender;
     private final Clock clock;
+    private final SubscriptionAccessProperties accessProperties;
 
     @Transactional(readOnly = true)
     public Optional<Subscription> findByUserId(Long userId) {
@@ -54,6 +56,14 @@ public class SubscriptionService {
         return subscriptionReader.findByUserId(userId)
             .map(subscription -> subscription.getStatus() == SubscriptionStatus.ACTIVE)
             .orElse(false);
+    }
+
+    // 스코어·랭킹·백테스트 "조회" 게이팅. 공개 체험 모드(subscription.access.open)면 비로그인까지
+    // 열고, 아니면 hasActivePremium과 같다. 구독자 대상 알림처럼 실제 구독이 있어야 의미가 있는
+    // 곳(발송 대상이 ACTIVE 구독자로 걸러짐)은 이 메서드가 아니라 hasActivePremium을 쓴다.
+    @Transactional(readOnly = true)
+    public boolean hasPremiumAccess(Long userId) {
+        return accessProperties.isOpen() || hasActivePremium(userId);
     }
 
     @Transactional

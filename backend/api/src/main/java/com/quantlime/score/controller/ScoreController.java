@@ -68,20 +68,23 @@ public class ScoreController {
             message = "period는 realtime, 1d, 1w, 1mo, 3mo, 6mo, 1y 중 하나여야 합니다.") String period,
         @OptionalLoginUser Long userId) {
         requirePremium(userId);
-        // requirePremium을 통과했다는 건 userId != null이 이미 보장된다는
-        // 뜻이다(hasActivePremium(null)은 항상 false라 여기 도달 전에 403).
+        // 공개 체험 모드(subscription.access.open)에선 비로그인(userId == null)도 여기 도달한다 -
+        // 관심 종목이 없으니 watchlistOnly를 무시하고 전 종목 랭킹을 준다. 잠금 모드에선
+        // requirePremium 통과가 곧 로그인이라 이 분기의 결과가 바뀌지 않는다.
+        boolean effectiveWatchlistOnly = watchlistOnly && userId != null;
         RankingPeriod rankingPeriod = RankingPeriod.of(period);
         if (!rankingPeriod.isIntraday()) {
-            return ResponseEntity.ok(scoreService.getScoreChangeRanking(userId, watchlistOnly, limit, scope, rankingPeriod));
+            return ResponseEntity.ok(
+                scoreService.getScoreChangeRanking(userId, effectiveWatchlistOnly, limit, scope, rankingPeriod));
         }
-        if (watchlistOnly) {
+        if (effectiveWatchlistOnly) {
             return ResponseEntity.ok(scoreService.getDashboardScores(userId, scope));
         }
         return ResponseEntity.ok(scoreService.getAllStocksScoreRanking(limit, scope));
     }
 
     private void requirePremium(Long userId) {
-        if (!subscriptionService.hasActivePremium(userId)) {
+        if (!subscriptionService.hasPremiumAccess(userId)) {
             throw new ForbiddenException(SubscriptionErrorCode.PREMIUM_REQUIRED);
         }
     }

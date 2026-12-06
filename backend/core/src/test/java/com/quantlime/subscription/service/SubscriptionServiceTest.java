@@ -15,6 +15,7 @@ import com.quantlime.notification.service.FcmPushService;
 import com.quantlime.outbox.implement.OutboxEventAppender;
 import com.quantlime.subscription.SubscriptionFixture;
 import com.quantlime.subscription.SubscriptionPlanFixture;
+import com.quantlime.subscription.config.SubscriptionAccessProperties;
 import com.quantlime.subscription.domain.Subscription;
 import com.quantlime.subscription.domain.SubscriptionPlan;
 import com.quantlime.subscription.domain.SubscriptionStatus;
@@ -58,7 +59,8 @@ class SubscriptionServiceTest {
     void setUp() {
         subscriptionService = new SubscriptionService(
             new SubscriptionReader(subscriptionRepository), new SubscriptionAppender(subscriptionRepository),
-            userService, fcmPushService, outboxEventAppender, Clock.systemDefaultZone());
+            userService, fcmPushService, outboxEventAppender, Clock.systemDefaultZone(),
+            new SubscriptionAccessProperties(false));
     }
 
     private final User user = UserFixture.createUser();
@@ -176,6 +178,27 @@ class SubscriptionServiceTest {
     void hasActivePremium_nullUserId_returnsFalse() {
         // when & then
         assertThat(subscriptionService.hasActivePremium(null)).isFalse();
+    }
+
+    @Test
+    @DisplayName("[공개 체험 모드가 꺼져 있으면 비로그인은 프리미엄 기능을 볼 수 없다]")
+    void hasPremiumAccess_closed_nullUserId_returnsFalse() {
+        // when & then
+        assertThat(subscriptionService.hasPremiumAccess(null)).isFalse();
+    }
+
+    @Test
+    @DisplayName("[공개 체험 모드가 켜져 있으면 비로그인도 프리미엄 기능을 볼 수 있지만 구독 판정은 그대로다]")
+    void hasPremiumAccess_open_nullUserId_returnsTrue() {
+        // given
+        SubscriptionService openService = new SubscriptionService(
+            new SubscriptionReader(subscriptionRepository), new SubscriptionAppender(subscriptionRepository),
+            userService, fcmPushService, outboxEventAppender, Clock.systemDefaultZone(),
+            new SubscriptionAccessProperties(true));
+
+        // when & then
+        assertThat(openService.hasPremiumAccess(null)).isTrue();
+        assertThat(openService.hasActivePremium(null)).isFalse();
     }
 
     @Test
