@@ -11,8 +11,11 @@ import com.quantlime.infra.toss.dto.TossMarketCalendarResponse.KrMarketCalendarR
 import com.quantlime.infra.toss.dto.TossMarketCalendarResponse.MarketDay;
 import com.quantlime.infra.toss.dto.TossMarketCalendarResponse.MarketSession;
 import com.quantlime.infra.toss.dto.TossMarketCalendarResponse.MarketSessions;
+import com.quantlime.price.cache.DomesticMarketCalendarCache.BusinessDay;
 import java.time.Clock;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.util.Optional;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -41,7 +44,7 @@ class DomesticMarketCalendarCacheTest {
         // given: today.integrated가 null인 휴장일 응답
         given(tossApiClient.getMarketCalendar()).willReturn(
             new TossMarketCalendarResponse(
-                new KrMarketCalendarResult(new MarketDay("2026-05-05", null))));
+                new KrMarketCalendarResult(new MarketDay("2026-05-05", null), null)));
 
         // when
         boolean result = domesticMarketCalendarCache.isMarketOpenNow();
@@ -133,7 +136,7 @@ class DomesticMarketCalendarCacheTest {
             now.toLocalDate().toString(),
             new MarketSessions(preMarket, regularMarket, null));
         given(tossApiClient.getMarketCalendar()).willReturn(
-            new TossMarketCalendarResponse(new KrMarketCalendarResult(today)));
+            new TossMarketCalendarResponse(new KrMarketCalendarResult(today, null)));
 
         // when
         boolean result = domesticMarketCalendarCache.isMarketOpenNow();
@@ -148,7 +151,7 @@ class DomesticMarketCalendarCacheTest {
         // given: today.integrated가 null인 휴장일 응답
         given(tossApiClient.getMarketCalendar()).willReturn(
             new TossMarketCalendarResponse(
-                new KrMarketCalendarResult(new MarketDay("2026-05-05", null))));
+                new KrMarketCalendarResult(new MarketDay("2026-05-05", null), null)));
 
         // when
         boolean result = domesticMarketCalendarCache.isTradingDayToday();
@@ -184,6 +187,45 @@ class DomesticMarketCalendarCacheTest {
         verify(tossApiClient, times(1)).getMarketCalendar();
     }
 
+    @Test
+    @DisplayName("[businessDay는 영업 여부와 응답의 직전 영업일을 함께 준다 - 스코어 신선도 감시의 국내 기대일 근거]")
+    void businessDay_returnsTradingDayAndPreviousBusinessDay() {
+        // given: 휴장일 응답이지만 직전 영업일은 내려온다
+        given(tossApiClient.getMarketCalendar()).willReturn(
+            new TossMarketCalendarResponse(new KrMarketCalendarResult(
+                new MarketDay("2026-05-05", null), new MarketDay("2026-05-04", null))));
+
+        // when
+        Optional<BusinessDay> result = domesticMarketCalendarCache.businessDay();
+
+        // then
+        assertThat(result).contains(new BusinessDay(false, LocalDate.of(2026, 5, 4)));
+    }
+
+    @Test
+    @DisplayName("[캘린더 조회가 실패하면 businessDay는 빈 값이다 - 휴장으로 치면 그날 감시가 꺼지기 때문]")
+    void businessDay_fetchFailed_returnsEmpty() {
+        // given
+        given(tossApiClient.getMarketCalendar()).willThrow(new IllegalStateException("toss down"));
+
+        // when
+        Optional<BusinessDay> result = domesticMarketCalendarCache.businessDay();
+
+        // then: isTradingDayToday()는 같은 상황에서 false(휴장)다
+        assertThat(result).isEmpty();
+        assertThat(domesticMarketCalendarCache.isTradingDayToday()).isFalse();
+    }
+
+    @Test
+    @DisplayName("[캘린더 응답이 비어 있으면 businessDay는 빈 값이다]")
+    void businessDay_emptyResponse_returnsEmpty() {
+        // given
+        given(tossApiClient.getMarketCalendar()).willReturn(null);
+
+        // when & then
+        assertThat(domesticMarketCalendarCache.businessDay()).isEmpty();
+    }
+
     private TossMarketCalendarResponse businessDayResponse(long startOffsetHours, long endOffsetHours) {
         OffsetDateTime start = OffsetDateTime.now().plusHours(startOffsetHours);
         OffsetDateTime end = OffsetDateTime.now().plusHours(endOffsetHours);
@@ -191,7 +233,7 @@ class DomesticMarketCalendarCacheTest {
         MarketDay today = new MarketDay(
             OffsetDateTime.now().toLocalDate().toString(),
             new MarketSessions(null, regularMarket, null));
-        return new TossMarketCalendarResponse(new KrMarketCalendarResult(today));
+        return new TossMarketCalendarResponse(new KrMarketCalendarResult(today, null));
     }
 
     private MarketSession session(OffsetDateTime start, OffsetDateTime end) {
