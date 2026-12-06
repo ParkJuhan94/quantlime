@@ -10,6 +10,7 @@ import {
   type InvestorColumn,
 } from '../../utils/investorTrading'
 import { changeRateColorClass } from '../../utils/priceFormat'
+import { StockFlowScoreCard } from './StockFlowScoreCard'
 
 const DEFAULT_SUMMARY_DAYS = 20
 
@@ -89,6 +90,10 @@ export function StockInvestorTradingSection({ stockCode }: { stockCode: string }
         {showDetail && hasBreakdown && (
           <SummaryChips rows={data} columns={INSTITUTION_DETAIL_COLUMNS} days={summaryDays} caption="기관 세부" />
         )}
+      </div>
+
+      <div className="mt-3 empty:hidden">
+        <StockFlowScoreCard stockCode={stockCode} />
       </div>
 
       <div className="mt-3 max-h-64 overflow-auto rounded-lg border border-gray-200">

@@ -184,6 +184,11 @@ export async function rebuildScores(from: string): Promise<string> {
   return data
 }
 
+export async function backfillFlowScores(from: string, to: string): Promise<string> {
+  const { data } = await apiClient.post<string>('/api/admin/data/flow-scores/backfill', null, { params: { from, to } })
+  return data
+}
+
 // ---- 배치 실행 이력 ----
 
 export async function fetchBatchExecutions(limit = 30): Promise<BatchExecution[]> {

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import {
+  backfillFlowScores,
   backfillRegularClose,
   rebuildScores,
   refreshPricesAndScores,
@@ -37,6 +38,8 @@ export function AdminDataOpsPage() {
   const [backfillCodes, setBackfillCodes] = useState('')
   const [backfillDays, setBackfillDays] = useState('')
   const [rebuildFrom, setRebuildFrom] = useState('')
+  const [flowFrom, setFlowFrom] = useState('')
+  const [flowTo, setFlowTo] = useState('')
 
   const days = backfillDays.trim() === '' ? undefined : Number(backfillDays)
   const backfillTargets = splitCodes(backfillCodes)
@@ -247,6 +250,36 @@ export function AdminDataOpsPage() {
             type="date"
             value={rebuildFrom}
             onChange={(event) => setRebuildFrom(event.target.value)}
+            className={`mt-1 ${INPUT_CLASS}`}
+          />
+        </label>
+      </AdminActionCard>
+
+      <AdminActionCard
+        title="8. 수급 점수 백필"
+        description="선택한 기간의 종목별 수급 점수를 계산해 저장합니다. 이미 있는 날짜는 덮어쓰니 다시 실행해도 안전해요. 매일 저녁 수급 갱신이 끝나면 그날치는 자동으로 계산되고, 이 작업은 과거 이력을 채우거나 수급을 다시 수집한 뒤 구간을 다시 계산할 때 써요. 점수 하나에 약 120거래일의 앞선 수급이 필요하니 종목별 수급 이력이 먼저 채워져 있어야 합니다."
+        buttonLabel="백필 실행"
+        disabled={!flowFrom || !flowTo || flowFrom > flowTo}
+        run={() => backfillFlowScores(flowFrom, flowTo)}
+        renderResult={(text) => <BatchStartedResult text={text} />}
+      >
+        <label className="block text-sm font-semibold text-gray-700" htmlFor="data-flow-from">
+          시작일
+          <input
+            id="data-flow-from"
+            type="date"
+            value={flowFrom}
+            onChange={(event) => setFlowFrom(event.target.value)}
+            className={`mt-1 ${INPUT_CLASS}`}
+          />
+        </label>
+        <label className="block text-sm font-semibold text-gray-700" htmlFor="data-flow-to">
+          종료일
+          <input
+            id="data-flow-to"
+            type="date"
+            value={flowTo}
+            onChange={(event) => setFlowTo(event.target.value)}
             className={`mt-1 ${INPUT_CLASS}`}
           />
         </label>

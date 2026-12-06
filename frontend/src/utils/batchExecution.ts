@@ -16,6 +16,7 @@ const STATUS_LABELS: Record<string, string> = {
 
 const JOB_LABELS: Record<string, string> = {
   scoreRebuildJob: '스코어 재구성',
+  flowScoreJob: '수급 점수 계산',
   backtestWeeklyJob: '주간 백테스트',
   backtestDatasetJob: '백테스트 데이터 준비',
   backtestUniverseJob: '유니버스 백테스트',

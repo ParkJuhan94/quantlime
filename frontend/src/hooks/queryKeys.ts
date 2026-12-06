@@ -14,6 +14,7 @@ export const queryKeys = {
   stockChart: (stockCode: string, days: number) => ['stocks', 'chart-history', stockCode, days] as const,
   stockInvestorTrading: (stockCode: string, count: number) => ['stocks', 'investor-trading', stockCode, count] as const,
   stockScore: (stockCode: string) => ['stocks', 'score', stockCode] as const,
+  stockFlowScore: (stockCode: string) => ['stocks', 'flow-score', stockCode] as const,
   backtest: (stockCode: string) => ['backtest', stockCode] as const,
   stockFundamentals: (stockCode: string) => ['stocks', 'fundamentals', stockCode] as const,
   popularStocks: (limit: number) => ['stocks', 'popular', limit] as const,

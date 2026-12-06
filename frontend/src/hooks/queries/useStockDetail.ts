@@ -2,6 +2,7 @@ import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import {
   getChart,
   getCurrentPrice,
+  getFlowScore,
   getFundamentals,
   getInvestorTrading,
   getMinuteChart,
@@ -126,5 +127,17 @@ export function useStockInvestorTradingQuery(stockCode: string, count = 120) {
     queryFn: () => getInvestorTrading(stockCode, count),
     staleTime: 5 * 60 * 1000,
     retry: 1,
+  })
+}
+
+// 수급 점수는 매일 저녁 수급 확정 뒤 한 번 계산되는 값이라 5분 캐시. 구독자 전용이라 접근 권한이 확인되기 전에는 요청하지
+// 않고(enabled), 해외 종목·미계산은 서버가 204를 줘 null이며 화면이 영역을 숨긴다. 부가 정보라 재시도하지 않는다.
+export function useStockFlowScoreQuery(stockCode: string, enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.stockFlowScore(stockCode),
+    queryFn: () => getFlowScore(stockCode),
+    staleTime: 5 * 60 * 1000,
+    retry: false,
+    enabled,
   })
 }
