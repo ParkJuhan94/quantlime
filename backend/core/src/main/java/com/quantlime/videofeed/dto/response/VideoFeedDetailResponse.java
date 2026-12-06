@@ -2,7 +2,7 @@ package com.quantlime.videofeed.dto.response;
 
 import java.time.LocalDateTime;
 import java.util.List;
-import org.springframework.lang.Nullable;
+import org.jspecify.annotations.Nullable;
 
 public record VideoFeedDetailResponse(
     Long videoId,

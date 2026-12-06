@@ -1,6 +1,6 @@
 package com.quantlime.price.util;
 
-import org.springframework.lang.Nullable;
+import org.jspecify.annotations.Nullable;
 
 /**
  * "전일 종가 대비 등락률(%)" 계산을 국내 전종목 스윕(DomesticMarketPriceSweepScheduler)과

@@ -1,7 +1,7 @@
 package com.quantlime.videofeed.dto;
 
 import java.time.LocalDateTime;
-import org.springframework.lang.Nullable;
+import org.jspecify.annotations.Nullable;
 
 public record CollectedVideo(
     String externalVideoId,

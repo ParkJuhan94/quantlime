@@ -1,7 +1,7 @@
 package com.quantlime.common.exception;
 
 import io.swagger.v3.oas.annotations.media.Schema;
-import org.springframework.lang.Nullable;
+import org.jspecify.annotations.Nullable;
 
 public record ErrorResponseTemplate(
     @Nullable @Schema(description = "사용자에게 보여줄 수 있는 에러 메시지", example = "유효하지 않은 토큰입니다.")

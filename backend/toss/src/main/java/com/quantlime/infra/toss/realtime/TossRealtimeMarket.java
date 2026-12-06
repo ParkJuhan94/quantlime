@@ -2,7 +2,7 @@ package com.quantlime.infra.toss.realtime;
 
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
-import org.springframework.lang.Nullable;
+import org.jspecify.annotations.Nullable;
 
 /** 웹소켓 체결 채널의 시장 구분. 한 시장의 채널에 다른 시장 종목을 넣으면 그 항목만 거부된다. */
 @Getter

@@ -2,7 +2,7 @@ package com.quantlime.infra.toss.dto;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import java.util.List;
-import org.springframework.lang.Nullable;
+import org.jspecify.annotations.Nullable;
 
 /**
  * GET /api/v1/rankings 응답. 랭킹이 집계되지 않은 조합(예: 장 시작

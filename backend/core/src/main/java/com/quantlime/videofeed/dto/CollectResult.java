@@ -1,6 +1,6 @@
 package com.quantlime.videofeed.dto;
 
-import org.springframework.lang.Nullable;
+import org.jspecify.annotations.Nullable;
 
 public record CollectResult(
     String channelName,

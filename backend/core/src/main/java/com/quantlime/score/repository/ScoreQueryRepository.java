@@ -5,7 +5,7 @@ import com.quantlime.stock.domain.MarketType;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
-import org.springframework.lang.Nullable;
+import org.jspecify.annotations.Nullable;
 
 public interface ScoreQueryRepository {
 

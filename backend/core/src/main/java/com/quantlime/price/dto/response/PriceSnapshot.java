@@ -1,6 +1,6 @@
 package com.quantlime.price.dto.response;
 
-import org.springframework.lang.Nullable;
+import org.jspecify.annotations.Nullable;
 
 /**
  * 종목 현재가 스냅샷. {@code DomesticMarketPriceSweepScheduler}가 전종목 시세를

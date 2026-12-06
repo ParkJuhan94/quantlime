@@ -1,7 +1,7 @@
 package com.quantlime.infra.python.dto;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
-import org.springframework.lang.Nullable;
+import org.jspecify.annotations.Nullable;
 
 public record SummarizeApiRequest(
     @Nullable @JsonProperty("video_title") String videoTitle,

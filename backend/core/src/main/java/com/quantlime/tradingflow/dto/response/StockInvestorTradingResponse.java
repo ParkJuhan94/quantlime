@@ -2,7 +2,7 @@ package com.quantlime.tradingflow.dto.response;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
 import java.time.LocalDate;
-import org.springframework.lang.Nullable;
+import org.jspecify.annotations.Nullable;
 
 /**
  * 종목 일별 투자자 순매수 거래량(주). 개인·기타법인은 당일 잠정 기록에서 null이고 확정치가 반영되는 당일 저녁부터

@@ -1,7 +1,7 @@
 package com.quantlime.infra.naver.dto;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
-import org.springframework.lang.Nullable;
+import org.jspecify.annotations.Nullable;
 
 /** GET {chartBaseUrl}/chart/domestic/index/{code}/minute 응답 배열의 원소 하나(분봉). */
 @JsonIgnoreProperties(ignoreUnknown = true)

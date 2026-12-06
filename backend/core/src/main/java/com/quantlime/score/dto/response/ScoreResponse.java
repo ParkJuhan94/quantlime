@@ -2,7 +2,7 @@ package com.quantlime.score.dto.response;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
 import java.time.LocalDate;
-import org.springframework.lang.Nullable;
+import org.jspecify.annotations.Nullable;
 
 public record ScoreResponse(
     String stockCode,

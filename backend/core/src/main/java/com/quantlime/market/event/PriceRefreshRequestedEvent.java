@@ -2,7 +2,7 @@ package com.quantlime.market.event;
 
 import com.quantlime.score.domain.PeerGroup;
 import java.time.LocalDate;
-import org.springframework.lang.Nullable;
+import org.jspecify.annotations.Nullable;
 
 /**
  * 전종목 가격·스코어 fan-out(2026-09-24)이 종목별로 발행하는 순수 도메인
