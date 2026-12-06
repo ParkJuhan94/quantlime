@@ -2,6 +2,7 @@ package com.quantlime.market.scheduler;
 
 import com.quantlime.common.exception.ExternalApiException;
 import com.quantlime.common.lock.PriceRelayLeaderGate;
+import com.quantlime.common.resilience.CircuitStateLogGate;
 import com.quantlime.common.util.SafeExecutor;
 import com.quantlime.infra.toss.TossApiClient;
 import com.quantlime.infra.toss.dto.TossPriceResponse;
@@ -21,7 +22,6 @@ import io.micrometer.core.instrument.Timer;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
@@ -74,13 +74,14 @@ public class DomesticMarketPriceSweepScheduler {
 
     // 스윕 1회 소요시간(폴링 주기 100ms를 못 따라가는지) + 청크 스킵
     // 횟수(429 등으로 그 틱의 일부 종목이 갱신되지 못한 횟수)를 계측한다.
+    // 서킷 OPEN으로 틱 전체를 건너뛴 횟수는 단위가 달라 청크 메트릭이 아니라
+    // CircuitStateLogGate.METRIC_TICK_SKIPPED로 따로 센다(2026-12-06).
     private static final String METRIC_SWEEP_DURATION = "market.sweep.duration";
     private static final String METRIC_CHUNK_SKIPPED = "market.sweep.chunk.skipped";
-    private static final String REASON_CIRCUIT_OPEN = "CIRCUIT_OPEN";
+    private static final String MARKET_TAG = "domestic";
 
-    // 서킷 OPEN 로그를 상태 전환 시점에만 남기기 위한 플래그. 리더 한 스레드만
-    // 쓰지만 풀 스레드가 바뀔 수 있어 AtomicBoolean으로 가시성을 보장한다.
-    private final AtomicBoolean circuitOpenLogged = new AtomicBoolean(false);
+    // 서킷 OPEN 로그를 상태 전환 시점에만 남기기 위한 게이트(해외 스케줄러와 공용 헬퍼).
+    private final CircuitStateLogGate circuitStateLogGate = new CircuitStateLogGate();
 
     private final DomesticMarketCalendarCache domesticMarketCalendarCache;
     private final DomesticListedStockCache domesticListedStockCache;
@@ -161,15 +162,16 @@ public class DomesticMarketPriceSweepScheduler {
     }
 
     private void onCircuitOpen(CallNotPermittedException e) {
-        meterRegistry.counter(METRIC_CHUNK_SKIPPED, "reason", REASON_CIRCUIT_OPEN).increment();
-        if (circuitOpenLogged.compareAndSet(false, true)) {
+        meterRegistry.counter(CircuitStateLogGate.METRIC_TICK_SKIPPED,
+            "market", MARKET_TAG, "reason", CircuitStateLogGate.REASON_CIRCUIT_OPEN).increment();
+        if (circuitStateLogGate.shouldLogOpen()) {
             log.warn("전종목 시세 갱신 중단: 토스 서킷이 열려 있어 호출을 건너뜁니다"
                 + "(서킷이 닫힐 때까지 이 로그는 다시 남기지 않음): error={}", e.getMessage());
         }
     }
 
     private void onCircuitRecovered() {
-        if (circuitOpenLogged.compareAndSet(true, false)) {
+        if (circuitStateLogGate.shouldLogRecovery()) {
             log.info("전종목 시세 갱신 재개: 토스 서킷 호출이 다시 허용됩니다");
         }
     }

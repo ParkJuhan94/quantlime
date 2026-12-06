@@ -281,8 +281,11 @@ class DomesticMarketPriceSweepSchedulerTest {
 
         // then: 빈 랭킹으로 캐시를 덮어쓰면 안 된다(이전 캐시 유지)
         verify(domesticMarketRankingCache, never()).update(anyList());
-        assertThat(meterRegistry.counter("market.sweep.chunk.skipped", "reason", "CIRCUIT_OPEN").count())
+        assertThat(meterRegistry.counter("market.sweep.tick.skipped", "market", "domestic", "reason", "CIRCUIT_OPEN").count())
             .isEqualTo(1.0);
+        // 틱 단위 스킵은 청크 스킵 메트릭(429 등)과 섞이지 않는다
+        assertThat(meterRegistry.counter("market.sweep.chunk.skipped", "reason", "CIRCUIT_OPEN").count())
+            .isZero();
     }
 
     @Test
@@ -305,7 +308,7 @@ class DomesticMarketPriceSweepSchedulerTest {
             // then: SafeExecutor의 ERROR(스택트레이스)도 없고 WARN은 1건
             assertThat(appender.list).filteredOn(e -> e.getLevel() == Level.ERROR).isEmpty();
             assertThat(appender.list).filteredOn(e -> e.getLevel() == Level.WARN).hasSize(1);
-            assertThat(meterRegistry.counter("market.sweep.chunk.skipped", "reason", "CIRCUIT_OPEN").count())
+            assertThat(meterRegistry.counter("market.sweep.tick.skipped", "market", "domestic", "reason", "CIRCUIT_OPEN").count())
                 .isEqualTo(5.0);
         } finally {
             detachAppender(appender);
