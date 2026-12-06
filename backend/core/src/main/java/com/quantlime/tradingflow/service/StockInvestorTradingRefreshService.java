@@ -4,6 +4,7 @@ import com.quantlime.common.lock.RedisLockService;
 import com.quantlime.price.implement.DailyPriceReader;
 import com.quantlime.stock.domain.Stock;
 import com.quantlime.stock.service.StockMasterService;
+import com.quantlime.tradingflow.event.StockInvestorTradingRefreshedEvent;
 import com.quantlime.tradingflow.implement.StockInvestorTradingCollector;
 import com.quantlime.tradingflow.implement.StockInvestorTradingCollector.UpsertSummary;
 import com.quantlime.tradingflow.implement.StockInvestorTradingReader;
@@ -23,6 +24,7 @@ import java.util.function.Function;
 import java.util.function.Supplier;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.core.task.TaskExecutor;
 import org.springframework.core.task.TaskRejectedException;
 import org.springframework.stereotype.Service;
@@ -62,13 +64,30 @@ public class StockInvestorTradingRefreshService {
     private final StockInvestorTradingReader stockInvestorTradingReader;
     private final RedisLockService redisLockService;
     private final Clock clock;
+    private final ApplicationEventPublisher eventPublisher;
     // 이름이 같은 빈(StockInvestorTradingTaskExecutorConfig)이 주입된다 - TaskExecutor 빈이 여러 개라 필드명으로 구분한다.
     private final TaskExecutor stockInvestorTradingBackfillTaskExecutor;
 
-    /** 락을 잡은 채로만 전 종목 최근 구간 갱신을 실행한다. 이미 다른 실행이 락을 쥐고 있으면 빈 Optional. */
+    /**
+     * 락을 잡은 채로만 전 종목 최근 구간 갱신을 실행한다. 이미 다른 실행이 락을 쥐고 있으면 빈 Optional. 연속 실패로 중단되지
+     * 않고 끝났으면 {@link StockInvestorTradingRefreshedEvent}를 발행해 수급 점수 계산을 시작시킨다(18:30 갱신·기동
+     * 캐치업·관리자 수동 갱신이 모두 이 메서드를 거친다). 백필은 과거 이력만 채우므로 발행하지 않는다.
+     */
     public Optional<RefreshResult> refreshAllExclusively() {
-        return redisLockService.runExclusively(LOCK_KEY, LOCK_TTL,
+        Optional<RefreshResult> result = redisLockService.runExclusively(LOCK_KEY, LOCK_TTL,
             () -> runAll("최근 구간 갱신", code -> stockInvestorTradingCollector.refreshRecent(code, RECENT_COUNT)));
+        result.filter(r -> !r.aborted()).ifPresent(r -> publishRefreshed());
+        return result;
+    }
+
+    private void publishRefreshed() {
+        // 이벤트 구독자(수급 점수 Job 시작)의 실패가 갱신 결과 처리를 깨뜨리지 않게 한다
+        try {
+            stockInvestorTradingReader.findLatestTradeDate()
+                .ifPresent(tradeDate -> eventPublisher.publishEvent(new StockInvestorTradingRefreshedEvent(tradeDate)));
+        } catch (Exception e) {
+            log.error("종목별 투자자 매매동향 갱신 완료 이벤트 발행 실패: error={}", e.getMessage(), e);
+        }
     }
 
     /** 락을 잡은 채로만 전 종목 과거 이력을 {@code days}건까지 백필한다(관리자 수동 트리거). */
