@@ -1,6 +1,7 @@
 package com.quantlime.batch.common;
 
 import com.quantlime.batch.backtest.BacktestJobConfig;
+import com.quantlime.batch.market.MarketRefreshJobConfig;
 import com.quantlime.batch.score.ScoreRebuildJobConfig;
 import java.util.List;
 import java.util.Map;
@@ -21,7 +22,10 @@ final class BatchJobGroups {
         BacktestJobConfig.DATASET_JOB, BACKTEST,
         BacktestJobConfig.UNIVERSE_JOB, BACKTEST,
         BacktestJobConfig.CROSS_SECTIONAL_JOB, BACKTEST,
-        ScoreRebuildJobConfig.JOB_NAME, List.of(ScoreRebuildJobConfig.JOB_NAME));
+        ScoreRebuildJobConfig.JOB_NAME, List.of(ScoreRebuildJobConfig.JOB_NAME),
+        // 스케줄러·기동 캐치업·수동 트리거의 동시 실행을 시작 전에 거부한다. Redis 락(lock:market-data-refresh)은 그대로 둔다 -
+        // 확인과 시작 사이의 경합을 막고, 서버가 죽어 남은 고아 락은 Job 실패로 드러난다
+        MarketRefreshJobConfig.JOB_NAME, List.of(MarketRefreshJobConfig.JOB_NAME));
 
     private BatchJobGroups() {
     }

@@ -2,6 +2,7 @@ package com.quantlime.common.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -23,7 +24,6 @@ import com.quantlime.tradingflow.service.StockInvestorTradingRefreshService;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.List;
-import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
@@ -245,15 +245,20 @@ class DataOpsAdminControllerTest {
     }
 
     @Test
-    @DisplayName("[갭필은 종목코드가 있으면 단건만, 이미 실행 중이면 스킵 문구를 응답한다]")
-    void refresh_singleAndSkip() throws Exception {
+    @DisplayName("[갭필은 종목코드가 있으면 단건만 동기로, 전종목은 배치 Job을 시작해 202, 이미 실행 중이면 409]")
+    void refresh_singleSync_allLaunchesJob() throws Exception {
         mockMvc.perform(post("/api/admin/data/refresh").param("stockCode", "005930"))
             .andExpect(status().isOk());
         verify(marketDataRefreshService).refreshStock("005930");
+        verifyNoInteractions(batchJobLaunchService);
 
-        given(marketDataRefreshService.refreshAllExclusively()).willReturn(Optional.empty());
-        assertThat(mockMvc.perform(post("/api/admin/data/refresh")).andReturn().getResponse()
-            .getContentAsString(StandardCharsets.UTF_8)).isEqualTo("이미 다른 실행이 갱신 중입니다 - 스킵");
+        given(batchJobLaunchService.launchMarketRefresh()).willReturn(9L)
+            .willThrow(new BatchLaunchRejectedException("이미 실행 중인 배치가 있습니다"));
+        assertThat(mockMvc.perform(post("/api/admin/data/refresh")).andExpect(status().isAccepted())
+            .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8))
+            .isEqualTo("전종목 가격/스코어 갱신 시작: executionId=9");
+        mockMvc.perform(post("/api/admin/data/refresh")).andExpect(status().isConflict());
+        verify(marketDataRefreshService, never()).refreshAllExclusively();
     }
 
     private String postForBody(String url, String name, String value) throws Exception {

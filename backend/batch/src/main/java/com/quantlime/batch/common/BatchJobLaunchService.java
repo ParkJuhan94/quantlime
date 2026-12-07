@@ -1,6 +1,7 @@
 package com.quantlime.batch.common;
 
 import com.quantlime.batch.flowscore.FlowScoreJobConfig;
+import com.quantlime.batch.market.MarketRefreshJobConfig;
 import com.quantlime.batch.score.ScoreRebuildJobConfig;
 import com.quantlime.common.exception.NotFoundException;
 import java.time.Clock;
@@ -79,6 +80,11 @@ public class BatchJobLaunchService {
     public long launchScoreRebuild(LocalDate from) {
         return launch(ScoreRebuildJobConfig.JOB_NAME,
             newParameters().addString(ScoreRebuildJobConfig.PARAM_FROM, from.toString()).toJobParameters());
+    }
+
+    /** 전종목 가격·스코어 갱신 Job을 시작한다(15:36 스케줄러·기동 캐치업·수동 트리거 공용). 항상 새 JobInstance다. */
+    public long launchMarketRefresh() {
+        return launch(MarketRefreshJobConfig.JOB_NAME, newParameters().toJobParameters());
     }
 
     /**

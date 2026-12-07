@@ -12,6 +12,8 @@ import org.springframework.batch.core.repository.JobRepository;
 import org.springframework.batch.core.step.StepExecution;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
 /**
@@ -33,7 +35,9 @@ public class BatchMetadataStartupChecker {
     private final Clock clock;
     private final BatchFailureNotifier failureNotifier;
 
+    // 가장 먼저 돈다 - 기동 캐치업(MarketDataStartupCatchUp)이 Ready 때 시작하는 Job을 "중단된 실행"으로 잘못 정리하지 않게 한다
     @EventListener(ApplicationReadyEvent.class)
+    @Order(Ordered.HIGHEST_PRECEDENCE)
     public void onReady() {
         List<String> missing = metadataChecker.findMissingTables();
         if (!missing.isEmpty()) {
