@@ -1,13 +1,9 @@
 package com.quantlime.common.startup;
 
 import com.quantlime.common.util.SafeExecutor;
-import com.quantlime.market.service.MarketDataRefreshService;
-import com.quantlime.price.scheduler.DomesticRegularCloseCaptureScheduler;
-import com.quantlime.price.service.OverseasPreviousCloseRefreshService;
 import com.quantlime.telegramfeed.service.TelegramCollectionFacade;
 import com.quantlime.telegramfeed.service.TelegramDigestGenerationFacade;
 import com.quantlime.telegramfeed.service.TelegramPostRetentionService;
-import com.quantlime.tradingflow.service.StockInvestorTradingRefreshService;
 import com.quantlime.videofeed.service.FeedCollectionFacade;
 import com.quantlime.videofeed.service.SummaryCollectionFacade;
 import com.quantlime.videofeed.service.TranscriptCollectionFacade;
@@ -31,6 +27,11 @@ import org.springframework.stereotype.Component;
  * 굳이 나눠 관리할 이유가 없었다. 보존 기간(14일) 정리(매일 새벽 3시
  * {@code VideoRetentionScheduler})도 같은 이유로 함께 묶었다: 로컬처럼 그
  * 시각에 서버가 꺼져있는 환경에서는 정리가 그냥 영구히 스킵되기 때문.
+ *
+ * <p><b>2026-12-07부로 시장 데이터 캐치업(정규장 종가 캡처·해외 전일 종가·가격/스코어 갭필·종목별 투자자
+ * 매매동향)은 batch 모듈의 {@code MarketDataStartupCatchUp}으로 옮겼다</b> - 갭필이 Spring Batch Job
+ * ({@code marketRefreshJob})이 되면서 core가 batch에 의존할 수 없어서다. 아래 단락의 가격/스코어·종가 캡처
+ * 설명은 옮기기 전 경위이며, 순서 근거는 그 클래스에 그대로 이어진다.
  *
  * <p>영상 피드 4단계(수집→자막→요약→보존기간 정리)는 각 서비스가 이미
  * 상태/기간 기반 후보 선정(SELECTED/TRANSCRIBED/발행일 14일 초과 등) +
@@ -84,10 +85,6 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class StartupCatchUpRunner implements ApplicationRunner {
 
-    private final MarketDataRefreshService marketDataRefreshService;
-    private final StockInvestorTradingRefreshService stockInvestorTradingRefreshService;
-    private final DomesticRegularCloseCaptureScheduler domesticRegularCloseCaptureScheduler;
-    private final OverseasPreviousCloseRefreshService overseasPreviousCloseRefreshService;
     private final FeedCollectionFacade feedCollectionFacade;
     private final TranscriptCollectionFacade transcriptCollectionFacade;
     private final SummaryCollectionFacade summaryCollectionFacade;
@@ -95,34 +92,12 @@ public class StartupCatchUpRunner implements ApplicationRunner {
     private final TelegramCollectionFacade telegramCollectionFacade;
     private final TelegramDigestGenerationFacade telegramDigestGenerationFacade;
     private final TelegramPostRetentionService telegramPostRetentionService;
-    private final TaskExecutor marketDataCatchUpTaskExecutor;
     private final TaskExecutor videoFeedCatchUpTaskExecutor;
     private final TaskExecutor telegramFeedCatchUpTaskExecutor;
 
     @Override
     public void run(ApplicationArguments args) {
-        log.info("기동 시 가격/스코어 갭필 및 영상 피드 캐치업(수집→자막→요약→보존기간 정리)을 비동기로 트리거합니다");
-        marketDataCatchUpTaskExecutor.execute(() -> {
-            // 정규장 종가 캡처를 갭필보다 먼저 시도한다(2026-09-21 순서 변경) - 갭필
-            // (refreshAllExclusively)은 서버가 오래 꺼져있었을수록(로컬 개발 등)
-            // 전종목 순회에 수 분 이상 걸릴 수 있는데, 캡처가 그 뒤에 실행되면
-            // 정작 필요한 순간(오랜만의 재기동, 밀린 캡처를 따라잡아야 할 때)에
-            // 15:30~15:35 안전 시간대를 갭필이 통째로 잡아먹어 넘겨버린다(실사용
-            // 중 발견). 캡처는 PriceCacheStore/DomesticListedStockCache만 읽어
-            // refreshAllExclusively와 데이터 의존성이 없으므로 순서를 바꿔도 안전하다.
-            SafeExecutor.runSafely("기동 시 정규장 종가 캡처(안전 시간대 한정)",
-                domesticRegularCloseCaptureScheduler::captureIfWithinStartupSafeWindow);
-            // 전종목 갭필은 국내부터 처리해 해외까지 20분 넘게 걸린다. 그 전에 끝나는 미국 애프터마켓(~08:00)
-            // 실시간 등락률이 맞는 전일 종가를 쓰도록 해외만 먼저 다시 받는다(OverseasPreviousCloseRefreshService 참고).
-            SafeExecutor.runSafely("기동 시 해외 전일 종가 선수집",
-                overseasPreviousCloseRefreshService::refreshAll);
-            SafeExecutor.runSafely("기동 시 가격/스코어 갭필",
-                () -> marketDataRefreshService.refreshAllExclusively());
-            // 가격 갭필 뒤에 둔다 - 둘 다 토스를 부르지만 레이트 리밋 그룹이 달라 서로 막지 않고, 갭필(대량 백필)이 먼저
-            // 끝나야 거래대금 순위가 최신이다.
-            SafeExecutor.runSafely("기동 시 종목별 투자자 매매동향 캐치업",
-                () -> stockInvestorTradingRefreshService.refreshIfMissed());
-        });
+        log.info("기동 시 영상 피드 캐치업(수집→자막→요약→보존기간 정리)과 텔레그램 피드 캐치업을 비동기로 트리거합니다");
         videoFeedCatchUpTaskExecutor.execute(() ->
             SafeExecutor.runSafely("기동 시 영상 피드 캐치업", this::catchUpVideoFeed));
         telegramFeedCatchUpTaskExecutor.execute(() ->

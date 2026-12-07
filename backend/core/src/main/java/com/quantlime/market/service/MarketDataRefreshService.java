@@ -42,9 +42,11 @@ import org.springframework.stereotype.Service;
  * 상장폐지, 해외 한글명 백필)도 같은 트리거에 편입돼 있다(2026-08-01 - 별도
  * 주 1회 스케줄러 폐지).
  *
- * <p>이 서비스 하나가 dev 수동 트리거(/dev/refresh), 매일 16:00 배치
- * (OhlcvCollectorScheduler), 로컬 백엔드 기동 시 자동 캐치업
- * (StartupCatchUpRunner) 3곳에서 재사용된다.
+ * <p>전종목 갱신({@link #refreshAllExclusively()})은 2026-12-07부로 Spring Batch Job
+ * ({@code marketRefreshJob}, batch 모듈)의 Tasklet에서만 부른다 - 매일 15:36 스케줄러
+ * ({@code OhlcvCollectorScheduler}), 기동 캐치업, 관리자/dev 수동 트리거가 모두 그 Job을
+ * 시작한다. 실행마다 결과({@link RefreshResult})가 배치 이력에 남고, fan-in 대기 시간
+ * 초과·락 점유는 Job 실패로 드러난다(예전엔 로그 한 줄로만 남아 조용히 지나갔다).
  *
  * <p><b>fan-out과 락(LOCK_TTL)의 관계</b>: {@link #refreshAll()}은 종목별
  * 이벤트를 발행한 뒤 {@link PriceRefreshBatchGate}로 그 전부가 처리될 때까지
@@ -113,14 +115,11 @@ public class MarketDataRefreshService {
      * 따른다 - 락을 이미 다른 실행이 쥐고 있으면 refreshAll()을 실행하지
      * 않고 빈 Optional을 반환한다.
      */
-    public Optional<Boolean> refreshAllExclusively() {
-        return redisLockService.runExclusively(LOCK_KEY, LOCK_TTL, () -> {
-            refreshAll();
-            return Boolean.TRUE;
-        });
+    public Optional<RefreshResult> refreshAllExclusively() {
+        return redisLockService.runExclusively(LOCK_KEY, LOCK_TTL, this::refreshAll);
     }
 
-    public void refreshAll() {
+    public RefreshResult refreshAll() {
         // 종목마스터 동기화(신규상장/상장폐지, 해외 한글명 백필 등)를 이
         // 트리거에 편입한다(2026-08-01, 사용자 요청) - 기존엔 별도 주 1회
         // 스케줄러(StockMasterSyncScheduler/OverseasStockMasterSyncScheduler,
@@ -212,7 +211,16 @@ public class MarketDataRefreshService {
         SafeExecutor.runSafely("국내 지수 벤치마크 최신 갭필", benchmarkIndexBackfillService::refreshRecentIfNeeded);
         SafeExecutor.runSafely("투자자별 매매대금 갱신", investorTradingBackfillService::refreshAllIfNeeded);
 
-        log.info("전종목 가격+스코어 갱신 완료: 국내={}종목, 해외={}종목", domestic.size(), overseas.size());
+        RefreshResult result = new RefreshResult(
+            groupResult(runId, PeerGroup.DOMESTIC, domestic.size(), domesticDone),
+            groupResult(runId, PeerGroup.OVERSEAS, overseas.size(), overseasDone));
+        log.info("전종목 가격+스코어 갱신 종료: {}", result.summary());
+        return result;
+    }
+
+    private GroupResult groupResult(String runId, PeerGroup peerGroup, int published, boolean finished) {
+        return new GroupResult(published, priceRefreshBatchGate.completedCount(runId, peerGroup),
+            priceRefreshBatchGate.failedCount(runId, peerGroup), finished);
     }
 
     public void refreshStock(String stockCode) {
@@ -222,7 +230,7 @@ public class MarketDataRefreshService {
         // 조회해 넘긴다 - 이 경로는 고빈도가 아니라 이 여분의 조회(~10ms)
         // 비용이 무시할 만하다.
         LocalDate latestScoreDate = scoreReader.findLatestScoreDateByStockCode().get(stockCode);
-        PeerGroup peerGroup = refreshSingleStock(stock, latestScoreDate);
+        PeerGroup peerGroup = refreshSingleStock(stock, latestScoreDate).peerGroup();
         if (peerGroup == PeerGroup.DOMESTIC) {
             finishDomesticBatch();
         } else {
@@ -244,28 +252,28 @@ public class MarketDataRefreshService {
      * @param latestScoreDate {@code refreshAll()}이 발행 시점에 이미 조회해
      *     둔 배치 스냅샷 값(nullable) - 여기서 다시 종목별로 조회하지 않는다
      *     (2026-09 성능 감사와 동일한 이유).
-     * @return 이 종목이 속한 모집단 - 호출부(컨슈머)가 어느 카운터를
-     *     감소시켜야 할지 판단하는 데 쓴다.
+     * @return 이 종목이 속한 모집단과 가격 조회 실패 여부 - 컨슈머가 실패를 배치의 실패 집합에
+     *     기록하는 데 쓴다(실패 자체는 {@link PriceRefreshFailureHandler}가 이미 삼켰다).
      */
-    public PeerGroup refreshSingleStockFromFanOut(String stockCode, @Nullable LocalDate latestScoreDate) {
+    public FanOutResult refreshSingleStockFromFanOut(String stockCode, @Nullable LocalDate latestScoreDate) {
         Stock stock = stockMasterService.getStockByCode(stockCode);
         return refreshSingleStock(stock, latestScoreDate);
     }
 
-    private PeerGroup refreshSingleStock(Stock stock, @Nullable LocalDate latestScoreDate) {
+    private FanOutResult refreshSingleStock(Stock stock, @Nullable LocalDate latestScoreDate) {
         String stockCode = stock.getStockCode();
         if (stock.getMarketType().isDomestic()) {
             StockRefreshOutcome outcome = refreshDomesticStock(stock, latestScoreDate);
             if (outcome.needsScoreRefresh()) {
                 scoreService.recalculateDomesticScore(stockCode);
             }
-            return PeerGroup.DOMESTIC;
+            return new FanOutResult(PeerGroup.DOMESTIC, outcome.priceRefreshFailed());
         }
         StockRefreshOutcome outcome = refreshOverseasStock(stock, latestScoreDate);
         if (outcome.needsScoreRefresh()) {
             scoreService.recalculateOverseasScore(stockCode);
         }
-        return PeerGroup.OVERSEAS;
+        return new FanOutResult(PeerGroup.OVERSEAS, outcome.priceRefreshFailed());
     }
 
     /**
@@ -277,6 +285,7 @@ public class MarketDataRefreshService {
     private StockRefreshOutcome refreshDomesticStock(Stock stock, @Nullable LocalDate latestScoreDate) {
         String stockCode = stock.getStockCode();
         Optional<LocalDate> latestPriceDate = Optional.empty();
+        boolean priceRefreshFailed = false;
         try {
             PriceGapFillService.GapFillOutcome outcome = priceGapFillService.fillDomesticGap(stockCode);
             latestPriceDate = outcome.calledApi()
@@ -287,19 +296,22 @@ public class MarketDataRefreshService {
             }
         } catch (Exception e) {
             priceRefreshFailureHandler.handleDomestic(stockCode, e);
+            priceRefreshFailed = true;
             latestPriceDate = dailyPriceReader.findLatestDomesticTradeDate(stockCode);
         }
         // 마감 후 첫 배치는 오늘 스코어가 이미 있어도(낮 캐치업이 장중 일봉으로 만든 것) 한 번 다시 계산한다.
         boolean rescoreToday = latestPriceDate
             .map(priceDate -> postCloseRescorePolicy.shouldRescore(latestScoreDate, priceDate))
             .orElse(false);
-        return new StockRefreshOutcome(needsScoreRefresh(latestPriceDate, latestScoreDate) || rescoreToday);
+        return new StockRefreshOutcome(needsScoreRefresh(latestPriceDate, latestScoreDate) || rescoreToday,
+            priceRefreshFailed);
     }
 
     /** 해외 버전 - {@link #refreshDomesticStock}과 대칭. */
     private StockRefreshOutcome refreshOverseasStock(Stock stock, @Nullable LocalDate latestScoreDate) {
         String stockCode = stock.getStockCode();
         Optional<LocalDate> latestPriceDate = Optional.empty();
+        boolean priceRefreshFailed = false;
         try {
             PriceGapFillService.GapFillOutcome outcome = priceGapFillService.fillOverseasGap(stockCode);
             latestPriceDate = outcome.calledApi()
@@ -310,9 +322,10 @@ public class MarketDataRefreshService {
             }
         } catch (Exception e) {
             priceRefreshFailureHandler.handleOverseas(stockCode, e);
+            priceRefreshFailed = true;
             latestPriceDate = dailyPriceReader.findLatestOverseasTradeDate(stockCode);
         }
-        return new StockRefreshOutcome(needsScoreRefresh(latestPriceDate, latestScoreDate));
+        return new StockRefreshOutcome(needsScoreRefresh(latestPriceDate, latestScoreDate), priceRefreshFailed);
     }
 
     /** 국내 배치 단위 후속작업 - 정확히 1회만 호출돼야 한다(클래스 주석 참고). */
@@ -396,6 +409,41 @@ public class MarketDataRefreshService {
         return ordered;
     }
 
-    private record StockRefreshOutcome(boolean needsScoreRefresh) {
+    private record StockRefreshOutcome(boolean needsScoreRefresh, boolean priceRefreshFailed) {
+    }
+
+    /**
+     * fan-out 종목 하나의 처리 결과.
+     *
+     * @param priceRefreshFailed 가격 조회가 예외로 끝났다(미커버 표시된 404/400 포함 - 그 종목은 다음 실행부터
+     *     대상에서 빠진다). 스코어 재계산 실패는 예외로 컨슈머 재시도/DLT에 가므로 여기 담기지 않는다.
+     */
+    public record FanOutResult(PeerGroup peerGroup, boolean priceRefreshFailed) {
+    }
+
+    /**
+     * 그룹(국내/해외) 하나의 fan-in 결과.
+     *
+     * @param published 발행한 종목 수
+     * @param completed 완료 통지된 종목 수(실패 포함)
+     * @param failed 실패로 기록된 종목 수(삼킨 가격 조회 실패 + DLT)
+     * @param finished fan-in 대기 시간 안에 전부 완료됐는지
+     */
+    public record GroupResult(int published, long completed, long failed, boolean finished) {
+    }
+
+    /** 전종목 갱신 한 번의 결과 - 배치 이력의 종료 설명과 Job 성공/실패 판정에 쓴다. */
+    public record RefreshResult(GroupResult domestic, GroupResult overseas) {
+
+        /** 두 그룹 모두 fan-in 대기 시간 안에 끝났는지. false면 일부 종목이 이번 실행에서 빠졌다. */
+        public boolean finished() {
+            return domestic.finished() && overseas.finished();
+        }
+
+        public String summary() {
+            return "국내 %d/%d(실패 %d), 해외 %d/%d(실패 %d)".formatted(
+                domestic.completed(), domestic.published(), domestic.failed(),
+                overseas.completed(), overseas.published(), overseas.failed());
+        }
     }
 }

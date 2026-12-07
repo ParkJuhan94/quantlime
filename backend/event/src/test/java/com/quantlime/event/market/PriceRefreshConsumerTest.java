@@ -7,12 +7,14 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.willThrow;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 
 import com.quantlime.event.observability.KafkaDltNotifier;
 import com.quantlime.market.service.MarketDataRefreshService;
+import com.quantlime.market.service.MarketDataRefreshService.FanOutResult;
 import com.quantlime.market.service.PriceRefreshBatchGate;
 import com.quantlime.score.domain.PeerGroup;
 import java.time.Instant;
@@ -22,6 +24,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -58,13 +61,33 @@ class PriceRefreshConsumerTest {
         // given
         PriceRefreshRequestedMessage message = messageOf("005930");
         given(priceRefreshBatchGate.isActive("run-1", PeerGroup.DOMESTIC)).willReturn(true);
+        given(marketDataRefreshService.refreshSingleStockFromFanOut("005930", message.latestScoreDate()))
+            .willReturn(new FanOutResult(PeerGroup.DOMESTIC, false));
 
         // when
         priceRefreshConsumer.onPriceRefreshRequested(message);
 
         // then
-        verify(marketDataRefreshService).refreshSingleStockFromFanOut("005930", message.latestScoreDate());
         verify(priceRefreshBatchGate).completeOne("run-1", PeerGroup.DOMESTIC, "005930");
+        verify(priceRefreshBatchGate, never()).recordFailure(any(), any(), any());
+    }
+
+    @Test
+    @DisplayName("[가격 조회가 실패로 삼켜진 종목은 실패 집합에 기록한 뒤 완료를 통지한다 - Job 이력의 실패 수]")
+    void onPriceRefreshRequested_swallowedPriceFailure_recordsFailureThenCompletes() {
+        // given
+        PriceRefreshRequestedMessage message = messageOf("005930");
+        given(priceRefreshBatchGate.isActive("run-1", PeerGroup.DOMESTIC)).willReturn(true);
+        given(marketDataRefreshService.refreshSingleStockFromFanOut("005930", message.latestScoreDate()))
+            .willReturn(new FanOutResult(PeerGroup.DOMESTIC, true));
+
+        // when
+        priceRefreshConsumer.onPriceRefreshRequested(message);
+
+        // then
+        InOrder order = inOrder(priceRefreshBatchGate);
+        order.verify(priceRefreshBatchGate).recordFailure("run-1", PeerGroup.DOMESTIC, "005930");
+        order.verify(priceRefreshBatchGate).completeOne("run-1", PeerGroup.DOMESTIC, "005930");
     }
 
     @Test
@@ -105,6 +128,7 @@ class PriceRefreshConsumerTest {
         priceRefreshConsumer.onDlt(message);
 
         // then
+        verify(priceRefreshBatchGate).recordFailure(eq("run-1"), eq(PeerGroup.DOMESTIC), eq("005930"));
         verify(priceRefreshBatchGate).completeOne(eq("run-1"), eq(PeerGroup.DOMESTIC), eq("005930"));
         verify(dltNotifier).notify(eq("market-price-refresh"), eq(MarketTopics.PRICE_REFRESH_REQUESTED), anyString());
     }

@@ -38,6 +38,7 @@ describe('라벨', () => {
     expect(statusLabel('UNKNOWN')).toBe('UNKNOWN')
     expect(jobLabel('scoreRebuildJob')).toBe('스코어 재구성')
     expect(jobLabel('backtestWeeklyJob')).toBe('주간 백테스트')
+    expect(jobLabel('marketRefreshJob')).toBe('전종목 가격·스코어 갱신')
     expect(jobLabel('flowScoreJob')).toBe('수급 점수 계산')
     expect(jobLabel('newJob')).toBe('newJob')
   })

@@ -70,17 +70,19 @@ export function AdminDataOpsPage() {
 
       <AdminActionCard
         title="3. 가격과 스코어 채우기"
-        description="마지막 저장일 다음 날부터 오늘까지 비어 있는 가격과 스코어를 채웁니다. 종목 코드를 비우면 전종목(수 분에서 수십 분)을 처리하고, 이미 다른 갱신이 돌고 있으면 건너뜁니다."
+        description="마지막 저장일 다음 날부터 오늘까지 비어 있는 가격과 스코어를 채웁니다. 종목 코드를 비우면 전종목 배치를 시작하고 진행은 배치 실행 이력에서 봅니다. 이미 다른 갱신이 돌고 있으면 시작하지 않습니다."
         buttonLabel="채우기 실행"
         confirm={
           refreshCode.trim()
             ? undefined
             : {
                 title: '전종목을 채울까요?',
-                description: '국내와 해외 약 9천 종목이라 수 분에서 수십 분이 걸리고 외부 시세 호출을 많이 써요.',
+                description:
+                  '국내와 해외 약 9천 종목이라 1시간 넘게 걸리고 외부 시세 호출을 많이 써요. 배치로 돌아서 화면을 닫아도 계속됩니다.',
               }
         }
         run={() => refreshPricesAndScores(refreshCode.trim() || undefined)}
+        renderResult={(text) => <BatchStartedResult text={text} />}
       >
         <label className="block text-sm font-semibold text-gray-700" htmlFor="data-refresh-code">
           종목 코드(선택)

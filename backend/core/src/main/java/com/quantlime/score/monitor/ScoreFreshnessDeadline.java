@@ -14,7 +14,7 @@ import java.util.Optional;
 /**
  * "지금쯤 이미 반영됐어야 하는 최신 스코어 기준일"을 정한다(2026-12-07, 스코어 조용한 정지 감시).
  *
- * <p>전종목 갱신은 평일 15:36 KST에 돌고({@code OhlcvCollectorScheduler}) fan-in 대기 상한이 100분이라, 그날 스코어는
+ * <p>전종목 갱신은 평일 15:36 KST에 돌고(batch 모듈 {@code OhlcvCollectorScheduler}가 {@code marketRefreshJob}을 시작) fan-in 대기 상한이 100분이라, 그날 스코어는
  * 늦어도 {@link #DEADLINE}(18:30)까지는 채워져 있어야 한다. 스코어일({@code score_date})은 배치일이 아니라 엔진이
  * 돌려준 시세 거래일이다 - 국내는 KRX 거래일, 해외는 미국 거래일(2026-12-07 로컬 DB 실측: 11-26 KST 밤 실행이 해외
  * 11-24·11-25를, 11-28 실행이 11-27을 썼다).

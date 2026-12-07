@@ -10,6 +10,8 @@ import com.quantlime.backtest.service.BacktestDatasetPreparationService;
 import com.quantlime.backtest.service.BacktestService;
 import com.quantlime.backtest.service.BacktestUniverseService;
 import com.quantlime.backtest.service.CrossSectionalBacktestService;
+import com.quantlime.batch.common.BatchJobLaunchService;
+import com.quantlime.batch.common.BatchLaunchRejectedException;
 import com.quantlime.market.service.MarketDataRefreshService;
 import com.quantlime.notification.scheduler.ScoreRankingNotificationScheduler;
 import com.quantlime.payment.service.PaymentService;
@@ -35,6 +37,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.annotation.Profile;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseCookie;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -56,6 +59,7 @@ public class DevController {
     private final DomesticStockMasterSyncService domesticStockMasterSyncService;
     private final OverseasStockMasterSyncService overseasStockMasterSyncService;
     private final MarketDataRefreshService marketDataRefreshService;
+    private final BatchJobLaunchService batchJobLaunchService;
     private final BacktestDatasetPreparationService backtestDatasetPreparationService;
     private final BacktestService backtestService;
     private final BacktestUniverseService backtestUniverseService;
@@ -96,7 +100,8 @@ public class DevController {
     @PostMapping("/refresh")
     @Operation(summary = "[개발용/트리거1] 전 상장종목(국내+해외) 가격+스코어를 마지막 저장일 "
         + "다음날부터 오늘까지만 갭필. stockCode를 주면 그 종목만 처리(디버깅용). "
-        + "매일 16:00 배치·로컬 기동 시 자동 캐치업과 동일한 로직을 공유한다.")
+        + "전종목은 매일 15:36 배치·기동 캐치업과 같은 Spring Batch Job(marketRefreshJob)을 시작하고 executionId를 바로 돌려준다 "
+        + "- 진행은 /api/admin/data/batch/executions/{id}.")
     public ResponseEntity<String> triggerRefresh(
             @RequestParam(required = false) String stockCode) {
         if (stockCode != null) {
@@ -111,15 +116,13 @@ public class DevController {
         // 겪은 혼란 - 수동 트리거로 인한 결과인지 스케줄러/기동 캐치업
         // 때문인지 로그만 봐선 구분 불가했음).
         log.info("[dev] 가격/스코어 갱신 수동 트리거 시작(전종목)");
-        return marketDataRefreshService.refreshAllExclusively()
-            .map(result -> {
-                log.info("[dev] 가격/스코어 갱신 수동 트리거 완료(전종목)");
-                return ResponseEntity.ok("전종목 가격/스코어 갱신 완료");
-            })
-            .orElseGet(() -> {
-                log.info("[dev] 가격/스코어 갱신 수동 트리거 스킵 - 이미 다른 실행(스케줄러/기동 캐치업) 중");
-                return ResponseEntity.ok("이미 다른 실행이 갱신 중입니다 - 스킵");
-            });
+        try {
+            long executionId = batchJobLaunchService.launchMarketRefresh();
+            return ResponseEntity.accepted().body("전종목 가격/스코어 갱신 시작: executionId=%d".formatted(executionId));
+        } catch (BatchLaunchRejectedException e) {
+            log.info("[dev] 가격/스코어 갱신 수동 트리거 스킵: {}", e.getMessage());
+            return ResponseEntity.status(HttpStatus.CONFLICT).body("이미 다른 실행이 갱신 중입니다 - 스킵");
+        }
     }
 
     @PostMapping("/prices/resettle")

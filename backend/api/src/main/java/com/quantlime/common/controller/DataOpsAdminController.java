@@ -76,9 +76,10 @@ public class DataOpsAdminController {
 
     @PostMapping("/refresh")
     @Operation(summary = "가격+스코어 갭필",
-        description = "전 상장종목(국내+해외)의 마지막 저장일 다음날부터 오늘까지를 채운다. stockCode를 주면 그 종목만 처리한다. "
-            + "전종목은 수 분~수십 분이 걸려 HTTP 응답이 끊길 수 있으나(nginx 60초) 서버 처리는 계속된다. "
-            + "스케줄러나 기동 캐치업이 이미 실행 중이면 스킵한다.")
+        description = "전 상장종목(국내+해외)의 마지막 저장일 다음날부터 오늘까지를 채운다. stockCode를 주면 그 종목만 동기로 처리한다. "
+            + "전종목은 Spring Batch Job(marketRefreshJob)을 시작하고 202와 executionId를 바로 돌려준다(1시간 이상 걸림). "
+            + "진행은 GET /batch/executions/{id}로 보고, fan-in 대기 시간 초과로 FAILED가 되면 POST /batch/executions/{id}/restart로 "
+            + "다시 돌린다(이미 최신인 종목은 건너뛴다). 스케줄러나 기동 캐치업이 이미 실행 중이면 409.")
     @ApiResponse(useReturnTypeSchema = true)
     public ResponseEntity<String> refresh(@RequestParam(required = false) String stockCode) {
         if (stockCode != null) {
@@ -87,16 +88,16 @@ public class DataOpsAdminController {
             log.info("[admin] 가격/스코어 갱신 수동 트리거 완료(단건): stockCode={}", stockCode);
             return ResponseEntity.ok("가격/스코어 갱신 완료: " + stockCode);
         }
-        log.info("[admin] 가격/스코어 갱신 수동 트리거 시작(전종목)");
-        return marketDataRefreshService.refreshAllExclusively()
-            .map(result -> {
-                log.info("[admin] 가격/스코어 갱신 수동 트리거 완료(전종목)");
-                return ResponseEntity.ok("전종목 가격/스코어 갱신 완료");
-            })
-            .orElseGet(() -> {
-                log.info("[admin] 가격/스코어 갱신 수동 트리거 스킵 - 이미 다른 실행 중");
-                return ResponseEntity.ok("이미 다른 실행이 갱신 중입니다 - 스킵");
-            });
+        log.info("[admin] 가격/스코어 갱신 배치 시작 요청(전종목)");
+        try {
+            long executionId = batchJobLaunchService.launchMarketRefresh();
+            return ResponseEntity.accepted().body("전종목 가격/스코어 갱신 시작: executionId=%d".formatted(executionId));
+        } catch (BatchLaunchRejectedException e) {
+            // 거부 사유는 로그로만 남기고 응답에는 고정 문구를 쓴다(flow-scores/backfill과 같은 이유)
+            log.warn("[admin] 가격/스코어 갱신 시작 거부: {}", e.getMessage());
+            return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body("이미 실행 중인 갱신이 있거나 배치를 시작할 수 없습니다. 배치 실행 이력과 서버 로그를 확인하세요.");
+        }
     }
 
     @PostMapping("/prices/resettle")

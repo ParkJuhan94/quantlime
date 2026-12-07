@@ -3,6 +3,7 @@ package com.quantlime.event.market;
 import com.quantlime.event.observability.KafkaDltNotifier;
 import com.quantlime.event.retry.RetryBackoff;
 import com.quantlime.market.service.MarketDataRefreshService;
+import com.quantlime.market.service.MarketDataRefreshService.FanOutResult;
 import com.quantlime.market.service.PriceRefreshBatchGate;
 import com.quantlime.score.domain.PeerGroup;
 import lombok.RequiredArgsConstructor;
@@ -73,7 +74,12 @@ public class PriceRefreshConsumer {
                 message.stockCode(), message.runId());
             return;
         }
-        marketDataRefreshService.refreshSingleStockFromFanOut(message.stockCode(), message.latestScoreDate());
+        FanOutResult result = marketDataRefreshService.refreshSingleStockFromFanOut(
+            message.stockCode(), message.latestScoreDate());
+        // 삼킨 가격 조회 실패도 실행별 실패 집합에 남긴다 - Job 이력에 "완료 n / 실패 m"이 보이게 한다
+        if (result.priceRefreshFailed()) {
+            priceRefreshBatchGate.recordFailure(message.runId(), peerGroup, message.stockCode());
+        }
         priceRefreshBatchGate.completeOne(message.runId(), peerGroup, message.stockCode());
     }
 
@@ -86,8 +92,9 @@ public class PriceRefreshConsumer {
     @DltHandler
     public void onDlt(PriceRefreshRequestedMessage message) {
         try {
-            priceRefreshBatchGate.completeOne(message.runId(), PeerGroup.of(message.peerGroup()),
-                message.stockCode());
+            PeerGroup peerGroup = PeerGroup.of(message.peerGroup());
+            priceRefreshBatchGate.recordFailure(message.runId(), peerGroup, message.stockCode());
+            priceRefreshBatchGate.completeOne(message.runId(), peerGroup, message.stockCode());
             log.error("가격 갱신 최종 실패(재시도 소진, DLT 이관) - 다음 정기 배치(평일 15:36)에서 자동 재시도됨: "
                     + "stockCode={}, runId={}",
                 message.stockCode(), message.runId());

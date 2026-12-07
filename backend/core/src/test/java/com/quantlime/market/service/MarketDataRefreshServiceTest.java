@@ -12,6 +12,8 @@ import com.quantlime.common.lock.RedisLockService;
 import com.quantlime.infra.toss.exception.TossApiErrorCode;
 import com.quantlime.market.event.PriceRefreshRequestedEvent;
 import com.quantlime.market.implement.PriceRefreshFailureHandler;
+import com.quantlime.market.service.MarketDataRefreshService.FanOutResult;
+import com.quantlime.market.service.MarketDataRefreshService.RefreshResult;
 import com.quantlime.price.implement.DailyPriceReader;
 import com.quantlime.price.service.PriceGapFillService;
 import com.quantlime.price.service.StockLiquidityService;
@@ -118,7 +120,7 @@ class MarketDataRefreshServiceTest {
     private void stubLockToRunTask() {
         given(redisLockService.runExclusively(any(), any(), any()))
             .willAnswer(invocation -> {
-                Supplier<Boolean> task = invocation.getArgument(2);
+                Supplier<RefreshResult> task = invocation.getArgument(2);
                 return Optional.of(task.get());
             });
     }
@@ -195,10 +197,36 @@ class MarketDataRefreshServiceTest {
         given(priceRefreshBatchGate.awaitCompletion(any(), eq(PeerGroup.OVERSEAS), any())).willReturn(true);
 
         // when
-        marketDataRefreshService.refreshAll();
+        RefreshResult result = marketDataRefreshService.refreshAll();
 
         // then
         verify(postCloseRescorePolicy, never()).markDoneIfPostClose();
+        // Job이 이 값으로 실패를 판정한다(타임아웃만 FAILED)
+        org.assertj.core.api.Assertions.assertThat(result.finished()).isFalse();
+        org.assertj.core.api.Assertions.assertThat(result.domestic().finished()).isFalse();
+        org.assertj.core.api.Assertions.assertThat(result.overseas().finished()).isTrue();
+    }
+
+    @Test
+    @DisplayName("[전종목 갱신 결과는 그룹별 발행·완료·실패 수를 배치 게이트에서 읽어 돌려준다 - Job 이력의 종료 설명]")
+    void refreshAll_returnsPerGroupProgressFromBatchGate() {
+        // given
+        Stock domestic = Stock.of(DOMESTIC_CODE, "삼성전자", MarketType.KOSPI, ListingStatus.LISTED, "전기전자");
+        Stock overseas = Stock.of(OVERSEAS_CODE, "APPLE INC", MarketType.NASDAQ, ListingStatus.LISTED, "720");
+        given(stockMasterService.getAllListedStocks()).willReturn(List.of(domestic, overseas));
+        given(priceRefreshBatchGate.awaitCompletion(any(), any(), any())).willReturn(true);
+        given(priceRefreshBatchGate.completedCount(any(), eq(PeerGroup.DOMESTIC))).willReturn(1L);
+        given(priceRefreshBatchGate.failedCount(any(), eq(PeerGroup.DOMESTIC))).willReturn(1L);
+        given(priceRefreshBatchGate.completedCount(any(), eq(PeerGroup.OVERSEAS))).willReturn(1L);
+        given(priceRefreshBatchGate.failedCount(any(), eq(PeerGroup.OVERSEAS))).willReturn(0L);
+
+        // when
+        RefreshResult result = marketDataRefreshService.refreshAll();
+
+        // then
+        org.assertj.core.api.Assertions.assertThat(result.finished()).isTrue();
+        org.assertj.core.api.Assertions.assertThat(result.summary())
+            .isEqualTo("국내 1/1(실패 1), 해외 1/1(실패 0)");
     }
 
     @Test
@@ -234,10 +262,12 @@ class MarketDataRefreshServiceTest {
         given(priceGapFillService.fillDomesticGap(DOMESTIC_CODE)).willThrow(failure);
 
         // when
-        PeerGroup peerGroup = marketDataRefreshService.refreshSingleStockFromFanOut(DOMESTIC_CODE, null);
+        FanOutResult result = marketDataRefreshService.refreshSingleStockFromFanOut(DOMESTIC_CODE, null);
 
         // then
-        org.assertj.core.api.Assertions.assertThat(peerGroup).isEqualTo(PeerGroup.DOMESTIC);
+        org.assertj.core.api.Assertions.assertThat(result.peerGroup()).isEqualTo(PeerGroup.DOMESTIC);
+        // 컨슈머가 이 값으로 실행별 실패 집합에 기록한다
+        org.assertj.core.api.Assertions.assertThat(result.priceRefreshFailed()).isTrue();
         verify(priceRefreshFailureHandler).handleDomestic(DOMESTIC_CODE, failure);
         verify(priceRefreshFailureHandler, never()).handleOverseas(any(), any());
     }
@@ -252,10 +282,11 @@ class MarketDataRefreshServiceTest {
         given(priceGapFillService.fillOverseasGap(OVERSEAS_CODE)).willThrow(failure);
 
         // when
-        PeerGroup peerGroup = marketDataRefreshService.refreshSingleStockFromFanOut(OVERSEAS_CODE, null);
+        FanOutResult result = marketDataRefreshService.refreshSingleStockFromFanOut(OVERSEAS_CODE, null);
 
         // then
-        org.assertj.core.api.Assertions.assertThat(peerGroup).isEqualTo(PeerGroup.OVERSEAS);
+        org.assertj.core.api.Assertions.assertThat(result.peerGroup()).isEqualTo(PeerGroup.OVERSEAS);
+        org.assertj.core.api.Assertions.assertThat(result.priceRefreshFailed()).isTrue();
         verify(priceRefreshFailureHandler).handleOverseas(OVERSEAS_CODE, failure);
         verify(priceRefreshFailureHandler, never()).handleDomestic(any(), any());
     }
@@ -271,10 +302,11 @@ class MarketDataRefreshServiceTest {
             .willReturn(PriceGapFillService.GapFillOutcome.apiSkipped(today));
 
         // when
-        marketDataRefreshService.refreshSingleStockFromFanOut(DOMESTIC_CODE, today.minusDays(1));
+        FanOutResult result = marketDataRefreshService.refreshSingleStockFromFanOut(DOMESTIC_CODE, today.minusDays(1));
 
         // then
         verify(scoreService).recalculateDomesticScore(DOMESTIC_CODE);
+        org.assertj.core.api.Assertions.assertThat(result.priceRefreshFailed()).isFalse();
     }
 
     @Test
@@ -358,10 +390,10 @@ class MarketDataRefreshServiceTest {
         given(stockMasterService.getAllListedStocks()).willReturn(List.of());
 
         // when
-        Optional<Boolean> result = marketDataRefreshService.refreshAllExclusively();
+        Optional<RefreshResult> result = marketDataRefreshService.refreshAllExclusively();
 
         // then
-        org.assertj.core.api.Assertions.assertThat(result).contains(Boolean.TRUE);
+        org.assertj.core.api.Assertions.assertThat(result).isPresent();
         verify(domesticStockMasterSyncService).syncStockMaster();
         verify(overseasStockMasterSyncService).syncAll();
     }
@@ -374,7 +406,7 @@ class MarketDataRefreshServiceTest {
         given(redisLockService.runExclusively(any(), any(), any())).willReturn(Optional.empty());
 
         // when
-        Optional<Boolean> result = marketDataRefreshService.refreshAllExclusively();
+        Optional<RefreshResult> result = marketDataRefreshService.refreshAllExclusively();
 
         // then
         org.assertj.core.api.Assertions.assertThat(result).isEmpty();

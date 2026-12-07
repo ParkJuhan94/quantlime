@@ -1,6 +1,7 @@
-package com.quantlime.price.scheduler;
+package com.quantlime.batch.market;
 
-import com.quantlime.market.service.MarketDataRefreshService;
+import com.quantlime.batch.common.BatchJobLaunchService;
+import com.quantlime.batch.common.BatchLaunchRejectedException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -8,9 +9,10 @@ import org.springframework.stereotype.Component;
 
 /**
  * 매일 15:36(정규장 마감 후, 월~금) 전 상장종목(국내+해외)의 가격+스코어를 갱신하는
- * 하루 한 번짜리 배치. 실제 갭필 로직은 {@link MarketDataRefreshService}(트리거1)에
- * 위임한다 - dev 수동 트리거(/dev/refresh)·기동 시 캐치업(StartupCatchUpRunner)과
- * 완전히 동일한 로직과 락(refreshAllExclusively)을 공유한다.
+ * 하루 한 번짜리 배치. 2026-12-07부로 서비스를 직접 부르지 않고 전종목 갱신 Job
+ * ({@link MarketRefreshJobConfig#JOB_NAME})을 시작만 한다 - 기동 캐치업·관리자/dev 수동 트리거도
+ * 같은 Job을 시작하고, 이미 실행 중이면 시작이 거부된다(그 실행이 이번 몫을 대신한다). 실패·시간 초과는
+ * Job 이력과 Slack "[배치 실패]"로 드러난다. core에서 batch 모듈로 옮겼다(core는 batch에 의존할 수 없다).
  *
  * <p>2026-10-09부로 16:00(잠정)+20:10(확정) 2단계에서 15:36 한 번으로 줄였다 - 스코어와
  * 사분면 변화 알림을 NXT 애프터마켓(거래량이 적음)이 아니라 정규장 기준으로 판단하려는
@@ -29,20 +31,17 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class OhlcvCollectorScheduler {
 
-    private final MarketDataRefreshService marketDataRefreshService;
+    private final BatchJobLaunchService launchService;
 
     @Scheduled(cron = "0 36 15 * * MON-FRI", zone = "Asia/Seoul")
     public void collectDailyOhlcv() {
-        runRefresh("정규장 마감 후 수집");
-    }
-
-    private void runRefresh(String label) {
         try {
-            marketDataRefreshService.refreshAllExclusively().ifPresentOrElse(
-                result -> log.info("전종목 가격/스코어 갱신 완료: {}", label),
-                () -> log.info("이미 다른 실행이 가격/스코어 갱신 중 - 이번 실행은 스킵: {}", label));
+            long executionId = launchService.launchMarketRefresh();
+            log.info("정규장 마감 후 전종목 가격/스코어 갱신 Job 시작: executionId={}", executionId);
+        } catch (BatchLaunchRejectedException e) {
+            log.info("정규장 마감 후 전종목 가격/스코어 갱신 스킵: {}", e.getMessage());
         } catch (Exception e) {
-            log.error("전종목 가격/스코어 갱신 실패: {}, reason={}", label, e.getMessage(), e);
+            log.error("정규장 마감 후 전종목 가격/스코어 갱신 Job 시작 실패: reason={}", e.getMessage(), e);
         }
     }
 }

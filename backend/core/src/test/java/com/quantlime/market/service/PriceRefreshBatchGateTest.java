@@ -133,4 +133,38 @@ class PriceRefreshBatchGateTest extends DataJpaTestSupport {
         assertThat(totalTtl).isPositive();
         assertThat(doneTtl).isPositive();
     }
+
+    @Test
+    @DisplayName("[실패 기록은 재전달돼도 종목당 한 번만 세고, 완료 수와 따로 센다 - Job 이력의 \"완료 n / 실패 m\"]")
+    void recordFailure_countsOncePerStock_separateFromCompleted() {
+        // given
+        String runId = newRunId();
+        gate.startBatch(runId, PeerGroup.DOMESTIC, 3);
+
+        // when
+        gate.recordFailure(runId, PeerGroup.DOMESTIC, "005930");
+        gate.recordFailure(runId, PeerGroup.DOMESTIC, "005930");
+        gate.completeOne(runId, PeerGroup.DOMESTIC, "005930");
+        gate.completeOne(runId, PeerGroup.DOMESTIC, "000660");
+
+        // then
+        assertThat(gate.failedCount(runId, PeerGroup.DOMESTIC)).isEqualTo(1);
+        assertThat(gate.completedCount(runId, PeerGroup.DOMESTIC)).isEqualTo(2);
+        assertThat(gate.failedCount(runId, PeerGroup.OVERSEAS)).isZero();
+        assertThat(redisTemplate.getExpire("market:refresh:" + runId + ":domestic:failed")).isPositive();
+    }
+
+    @Test
+    @DisplayName("[만료/종료된 배치의 실패 기록은 무시하고 키를 만들지 않는다]")
+    void recordFailure_inactiveRun_isNoOp() {
+        // given
+        String staleRunId = newRunId();
+
+        // when
+        gate.recordFailure(staleRunId, PeerGroup.DOMESTIC, "005930");
+
+        // then
+        assertThat(gate.failedCount(staleRunId, PeerGroup.DOMESTIC)).isZero();
+        assertThat(redisTemplate.keys("market:refresh:" + staleRunId + "*")).isEmpty();
+    }
 }

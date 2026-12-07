@@ -12,6 +12,7 @@ import com.quantlime.batch.common.BatchExecutionView;
 import com.quantlime.batch.common.BatchJobLaunchService;
 import com.quantlime.flowscore.service.FlowScoreService;
 import com.quantlime.infra.slack.SlackWebhookClient;
+import com.quantlime.market.service.MarketDataRefreshService;
 import com.quantlime.score.implement.ScoreAppender;
 import com.quantlime.score.service.ScoreService;
 import com.quantlime.stock.service.StockMasterService;
@@ -25,6 +26,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -36,8 +38,12 @@ import org.testcontainers.containers.MySQLContainer;
  * 같은 컨텍스트를 재사용하게 한다(조합이 다르면 컨텍스트가 새로 뜬다).
  *
  * <p>컨테이너는 클래스마다 새로 띄우지 않고 JVM에서 한 번만 띄운다 - 컨텍스트가 캐시되는 동안 컨테이너가 바뀌면 안 된다.
+ *
+ * <p>{@code test} 프로파일은 기동 캐치업({@code MarketDataStartupCatchUp}, {@code @Profile("!test")})을 빼려는 것이다 - 켜져
+ * 있으면 컨텍스트가 뜨자마자 전종목 갱신 Job을 시작한다.
  */
 @SpringBootTest(classes = BatchIntegrationTestSupport.TestApp.class)
+@ActiveProfiles("test")
 public abstract class BatchIntegrationTestSupport {
 
     protected static final MySQLContainer<?> MYSQL;
@@ -95,6 +101,8 @@ public abstract class BatchIntegrationTestSupport {
     protected BacktestReader backtestReader;
     @MockitoBean
     protected SlackWebhookClient slackWebhookClient;
+    @MockitoBean
+    protected MarketDataRefreshService marketDataRefreshService;
 
     @Autowired
     protected BatchJobLaunchService launchService;
