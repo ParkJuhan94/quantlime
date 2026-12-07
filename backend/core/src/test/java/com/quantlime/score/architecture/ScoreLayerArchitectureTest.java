@@ -85,4 +85,15 @@ class ScoreLayerArchitectureTest {
 
         rule.check(scoreClasses);
     }
+
+    @Test
+    @DisplayName("[스코어(종합점수·등급·백분위)는 수급 점수(flowscore)를 참조하지 않는다 - 수급 점수는 연구 게이트 미달"
+        + "(smart_money IC 음수)이라 종목 상세에만 노출하는 표시 지표다]")
+    void scoreMustNotDependOnFlowScore() {
+        ArchRule rule = noClasses()
+            .that().resideInAPackage("com.quantlime.score..")
+            .should().dependOnClassesThat().resideInAPackage("com.quantlime.flowscore..");
+
+        rule.check(scoreClasses);
+    }
 }
