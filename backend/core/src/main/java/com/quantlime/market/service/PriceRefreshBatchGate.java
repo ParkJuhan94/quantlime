@@ -69,6 +69,31 @@ public class PriceRefreshBatchGate {
         redisTemplate.expire(doneKey, KEY_TTL);
     }
 
+    /**
+     * 종목 하나가 실패로 끝났음을 기록한다(완료 통지는 {@link #completeOne}이 따로 한다). 같은 종목은 한 번만 센다.
+     * 만료/종료된 배치면 무시한다 - TTL 없는 키를 만들지 않기 위함({@link #completeOne}과 같은 이유).
+     */
+    public void recordFailure(String runId, PeerGroup peerGroup, String stockCode) {
+        if (!isActive(runId, peerGroup)) {
+            return;
+        }
+        String failedKey = failedKey(runId, peerGroup);
+        redisTemplate.opsForSet().add(failedKey, stockCode);
+        redisTemplate.expire(failedKey, KEY_TTL);
+    }
+
+    /** 이번 배치에서 완료(성공+실패)로 통지된 종목 수. 배치가 등록되지 않았거나 만료됐으면 0. */
+    public long completedCount(String runId, PeerGroup peerGroup) {
+        Long done = redisTemplate.opsForSet().size(doneKey(runId, peerGroup));
+        return done == null ? 0 : done;
+    }
+
+    /** 이번 배치에서 실패로 기록된 종목 수. */
+    public long failedCount(String runId, PeerGroup peerGroup) {
+        Long failed = redisTemplate.opsForSet().size(failedKey(runId, peerGroup));
+        return failed == null ? 0 : failed;
+    }
+
     /** 배치가 끝날 때까지 폴링 대기한다. 시간 내에 못 끝나면 false. */
     public boolean awaitCompletion(String runId, PeerGroup peerGroup, Duration timeout) {
         Instant deadline = Instant.now().plus(timeout);
@@ -116,5 +141,9 @@ public class PriceRefreshBatchGate {
 
     private String doneKey(String runId, PeerGroup peerGroup) {
         return KEY_PREFIX + runId + ":" + peerGroup.getWireValue() + ":done";
+    }
+
+    private String failedKey(String runId, PeerGroup peerGroup) {
+        return KEY_PREFIX + runId + ":" + peerGroup.getWireValue() + ":failed";
     }
 }
