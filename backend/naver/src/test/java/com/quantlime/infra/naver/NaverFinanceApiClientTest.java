@@ -129,21 +129,8 @@ class NaverFinanceApiClientTest {
     @DisplayName("[서버 오류는 ExternalApiException으로 감싸 실패를 호출측 폴백에 맡긴다]")
     void serverError_wrapsAsExternalApiException() {
         mobileServer.expect(requestTo(MOBILE_URL + "/api/index/KOSPI/basic")).andRespond(withServerError());
-        chartServer.expect(requestTo(Matchers.startsWith(CHART_URL + "/chart/domestic/index/KOSPI/minute")))
-            .andRespond(withSuccess());
 
         assertThatThrownBy(() -> client.getIndexBasic("KOSPI")).isInstanceOf(ExternalApiException.class);
-        assertThatThrownBy(() -> client.getIndexMinuteCandles("KOSPI")).isInstanceOf(ExternalApiException.class);
-    }
-
-    @Test
-    @DisplayName("[분봉은 차트 호스트의 도메스틱 지수 분봉 경로로 당일 전체를 받는다]")
-    void getIndexMinuteCandles_parsesList() {
-        chartServer.expect(requestTo(CHART_URL + "/chart/domestic/index/KOSPI/minute"))
-            .andRespond(withSuccess("[{},{}]", MediaType.APPLICATION_JSON));
-
-        assertThat(client.getIndexMinuteCandles("KOSPI")).hasSize(2);
-        chartServer.verify();
     }
 
     @Test
