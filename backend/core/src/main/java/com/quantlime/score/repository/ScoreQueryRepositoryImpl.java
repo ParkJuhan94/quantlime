@@ -1,6 +1,7 @@
 package com.quantlime.score.repository;
 
 import com.quantlime.price.domain.QStockLiquidity;
+import com.quantlime.score.domain.PeerGroup;
 import com.quantlime.score.domain.QScore;
 import com.quantlime.score.domain.Score;
 import com.quantlime.stock.domain.ListingStatus;
@@ -179,6 +180,19 @@ public class ScoreQueryRepositoryImpl implements ScoreQueryRepository {
             result.put(row.get(0, String.class), row.get(1, LocalDate.class));
         }
         return result;
+    }
+
+    @Override
+    public long countNormalizedOn(LocalDate scoreDate, PeerGroup peerGroup) {
+        QScore score = QScore.score;
+        Long count = queryFactory
+            .select(score.count())
+            .from(score)
+            .where(score.scoreDate.eq(scoreDate),
+                score.peerGroup.eq(peerGroup),
+                score.compositePercentile.isNotNull())
+            .fetchOne();
+        return count == null ? 0 : count;
     }
 
     /**

@@ -6,11 +6,14 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.time.format.DateTimeParseException;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -58,6 +61,28 @@ public class DomesticMarketCalendarCache {
     private volatile LocalDate cachedDate = LocalDate.MIN;
     private volatile List<TossMarketCalendarResponse.MarketSession> tradingSessions = List.of();
     private volatile Instant retryNotBefore = Instant.MIN;
+    // 응답이 비어 "휴장"으로 처리한 날은 실제 영업 여부를 모르는 것이라 businessDay()가 빈 값을 준다.
+    private volatile boolean resolved;
+    private volatile @Nullable LocalDate previousBusinessDay;
+
+    /**
+     * 오늘의 영업 여부와 직전 영업일. 스코어 신선도 감시(ScoreFreshnessMonitor)가 "지금쯤 반영됐어야 할 스코어 기준일"을
+     * 정하는 데 쓴다. 오늘 캘린더를 아직 못 받았으면(조회 실패·백오프·빈 응답·synthetic 모드) 빈 값 - 호출부가 평일 기준으로
+     * 대신 판단한다. {@link #isTradingDayToday()}처럼 모르면 휴장으로 치면 감시가 그날 꺼지기 때문에 구분한다.
+     */
+    public Optional<BusinessDay> businessDay() {
+        if (SYNTHETIC_MODE.equals(priceFeedMode)) {
+            return Optional.empty();
+        }
+        LocalDate today = LocalDate.now(clock);
+        if (!cachedDate.equals(today)) {
+            refresh(today);
+        }
+        if (!cachedDate.equals(today) || !resolved) {
+            return Optional.empty();
+        }
+        return Optional.of(new BusinessDay(!tradingSessions.isEmpty(), previousBusinessDay));
+    }
 
     public boolean isMarketOpenNow() {
         if (SYNTHETIC_MODE.equals(priceFeedMode)) {
@@ -113,6 +138,8 @@ public class DomesticMarketCalendarCache {
         if (response == null || response.result() == null || response.result().today() == null) {
             log.warn("장 운영 캘린더 응답이 비어있어 장중이 아닌 것으로 처리: date={}", today);
             this.tradingSessions = List.of();
+            this.resolved = false;
+            this.previousBusinessDay = null;
             this.cachedDate = today;
             return;
         }
@@ -123,8 +150,26 @@ public class DomesticMarketCalendarCache {
             : Stream.of(sessions.preMarket(), sessions.regularMarket(), sessions.afterMarket())
                 .filter(Objects::nonNull)
                 .toList();
+        this.previousBusinessDay = parseDate(response.result().previousBusinessDay());
+        this.resolved = true;
         this.cachedDate = today;
         log.info("장 운영 캘린더 갱신: date={}, 개장여부={}, 세션수={}",
             today, !this.tradingSessions.isEmpty(), this.tradingSessions.size());
+    }
+
+    private static @Nullable LocalDate parseDate(TossMarketCalendarResponse.@Nullable MarketDay day) {
+        if (day == null || day.date() == null) {
+            return null;
+        }
+        try {
+            return LocalDate.parse(day.date());
+        } catch (DateTimeParseException e) {
+            log.warn("장 운영 캘린더 날짜 형식 오류, 무시: date={}", day.date());
+            return null;
+        }
+    }
+
+    /** 오늘 영업 여부와 직전 영업일(응답에 없거나 형식이 틀리면 null). */
+    public record BusinessDay(boolean tradingDay, @Nullable LocalDate previousBusinessDay) {
     }
 }

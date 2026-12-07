@@ -10,8 +10,12 @@ import com.quantlime.infra.toss.dto.TossMarketCalendarResponse.MarketSession;
 import com.quantlime.infra.toss.dto.TossUsMarketCalendarResponse;
 import com.quantlime.infra.toss.dto.TossUsMarketCalendarResponse.UsMarketCalendarResult;
 import com.quantlime.infra.toss.dto.TossUsMarketCalendarResponse.UsMarketDay;
+import com.quantlime.price.cache.OverseasMarketCalendarCache.RegularSession;
 import java.time.Clock;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -192,6 +196,37 @@ class OverseasMarketCalendarCacheTest {
 
         // when & then
         assertThat(overseasMarketCalendarCache.isExtendedSessionOpenNow()).isFalse();
+    }
+
+    @Test
+    @DisplayName("[regularSessions는 정규장이 있는 날만 미국 거래일과 종료 시각으로 준다 - 휴장일은 빠진다]")
+    void regularSessions_skipsHolidayAndKeepsTradeDate() {
+        // given: 전일(11-25) 정규장, 당일(11-26 추수감사절) 휴장, 익일(11-27) 조기 폐장
+        UsMarketDay previous = new UsMarketDay("2026-11-25", null, null,
+            new MarketSession("2026-11-25T23:30:00+09:00", "2026-11-26T06:00:00+09:00"), null);
+        UsMarketDay holiday = new UsMarketDay("2026-11-26", null, null, null, null);
+        UsMarketDay next = new UsMarketDay("2026-11-27", null, null,
+            new MarketSession("2026-11-27T23:30:00+09:00", "2026-11-28T03:00:00+09:00"), null);
+        given(tossApiClient.getUsMarketCalendar()).willReturn(
+            new TossUsMarketCalendarResponse(new UsMarketCalendarResult(previous, holiday, next)));
+
+        // when
+        Optional<List<RegularSession>> result = overseasMarketCalendarCache.regularSessions();
+
+        // then
+        assertThat(result).hasValueSatisfying(sessions -> assertThat(sessions).containsExactly(
+            new RegularSession(LocalDate.of(2026, 11, 25), OffsetDateTime.parse("2026-11-26T06:00:00+09:00")),
+            new RegularSession(LocalDate.of(2026, 11, 27), OffsetDateTime.parse("2026-11-28T03:00:00+09:00"))));
+    }
+
+    @Test
+    @DisplayName("[캘린더 조회가 실패하면 regularSessions는 빈 값이다 - 세션 없음(휴장)과 구분한다]")
+    void regularSessions_fetchFailed_returnsEmpty() {
+        // given
+        given(tossApiClient.getUsMarketCalendar()).willThrow(new IllegalStateException("toss down"));
+
+        // when & then
+        assertThat(overseasMarketCalendarCache.regularSessions()).isEmpty();
     }
 
     private UsMarketDay dayWithRegularMarket(OffsetDateTime start, OffsetDateTime end) {

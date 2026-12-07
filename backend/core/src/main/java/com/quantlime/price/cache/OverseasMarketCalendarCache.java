@@ -7,8 +7,10 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.time.format.DateTimeParseException;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -55,6 +57,28 @@ public class OverseasMarketCalendarCache {
     private volatile List<TossMarketCalendarResponse.MarketSession> regularMarketSessions = List.of();
     private volatile List<TossMarketCalendarResponse.MarketSession> extendedSessions = List.of();
     private volatile Instant retryNotBefore = Instant.MIN;
+    // 응답이 비어 세션을 비운 날은 "휴장"이 아니라 "모름"이라 completedRegularSessions()가 빈 값을 준다.
+    private volatile boolean resolved;
+    private volatile List<RegularSession> datedRegularSessions = List.of();
+
+    /**
+     * 응답의 3영업일 중 정규장이 있는 날의 미국 거래일과 종료 시각(KST). 스코어 신선도 감시(ScoreFreshnessMonitor)가
+     * "마지막으로 끝난 미국 정규장"을 찾는 데 쓴다. 오늘 캘린더를 아직 못 받았으면(조회 실패·백오프·빈 응답·synthetic
+     * 모드) 빈 값.
+     */
+    public Optional<List<RegularSession>> regularSessions() {
+        if (SYNTHETIC_MODE.equals(priceFeedMode)) {
+            return Optional.empty();
+        }
+        LocalDate today = LocalDate.now(clock);
+        if (!cachedDate.equals(today)) {
+            refresh(today);
+        }
+        if (!cachedDate.equals(today) || !resolved) {
+            return Optional.empty();
+        }
+        return Optional.of(datedRegularSessions);
+    }
 
     public boolean isMarketOpenNow() {
         if (SYNTHETIC_MODE.equals(priceFeedMode)) {
@@ -112,6 +136,8 @@ public class OverseasMarketCalendarCache {
             log.warn("해외 장 운영 캘린더 응답이 비어있어 장중이 아닌 것으로 처리: date={}", today);
             this.regularMarketSessions = List.of();
             this.extendedSessions = List.of();
+            this.datedRegularSessions = List.of();
+            this.resolved = false;
             this.cachedDate = today;
             return;
         }
@@ -128,7 +154,29 @@ public class OverseasMarketCalendarCache {
             .flatMap(day -> Stream.of(day.preMarket(), day.regularMarket(), day.afterMarket()))
             .filter(Objects::nonNull)
             .toList();
+        this.datedRegularSessions = days.stream()
+            .map(OverseasMarketCalendarCache::toRegularSession)
+            .flatMap(Optional::stream)
+            .toList();
+        this.resolved = true;
         this.cachedDate = today;
         log.info("해외 장 운영 캘린더 갱신: date={}, 세션수={}", today, this.regularMarketSessions.size());
+    }
+
+    private static Optional<RegularSession> toRegularSession(TossUsMarketCalendarResponse.UsMarketDay day) {
+        TossMarketCalendarResponse.MarketSession regular = day.regularMarket();
+        if (regular == null || day.date() == null || regular.endTime() == null) {
+            return Optional.empty();
+        }
+        try {
+            return Optional.of(new RegularSession(LocalDate.parse(day.date()), OffsetDateTime.parse(regular.endTime())));
+        } catch (DateTimeParseException e) {
+            log.warn("해외 장 운영 캘린더 날짜 형식 오류, 무시: date={}, endTime={}", day.date(), regular.endTime());
+            return Optional.empty();
+        }
+    }
+
+    /** 미국 거래일과 그날 정규장 종료 시각(KST, 다음 날 새벽). */
+    public record RegularSession(LocalDate tradeDate, OffsetDateTime endTime) {
     }
 }
