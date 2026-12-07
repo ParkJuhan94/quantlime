@@ -21,6 +21,7 @@ const JOB_LABELS: Record<string, string> = {
   backtestDatasetJob: '백테스트 데이터 준비',
   backtestUniverseJob: '유니버스 백테스트',
   crossSectionalBacktestJob: '횡단면 백테스트',
+  marketRefreshJob: '전종목 가격·스코어 갱신',
 }
 
 export function isRunning(status: string): boolean {
