@@ -93,4 +93,14 @@ class MarketLayerArchitectureTest {
 
         rule.check(marketClasses);
     }
+
+    @Test
+    @DisplayName("[시장 랭킹은 수급 점수(flowscore)를 참조하지 않는다 - 연구 게이트 미달 지표라 정렬·필터에 쓰지 않는다]")
+    void marketMustNotDependOnFlowScore() {
+        ArchRule rule = noClasses()
+            .that().resideInAPackage("com.quantlime.market..")
+            .should().dependOnClassesThat().resideInAPackage("com.quantlime.flowscore..");
+
+        rule.check(marketClasses);
+    }
 }
