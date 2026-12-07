@@ -30,7 +30,7 @@ public class NaverFinanceApiConfig {
             .build();
     }
 
-    // 분봉 차트 전용 - api.stock.naver.com은 m.stock.naver.com과 별개
+    // 해외지수·환율 차트 호스트 전용 - api.stock.naver.com은 m.stock.naver.com과 별개
     // 호스트라(NaverFinanceApiProperties 참고) RestClient도 분리한다.
     @Bean
     public RestClient naverFinanceChartRestClient() {

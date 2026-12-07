@@ -5,7 +5,6 @@ import com.quantlime.infra.naver.dto.NaverExchangeRateBasicResponse;
 import com.quantlime.infra.naver.dto.NaverExchangeRateCandleResponse;
 import com.quantlime.infra.naver.dto.NaverIndexBasicResponse;
 import com.quantlime.infra.naver.dto.NaverIndexCandleResponse;
-import com.quantlime.infra.naver.dto.NaverIndexMinuteCandleResponse;
 import com.quantlime.infra.naver.dto.NaverStockFinanceAnnualResponse;
 import com.quantlime.infra.naver.dto.NaverStockIntegrationResponse;
 import com.quantlime.infra.naver.exception.NaverFinanceApiErrorCode;
@@ -78,26 +77,8 @@ public class NaverFinanceApiClient {
             });
     }
 
-    // 당일(휴장이면 최근 거래일) 1분봉 전체를 한 번에 돌려준다 - count 등
-    // 페이지네이션 파라미터가 없다(실제 호출로 확인, 09:00~현재/15:30까지
-    // 전부 옴). 홈 화면 지수 카드의 당일 라인차트용.
-    @Retry(name = "naver-finance")
-    @CircuitBreaker(name = "naver-finance")
-    @Bulkhead(name = "naver-finance")
-    public List<NaverIndexMinuteCandleResponse> getIndexMinuteCandles(String indexCode) {
-        return ExternalApiInvoker.call(
-            NaverFinanceApiErrorCode.INDEX_MINUTE_CHART_INQUIRY_FAILED,
-            () -> {
-                NaverIndexMinuteCandleResponse[] candles = naverFinanceChartRestClient.get()
-                    .uri("/chart/domestic/index/{code}/minute", indexCode)
-                    .retrieve()
-                    .body(NaverIndexMinuteCandleResponse[].class);
-                return candles == null ? null : Arrays.asList(candles);
-            });
-    }
-
     // 나스닥/S&P500/SOX 같은 해외지수는 m.stock.naver.com이 아니라
-    // api.stock.naver.com(분봉 차트와 같은 호스트)에서, 코드도 국내
+    // api.stock.naver.com(chartBaseUrl 호스트)에서, 코드도 국내
     // 지수처럼 "KOSPI" 같은 이름이 아니라 로이터 코드(".IXIC", ".INX",
     // ".SOX")로 조회한다(실제 호출로 확인 - m.stock.naver.com에 같은
     // 코드로 조회하면 400). 응답 필드 구성은 국내 지수 basic/price와
@@ -181,7 +162,7 @@ public class NaverFinanceApiClient {
             });
     }
 
-    // 환율은 지수/분봉과 또 다른 경로(api.stock.naver.com/marketindex/...)로
+    // 환율은 지수와 또 다른 경로(api.stock.naver.com/marketindex/...)로
     // 제공된다(실제 호출로 확인). 일별 종가만 필요해 최소 필드 DTO로 받는다.
     @Retry(name = "naver-finance")
     @CircuitBreaker(name = "naver-finance")
