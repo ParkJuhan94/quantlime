@@ -567,7 +567,7 @@ tests:
               peer_group: domestic
             exp_annotations:
               summary: "스코어 갱신 지연: domestic"
-              description: "domestic 그룹의 최신 스코어일이 기대일보다 이릅니다 - 15:36 전종목 갱신이 아예 돌지 않았거나(고아 락 lock:market-data-refresh, 스케줄러 정지) 그룹 전체가 실패했습니다. 백엔드 로그의 '스코어 갱신 지연'에 최신일과 기대일이 찍혀 있습니다."
+              description: "domestic 그룹의 최신 스코어일이 기대일보다 이릅니다 - 15:36 전종목 갱신(marketRefreshJob)이 아예 시작되지 않았거나 FAILED였거나(fan-in 타임아웃, 락 lock:market-data-refresh 점유) 그룹 전체가 실패했습니다. 관리자 /admin/batch의 실행 이력과 백엔드 로그의 '스코어 갱신 지연'(최신일·기대일)을 확인합니다."
       - eval_time: 30m
         alertname: ScoreMarketCoverageLow
         exp_alerts: []
