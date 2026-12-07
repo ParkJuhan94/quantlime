@@ -16,6 +16,8 @@ import org.springframework.batch.infrastructure.repeat.RepeatStatus;
 import org.springframework.batch.infrastructure.support.transaction.ResourcelessTransactionManager;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.interceptor.DefaultTransactionAttribute;
 
 /**
  * 전종목 가격·스코어 갱신 Job. 본문은 그대로 {@link MarketDataRefreshService#refreshAllExclusively()}(Kafka fan-out → fan-in
@@ -38,6 +40,12 @@ import org.springframework.context.annotation.Configuration;
  * <p>트랜잭션 매니저는 {@link ResourcelessTransactionManager}다 - 최대 100분 걸리는 fan-in 대기 동안 DB 트랜잭션을 붙잡지
  * 않기 위함이고, 저장은 서비스 안의 각 컴포넌트가 자체 트랜잭션으로 한다. 이 매니저를 빈으로 등록하면 JPA 트랜잭션 매니저
  * 자동 구성이 물러나므로 Step 안에서만 만든다({@code ScoreRebuildJobConfig}와 같은 이유).
+ *
+ * <p>전파는 {@code PROPAGATION_NOT_SUPPORTED}다(2026-12-08 운영 장애) - fan-out 발행 리스너({@code MarketEventPublisher})는
+ * {@code @TransactionalEventListener(AFTER_COMMIT, fallbackExecution = true)}라, 기본 전파(REQUIRED)로 실제 트랜잭션이 열려
+ * 있으면 발행이 Tasklet 커밋 뒤로 미뤄진다. 그런데 Tasklet은 그 트랜잭션 안에서 fan-in 완료를 기다리므로 한 건도 발행되지
+ * 않은 채 100분 타임아웃까지 멈춘다. 실제 트랜잭션 없이 돌리면 Job 도입 전처럼 그 자리에서 발행된다. 트랜잭션 동기화
+ * 자체를 끄면({@code SYNCHRONIZATION_NEVER}) Step이 자기 동기화를 등록하지 못하니 전파로 푼다.
  */
 @Slf4j
 @Configuration
@@ -81,6 +89,7 @@ public class MarketRefreshJobConfig {
         };
         return new StepBuilder(STEP_NAME, jobRepository)
             .tasklet(tasklet, new ResourcelessTransactionManager())
+            .transactionAttribute(new DefaultTransactionAttribute(TransactionDefinition.PROPAGATION_NOT_SUPPORTED))
             .build();
     }
 }

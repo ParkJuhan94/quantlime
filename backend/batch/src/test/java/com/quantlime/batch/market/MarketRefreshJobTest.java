@@ -16,8 +16,10 @@ import com.quantlime.market.service.MarketDataRefreshService.RefreshResult;
 import java.util.Optional;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
  * 전종목 갱신 Job의 판정(타임아웃·락 점유만 FAILED, 삼킨 실패는 COMPLETED + 건수), 실패 알림, 이어서 실행, 중복 실행 거부를
@@ -98,5 +100,21 @@ class MarketRefreshJobTest extends BatchIntegrationTestSupport {
             release.countDown();
         }
         assertThat(runToEnd(executionId).status()).isEqualTo("COMPLETED");
+    }
+
+    @Test
+    @DisplayName("[갱신 본문은 실제 트랜잭션 밖에서 돈다 - AFTER_COMMIT 발행 리스너가 커밋까지 미뤄지면 fan-in과 서로 기다린다]")
+    void refreshRunsOutsideActualTransaction() {
+        // MarketEventPublisher는 @TransactionalEventListener(AFTER_COMMIT, fallbackExecution = true)로 fan-out을 Kafka에
+        // 보낸다. 실제 트랜잭션이 활성이면 발행이 Tasklet 커밋 뒤로 미뤄지는데, Tasklet은 그 안에서 fan-in 완료를 최대
+        // 100분 기다린다 - 2026-12-08 운영 배포 직후 3,023종목이 한 건도 발행되지 않고 Job이 멈췄다.
+        AtomicBoolean transactionActive = new AtomicBoolean(true);
+        doAnswer(invocation -> {
+            transactionActive.set(TransactionSynchronizationManager.isActualTransactionActive());
+            return Optional.of(result(true, 0, 0));
+        }).when(marketDataRefreshService).refreshAllExclusively();
+
+        assertThat(runToEnd(launchService.launchMarketRefresh()).status()).isEqualTo("COMPLETED");
+        assertThat(transactionActive).isFalse();
     }
 }
