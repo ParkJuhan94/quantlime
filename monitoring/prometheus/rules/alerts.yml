@@ -359,6 +359,84 @@ groups:
           summary: "Kafka 컨슈머 lag 수집 중단"
           description: "컨슈머 그룹 오프셋 조회가 5분 넘게 실패하고 있습니다 - 그동안 위 두 알림(KafkaConsumerStalled, KafkaConsumerLagHigh)은 낡은 값을 보고 있어 신뢰할 수 없습니다. 브로커 상태(RedpandaDown)와 백엔드 로그의 '컨슈머 그룹 lag 수집 실패'를 확인하세요."
 
+  # --- 스코어 신선도(2026-12-07, ScoreFreshnessMonitor가 10분마다 DB의 최신 스코어일을 본다) ---
+  # 위 알림들은 크래시·컨슈머 정지·서킷 같은 "원인"만 본다. 2026-08-25 KOSPI 정지(로컬, 3주 뒤 화면에서 발견)와
+  # 2026-12-04 로컬 캐치업(서킷 OPEN으로 삼킨 실패를 "완료"로 세어 "갱신 완료" 로그를 남긴 채 국내 1,085종목이 멈춤)은
+  # 원인 알림 없이 지나갔다. 그래서 "스코어가 실제로 갱신됐나"라는 결과를 직접 본다. 지표가 서로의 사각을 메운다:
+  #   커버리지  - 시장 하나만 멈추거나 거래대금 하위 꼬리만 빠지면 내려간다. 그룹 전체가 멈추면 1로 보인다
+  #   지연      - 그룹 전체가 멈춘 경우(전면 정지, 고아 락)를 맡는다. 일부만 멈추면 최신일이 움직여 0이다
+  #   부재/수집 - 위 둘이 빈 벡터·낡은 값을 보는 경우를 맡는다
+  # 게이지는 기동 시 NaN으로 선등록돼 첫 수집 전엔 비교식이 거짓이다(빈 벡터와 구분된다).
+  - name: quantlime-score-freshness
+    rules:
+      # 정상일엔 전 시장이 약 0.98~1.0이다(2026-11 로컬 실측, AMEX 235/239가 최저). 배치 도중에는 먼저 끝난 종목이
+      # 그룹 최신일을 당겨 일시적으로 내려가는데, 정상 배치(국내 약 22분 + 해외 약 46분)와 fan-in 대기 상한(100분)보다
+      # 긴 2시간을 기다린다. 종목이 없는 시장(KONEX 등 가격 미지원뿐)은 NaN이라 울리지 않는다.
+      - alert: ScoreMarketCoverageLow
+        expr: quantlime_score_coverage_ratio < 0.9
+        for: 2h
+        labels:
+          severity: warning
+        annotations:
+          summary: "스코어 갱신 누락: {{ $labels.market }} 종목의 {{ $value | humanizePercentage }}만 최신"
+          description: "{{ $labels.market }} 종목 중 피어그룹 최신 스코어일에 스코어가 있는 비율이 2시간 넘게 90% 미만입니다 - 배치가 중간에 끊겼거나(2026-08-25 KOSPI 사례) 실패가 삼켜졌을 가능성이 큽니다(PriceRefreshFailuresSwallowed, CircuitBreakerOpen 확인). 복구는 관리자 화면에서 전종목 갱신을 다시 돌립니다."
+
+      # 기대일은 국내는 KRX 캘린더(오늘이 영업일이고 18:30이 지났으면 오늘, 아니면 직전 영업일), 해외는 미국 캘린더로
+      # "마지막으로 반영됐어야 할 미국 거래일"이다. 휴장일엔 기대일이 움직이지 않아 울리지 않는다. 캘린더 조회가 실패하면
+      # 국내는 평일 기준으로 판단하고 해외는 판단을 보류(0)한다 - 해외 전면 정지는 그동안 부재/커버리지가 아니라 이 알림만
+      # 볼 수 있으니 TossRateLimitSpike·CircuitBreakerOpen과 함께 본다.
+      - alert: ScoreBatchOverdue
+        expr: quantlime_score_batch_overdue == 1
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "스코어 갱신 지연: {{ $labels.peer_group }}"
+          description: "{{ $labels.peer_group }} 그룹의 최신 스코어일이 기대일보다 이릅니다 - 15:36 전종목 갱신이 아예 돌지 않았거나(고아 락 lock:market-data-refresh, 스케줄러 정지) 그룹 전체가 실패했습니다. 백엔드 로그의 '스코어 갱신 지연'에 최신일과 기대일이 찍혀 있습니다."
+
+      # 정규화(횡단면 백분위)는 그룹 배치가 끝날 때 한 번 돈다. 스코어는 새 날짜로 쌓였는데 백분위가 하나도 없으면
+      # 랭킹 정렬이 그 날짜를 못 쓴다. 배치 도중의 0은 커버리지와 같은 2시간으로 흡수한다.
+      - alert: ScoreNormalizationMissing
+        expr: quantlime_score_normalized_stocks == 0 and on(peer_group) quantlime_score_latest_stocks > 0
+        for: 2h
+        labels:
+          severity: warning
+        annotations:
+          summary: "스코어 정규화 누락: {{ $labels.peer_group }}"
+          description: "{{ $labels.peer_group }} 그룹의 최신 스코어일에 횡단면 백분위가 채워진 행이 2시간 넘게 0건입니다 - 배치가 정규화 직전에 끊겼거나 quant-engine 정규화가 실패했습니다(QuantEngineFailureRate 확인). 관리자 화면의 전종목 갱신 재실행이 마지막 단계에서 정규화를 다시 합니다."
+
+      # PriceRefreshFailureHandler는 종목별 가격 갱신 실패를 재시도/DLT 없이 삼키고 fan-in "완료"로 센다 -
+      # 그래서 "갱신 완료" 로그가 남아도 실제로는 대량 누락일 수 있다(12-04 로컬: 국내 1,070·해외 5,514건).
+      # 카운터는 기동 시 0으로 선등록된다. 100건은 시작값이다 - 운영 정상일 분포를 보고 조정한다.
+      - alert: PriceRefreshFailuresSwallowed
+        expr: sum by (peerGroup) (increase(market_price_refresh_failures_total[30m])) > 100
+        for: 0m
+        labels:
+          severity: warning
+        annotations:
+          summary: "가격 갱신 실패 대량 스킵: {{ $labels.peerGroup }}"
+          description: "최근 30분 동안 {{ $labels.peerGroup }} 가격 갱신 실패 {{ $value | humanize }}건이 재시도 없이 스킵됐습니다 - 배치는 '완료'로 끝나도 해당 종목 스코어는 갱신되지 않습니다. CircuitBreakerOpen·TossRateLimitSpike와 토스 토큰 충돌(로컬 서버가 같은 키로 떠 있는지)을 확인하고, 원인이 풀리면 전종목 갱신을 다시 돌립니다."
+
+      # 위 알림은 게이지가 있어야 비교가 된다. 백엔드가 떠 있는데 지표가 없으면(모니터 빈 미등록, 지표 이름 변경)
+      # 전부 빈 벡터가 돼 조용해진다. 백엔드가 내려간 동안은 BackendDown이 맡는다.
+      - alert: ScoreFreshnessMetricMissing
+        expr: absent(quantlime_score_batch_overdue{peer_group="domestic"}) unless on() (up{job="backend"} == 0)
+        for: 30m
+        labels:
+          severity: warning
+        annotations:
+          summary: "스코어 신선도 지표가 존재하지 않음"
+          description: "quantlime_score_batch_overdue 지표가 30분 넘게 없습니다 - ScoreFreshnessMonitor가 등록되지 않았거나 지표 이름이 바뀌어 스코어 갱신 감시 알림 전체가 꺼진 상태입니다."
+
+      - alert: ScoreFreshnessCollectStalled
+        expr: quantlime_score_freshness_collect_age_seconds > 1800
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "스코어 신선도 수집 중단"
+          description: "스코어 신선도 수집(10분 주기)이 30분 넘게 실패하고 있습니다 - 그동안 커버리지·지연 알림은 낡은 값을 봅니다. 백엔드 로그의 '스코어 신선도 수집 실패'와 MysqlDown을 확인하세요."
+
   # --- 리소스: JVM 힙 + 호스트 메모리/디스크 ---
   # 호스트 메모리/디스크 알림은 원래 CloudWatch 커스텀 메트릭+SNS로 별도
   # 구성했었는데, Slack 단일 창으로 통합하기 위해 이 PLG 스택으로

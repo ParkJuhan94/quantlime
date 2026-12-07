@@ -1,5 +1,6 @@
 package com.quantlime.score.repository;
 
+import com.quantlime.score.domain.PeerGroup;
 import com.quantlime.score.domain.Score;
 import com.quantlime.stock.domain.MarketType;
 import java.time.LocalDate;
@@ -54,4 +55,10 @@ public interface ScoreQueryRepository {
      * 스코어"를 구할 때 쓴다. 해당 날짜 이전 이력이 없는 종목은 결과에 없다.
      */
     List<Score> findLatestScoresOnOrBefore(List<String> stockCodes, LocalDate date);
+
+    /**
+     * {@code scoreDate}에 {@code peerGroup} 모집단으로 횡단면 정규화(백분위)가 채워진 스코어 행 수. 스코어 신선도 감시가
+     * "스코어는 갱신됐는데 정규화 단계가 통째로 빠진 날"을 잡는 데 쓴다({@code idx_score_date_composite_percentile}).
+     */
+    long countNormalizedOn(LocalDate scoreDate, PeerGroup peerGroup);
 }
