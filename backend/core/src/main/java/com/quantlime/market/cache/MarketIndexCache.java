@@ -198,7 +198,7 @@ public class MarketIndexCache {
     private BitcoinSnapshot fetchBitcoinSnapshot(@Nullable MarketIndexResponse previous) {
         try {
             UpbitTicker bitcoinTicker = getBitcoinTicker();
-            return new BitcoinSnapshot(bitcoinTicker.tradePrice(), bitcoinTicker.signedChangeRate() * 100);
+            return new BitcoinSnapshot(bitcoinTicker.getTradePrice(), bitcoinTicker.getSignedChangeRate() * 100);
         } catch (Exception e) {
             if (previous == null) {
                 throw e;

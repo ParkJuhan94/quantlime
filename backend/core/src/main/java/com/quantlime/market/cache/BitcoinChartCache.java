@@ -55,8 +55,8 @@ public class BitcoinChartCache {
             List<UpbitMinuteCandle> raw = upbitApiClient.getMinuteCandles(MARKET, UNIT_MINUTES, CANDLE_COUNT);
             cached = raw.stream()
                 .map(candle -> new IndexMinuteChartResponse(
-                    LocalDateTime.parse(candle.candleDateTimeKst()),
-                    candle.tradePrice()))
+                    LocalDateTime.parse(candle.getCandleDateTimeKst()),
+                    candle.getTradePrice()))
                 .sorted(Comparator.comparing(IndexMinuteChartResponse::time))
                 .toList();
             cachedAt = Instant.now();
