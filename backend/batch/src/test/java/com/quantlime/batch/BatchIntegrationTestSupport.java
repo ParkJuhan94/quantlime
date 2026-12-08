@@ -2,6 +2,7 @@ package com.quantlime.batch;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
+import static org.mockito.BDDMockito.given;
 
 import com.quantlime.backtest.implement.BacktestReader;
 import com.quantlime.backtest.service.BacktestDatasetPreparationService;
@@ -10,9 +11,13 @@ import com.quantlime.backtest.service.BacktestUniverseService;
 import com.quantlime.backtest.service.CrossSectionalBacktestService;
 import com.quantlime.batch.common.BatchExecutionView;
 import com.quantlime.batch.common.BatchJobLaunchService;
+import com.quantlime.batch.market.MarketRefreshJobConfig;
+import com.quantlime.batch.score.ScoreRebuildJobConfig;
 import com.quantlime.flowscore.service.FlowScoreService;
 import com.quantlime.infra.slack.SlackWebhookClient;
 import com.quantlime.market.service.MarketDataRefreshService;
+import com.quantlime.market.service.MarketDataRefreshService.GroupResult;
+import com.quantlime.market.service.MarketDataRefreshService.RefreshResult;
 import com.quantlime.score.implement.ScoreAppender;
 import com.quantlime.score.service.ScoreService;
 import com.quantlime.stock.service.StockMasterService;
@@ -20,6 +25,8 @@ import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.time.Clock;
 import java.time.Duration;
+import java.util.Optional;
+import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -107,8 +114,40 @@ public abstract class BatchIntegrationTestSupport {
     @Autowired
     protected BatchJobLaunchService launchService;
 
-    /** 종료 시각이 저장될 때까지 기다린다 - 상태만 보면 저장 전에 다음 실행을 시작해 "이미 실행 중"으로 오인될 수 있다. */
+    /**
+     * 스코어 재구성이 끝나면 전종목 갱신 Job이 이어서 시작된다({@code MarketRefreshAfterRebuildTrigger}). 갱신이 실패하면 Slack 알림이
+     * 나가 알림 건수를 세는 테스트가 흔들리므로 기본은 정상 완료로 둔다 - 갱신 자체를 검증하는 테스트는 다시 스텁한다.
+     */
+    @BeforeEach
+    void stubFollowUpRefreshCompletes() {
+        given(marketDataRefreshService.refreshAllExclusively()).willReturn(Optional.of(
+            new RefreshResult(new GroupResult(0, 0, 0, true), new GroupResult(0, 0, 0, true))));
+    }
+
+    /**
+     * 종료 시각이 저장될 때까지 기다린다 - 상태만 보면 저장 전에 다음 실행을 시작해 "이미 실행 중"으로 오인될 수 있다. 스코어 재구성이
+     * COMPLETED면 이어서 시작된 전종목 갱신이 끝날 때까지도 기다린다 - 두 Job은 서로 배제돼, 남겨 두면 다음 테스트의 시작이 거부된다.
+     */
     protected BatchExecutionView runToEnd(long executionId) {
+        BatchExecutionView view = awaitEnd(executionId);
+        if (ScoreRebuildJobConfig.JOB_NAME.equals(view.jobName()) && "COMPLETED".equals(view.status())) {
+            awaitEnd(awaitFollowUpRefresh(executionId));
+        }
+        return view;
+    }
+
+    /** 이 재구성 실행 뒤에 시작된 전종목 갱신 실행의 id. 실행 id는 시퀀스라 나중에 만든 실행이 더 크다. */
+    protected long awaitFollowUpRefresh(long rebuildExecutionId) {
+        return await().atMost(Duration.ofSeconds(60)).pollInterval(Duration.ofMillis(100))
+            .until(() -> launchService.recentExecutions(50).stream()
+                .filter(view -> MarketRefreshJobConfig.JOB_NAME.equals(view.jobName()))
+                .filter(view -> view.executionId() > rebuildExecutionId)
+                .map(BatchExecutionView::executionId)
+                .findFirst(), Optional::isPresent)
+            .orElseThrow();
+    }
+
+    private BatchExecutionView awaitEnd(long executionId) {
         await().atMost(Duration.ofSeconds(60)).pollInterval(Duration.ofMillis(100)).untilAsserted(() -> {
             BatchExecutionView view = launchService.getExecution(executionId);
             assertThat(view.endTime()).isNotNull();

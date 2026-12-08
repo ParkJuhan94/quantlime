@@ -27,6 +27,9 @@ import org.springframework.transaction.annotation.Transactional;
 public class NoticeService {
 
     private static final int NOTIFICATION_CONTENT_LENGTH = 100;
+    // notification.title 컬럼(100자)에 맞춘다. 공지 제목은 200자까지 받으므로 그대로 넘기면 INSERT가 실패한다.
+    // summarize가 자른 뒤 "…"를 붙이니 한 글자 덜 자른다.
+    private static final int NOTIFICATION_TITLE_LENGTH = 99;
 
     private final NoticeReader noticeReader;
     private final NoticeAppender noticeAppender;
@@ -68,7 +71,8 @@ public class NoticeService {
 
     private boolean notifyAllUsers(Notice notice) {
         try {
-            fcmPushService.sendToUsers(userService.getAllUserIds(), NotificationType.ADMIN_NOTICE, notice.getTitle(),
+            fcmPushService.sendToUsers(userService.getAllUserIds(), NotificationType.ADMIN_NOTICE,
+                NoticeMapper.summarize(notice.getTitle(), NOTIFICATION_TITLE_LENGTH),
                 NoticeMapper.summarize(notice.getContent(), NOTIFICATION_CONTENT_LENGTH),
                 "/notices/" + notice.getId());
             return true;

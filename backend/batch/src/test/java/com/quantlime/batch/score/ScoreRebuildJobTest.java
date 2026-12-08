@@ -28,7 +28,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 /**
- * 삭제 1회 보장, 청크 분할, restart 이어하기, skip 격리, 중복 실행 거부를 검증한다. ScoreService/ScoreAppender는 mock이라
+ * 삭제 1회 보장, 청크 분할, restart 이어하기, skip 격리, 중복 실행 거부, 완료 후 전종목 갱신 연결을 검증한다. ScoreService/ScoreAppender는 mock이라
  * quant-engine과 스코어 테이블은 쓰지 않는다.
  */
 class ScoreRebuildJobTest extends BatchIntegrationTestSupport {
@@ -48,6 +48,20 @@ class ScoreRebuildJobTest extends BatchIntegrationTestSupport {
         verify(scoreService, times(1)).recalculateOverseasScoresChunk(anyList());
         assertThat(view.steps()).extracting(BatchExecutionView.StepView::name)
             .containsExactly("scoreRebuildDeleteStep", "domesticScoreRecalcStep", "overseasScoreRecalcStep");
+    }
+
+    @Test
+    @DisplayName("[COMPLETED로 끝나면 전종목 갱신 Job을 이어서 시작한다 - 종료 상태가 afterJob 전에 저장돼 배제 그룹 가드를 통과한다]")
+    void completed_launchesMarketRefresh() {
+        stubListedStocks(1, 0);
+
+        long rebuildId = launchService.launchScoreRebuild(FROM);
+        BatchExecutionView rebuild = runToEnd(rebuildId);
+        BatchExecutionView refresh = launchService.getExecution(awaitFollowUpRefresh(rebuildId));
+
+        assertThat(rebuild.status()).isEqualTo("COMPLETED");
+        assertThat(refresh.status()).isEqualTo("COMPLETED");
+        verify(marketDataRefreshService, times(1)).refreshAllExclusively();
     }
 
     @Test
@@ -78,6 +92,8 @@ class ScoreRebuildJobTest extends BatchIntegrationTestSupport {
         assertThat(restarted.jobInstanceId()).isEqualTo(failed.jobInstanceId());
         // 삭제는 처음 한 번뿐이다 - 이게 이번 전환의 핵심 보장
         verify(scoreAppender, times(1)).deleteFrom(FROM);
+        // 전종목 갱신은 실패한 실행이 아니라 이어서 완료한 실행 뒤에 한 번만 이어진다
+        verify(marketDataRefreshService, times(1)).refreshAllExclusively();
         // 첫 실행: 청크1 성공 + 청크2 실패, restart: 청크2만 다시 = 총 3회, 마지막 두 호출은 같은 두 번째 청크
         assertThat(domesticCalls).hasSize(3);
         assertThat(domesticCalls.get(2)).isEqualTo(domesticCalls.get(1));

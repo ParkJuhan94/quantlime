@@ -46,9 +46,11 @@ class NoticeServiceTest {
     @InjectMocks
     private NoticeService noticeService;
 
+    private Notice saved;
+
     @BeforeEach
     void setUp() {
-        Notice saved = Notice.of("점검 안내", "02:00~03:00 점검");
+        saved = Notice.of("점검 안내", "02:00~03:00 점검");
         ReflectionTestUtils.setField(saved, "id", 7L);
         given(noticeAppender.save(any(Notice.class))).willReturn(saved);
     }
@@ -65,6 +67,24 @@ class NoticeServiceTest {
         assertThat(response.notificationSent()).isTrue();
         verify(fcmPushService).sendToUsers(eq(List.of(1L, 2L)), eq(NotificationType.ADMIN_NOTICE), eq("점검 안내"),
             eq("02:00~03:00 점검"), eq("/notices/7"));
+    }
+
+    @Test
+    @DisplayName("[공지 제목이 알림 제목 한도(100자)보다 길면 100자 안으로 잘라 보낸다]")
+    void create_longTitle_truncatesNotificationTitle() {
+        // given - 공지 제목은 200자까지 받지만 notification.title 컬럼은 100자다
+        String longTitle = "가".repeat(150);
+        ReflectionTestUtils.setField(saved, "title", longTitle);
+        ReflectionTestUtils.setField(saved, "content", "본문");
+        given(userService.getAllUserIds()).willReturn(List.of(1L));
+
+        // when
+        CreateNoticeResponse response = noticeService.create(new CreateNoticeRequest(longTitle, "본문", true));
+
+        // then
+        assertThat(response.notificationSent()).isTrue();
+        verify(fcmPushService).sendToUsers(eq(List.of(1L)), eq(NotificationType.ADMIN_NOTICE),
+            eq("가".repeat(99) + "…"), eq("본문"), eq("/notices/7"));
     }
 
     @Test
