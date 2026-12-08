@@ -106,15 +106,21 @@ public class BatchJobLaunchService {
         return new JobParametersBuilder().addLong("requestedAt", clock.millis());
     }
 
-    /** 이름으로 Job을 찾아 시작한다. 같은 배제 그룹의 Job이 실행 중이거나 메타 테이블이 없으면 시작하지 않는다. */
-    public long launch(String jobName, JobParameters parameters) {
+    /**
+     * 이름으로 Job을 찾아 시작한다. 같은 배제 그룹의 Job이 실행 중이거나 메타 테이블이 없으면 시작하지 않는다.
+     *
+     * <p>{@code synchronized}: 실행 중 확인과 시작 사이에 다른 요청(탭 두 개의 동시 클릭, 스케줄러와 관리자 트리거)이 끼면 둘 다
+     * 확인을 통과해 같은 그룹의 Job이 두 개 뜬다. 시작은 실행 행만 만들고 비동기로 넘기므로 잠금 구간이 짧다. 백엔드 단일 인스턴스
+     * 전제(BatchMetadataStartupChecker 참고)라 JVM 잠금으로 충분하다.
+     */
+    public synchronized long launch(String jobName, JobParameters parameters) {
         Job job = requireJob(jobName);
         guardLaunchable(jobName);
         return run(job, parameters);
     }
 
     /** 실패/중단된 실행을 같은 파라미터로 다시 시작한다 - 완료된 Step은 건너뛰고 끊긴 청크부터 이어 간다. */
-    public long restart(long executionId) {
+    public synchronized long restart(long executionId) {
         JobExecution previous = requireExecution(executionId);
         BatchStatus status = previous.getStatus();
         if (status != BatchStatus.FAILED && status != BatchStatus.STOPPED) {

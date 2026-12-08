@@ -17,15 +17,19 @@ final class BatchJobGroups {
         BacktestJobConfig.WEEKLY_JOB, BacktestJobConfig.DATASET_JOB,
         BacktestJobConfig.UNIVERSE_JOB, BacktestJobConfig.CROSS_SECTIONAL_JOB);
 
+    // 스코어 재구성(from 이후 삭제 후 재계산, 약 1.5시간)과 전종목 갱신(15:36, 오늘 스코어 계산+횡단면 정규화)은 같은 스코어 행을 쓴다 -
+    // 겹치면 정규화가 절반만 재구성된 데이터에 적용된다. 재구성 뒤엔 어차피 갱신을 다시 돌려야 하니 서로 막아도 잃는 것이 없다
+    private static final List<String> SCORE = List.of(ScoreRebuildJobConfig.JOB_NAME, MarketRefreshJobConfig.JOB_NAME);
+
     private static final Map<String, List<String>> GROUP_BY_JOB = Map.of(
         BacktestJobConfig.WEEKLY_JOB, BACKTEST,
         BacktestJobConfig.DATASET_JOB, BACKTEST,
         BacktestJobConfig.UNIVERSE_JOB, BACKTEST,
         BacktestJobConfig.CROSS_SECTIONAL_JOB, BACKTEST,
-        ScoreRebuildJobConfig.JOB_NAME, List.of(ScoreRebuildJobConfig.JOB_NAME),
+        ScoreRebuildJobConfig.JOB_NAME, SCORE,
         // 스케줄러·기동 캐치업·수동 트리거의 동시 실행을 시작 전에 거부한다. Redis 락(lock:market-data-refresh)은 그대로 둔다 -
         // 확인과 시작 사이의 경합을 막고, 서버가 죽어 남은 고아 락은 Job 실패로 드러난다
-        MarketRefreshJobConfig.JOB_NAME, List.of(MarketRefreshJobConfig.JOB_NAME));
+        MarketRefreshJobConfig.JOB_NAME, SCORE);
 
     private BatchJobGroups() {
     }
