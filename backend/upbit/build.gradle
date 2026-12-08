@@ -1,6 +1,19 @@
+plugins {
+    // event 모듈에 이어 두 번째 Kotlin 모듈(2026-12, upbit 전환). UpbitApiClient는 @Retry/@CircuitBreaker/@Bulkhead
+    // AOP 프록시(CGLIB 하위 클래스) 대상이고 UpbitApiConfig는 @Configuration이라, Kotlin 기본 final이면 프록시를 못 만든다 -
+    // kotlin-spring(allopen)이 스프링 어노테이션 클래스를 멤버까지 open으로 컴파일한다.
+    id 'org.jetbrains.kotlin.jvm'
+    id 'org.jetbrains.kotlin.plugin.spring'
+}
+
 dependencies {
     implementation project(':common')
     implementation project(':client-support')
+
+    implementation 'org.jetbrains.kotlin:kotlin-stdlib'
+    // 응답 DTO(data class)를 주 생성자로 역직렬화하고 non-null 프로퍼티를 검사한다. Jackson 3 좌표(tools.jackson)이고
+    // 어노테이션은 Jackson 3에서도 com.fasterxml.jackson.annotation 그대로다. 내부적으로 kotlin-reflect를 끌어온다
+    implementation 'tools.jackson.module:jackson-module-kotlin'
 
     implementation 'org.springframework.boot:spring-boot-starter-web'
     // @CircuitBreaker/@Bulkhead 애너테이션

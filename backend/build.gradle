@@ -2,7 +2,7 @@ plugins {
     id 'java'
     id 'org.springframework.boot' version '4.1.3' apply false
     id 'io.spring.dependency-management' version '1.1.7'
-    // Kotlin은 event 모듈에만 적용한다(2026-10-01, PaymentWebhookConsumer 전환).
+    // Kotlin은 모듈 단위로 opt-in한다 - event(2026-10-01, PaymentWebhookConsumer 전환), upbit(2026-12, 모듈 전체 전환).
     // 버전은 Spring Boot BOM이 관리하는 Kotlin 버전에 맞춘다(Boot 4.1.3은 2.3.21, Boot 4는 Kotlin 2.2 이상 필수).
     id 'org.jetbrains.kotlin.jvm' version '2.3.21' apply false
     id 'org.jetbrains.kotlin.plugin.spring' version '2.3.21' apply false
