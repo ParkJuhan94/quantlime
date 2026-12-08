@@ -22,6 +22,16 @@ const MARKET_OPTIONS: { value: PriceRepairMarket; label: string }[] = [
   { value: 'overseas', label: '해외만' },
 ]
 
+// 6번(정규장 종가 소급 확정)이 시작일까지 덮으려면 필요한 "최근 며칠" 값. 날짜만 있는 문자열은 UTC로 해석되니 오늘도 UTC 자정으로 맞춰 뺀다
+function daysToCover(isoDate: string): number | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoDate)
+  if (!match) return null
+  const now = new Date()
+  const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())
+  const from = Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]))
+  return Math.max(1, Math.round((today - from) / 86_400_000) + 1)
+}
+
 function splitCodes(raw: string): string[] {
   return raw
     .split(/[\s,]+/)
@@ -42,6 +52,7 @@ export function AdminDataOpsPage() {
   const [flowTo, setFlowTo] = useState('')
 
   const days = backfillDays.trim() === '' ? undefined : Number(backfillDays)
+  const resettleCoverDays = daysToCover(resettleFrom)
   const backfillTargets = splitCodes(backfillCodes)
 
   return (
@@ -98,14 +109,24 @@ export function AdminDataOpsPage() {
 
       <AdminActionCard
         title="4. 가격 재확정"
-        description="선택한 시작일부터 오늘까지 전 상장 종목의 가격을 다시 조회해 덮어씁니다. 장중 값이 그대로 굳은 기존 오염을 고칠 때 써요."
+        description="선택한 시작일부터 오늘까지 전 상장 종목의 가격을 다시 조회해 덮어씁니다. 장중 값이 그대로 굳은 기존 오염을 고칠 때 써요. 국내 종목은 정규장 종가 확정이 풀려 종가가 NXT 포함 값으로 바뀌니, 끝나면 6번을 다시 실행해야 합니다."
         buttonLabel="재확정 실행"
         disabled={!resettleFrom}
         confirm={{
           title: '가격을 다시 조회해 덮어쓸까요?',
-          description: `${resettleFrom}부터 오늘까지 전 상장 종목을 다시 조회해요. 오래 걸리고 외부 시세 호출을 많이 써요.`,
+          description: `${resettleFrom}부터 오늘까지 전 상장 종목을 다시 조회해요. 오래 걸리고 외부 시세 호출을 많이 써요. 국내 종목은 정규장 종가 확정이 풀리니, 끝나면 6번을 "최근 며칠" ${resettleCoverDays ?? ''}일로 실행하세요.`,
         }}
         run={() => resettlePrices(resettleMarket, resettleFrom)}
+        renderResult={(text) => (
+          <div className="flex flex-col gap-1">
+            <p className="break-words">{text}</p>
+            {resettleMarket !== 'overseas' && resettleCoverDays !== null && (
+              <p className="font-semibold text-gray-900">
+                다음 단계: 6번 정규장 종가 소급 확정을 "최근 며칠" {resettleCoverDays}일로 실행하세요.
+              </p>
+            )}
+          </div>
+        )}
       >
         <label className="block text-sm font-semibold text-gray-700" htmlFor="data-resettle-market">
           시장
@@ -145,7 +166,8 @@ export function AdminDataOpsPage() {
             ? undefined
             : {
                 title: '걸린 종목을 전 구간 다시 채울까요?',
-                description: '점검 모드를 껐어요. 가격 제한폭을 넘은 종목의 과거 가격을 전부 다시 받아 덮어써요.',
+                description:
+                  '점검 모드를 껐어요. 가격 제한폭을 넘은 종목의 과거 가격을 전부 다시 받아 덮어써요. 그 종목들은 정규장 종가 확정이 전 구간 풀리니, 끝나면 결과의 종목 코드로 6번을 다시 실행하세요.',
               }
         }
         run={() => repairAdjustedPrices(repairFrom, dryRun)}
@@ -155,6 +177,11 @@ export function AdminDataOpsPage() {
           ) : (
             <ul className="flex flex-col gap-1">
               <li className="text-xs text-gray-400">{jumps.length}건 발견</li>
+              {!dryRun && (
+                <li className="font-semibold text-gray-900">
+                  다음 단계: 아래 종목 코드로 6번 정규장 종가 소급 확정을 실행하세요.
+                </li>
+              )}
               {jumps.map((jump) => (
                 <li key={`${jump.stockCode}-${jump.tradeDate}`}>
                   {jump.stockCode} · {jump.tradeDate} · {jump.previousClose.toLocaleString()} →{' '}
@@ -234,7 +261,7 @@ export function AdminDataOpsPage() {
 
       <AdminActionCard
         title="7. 스코어 재구성"
-        description="선택한 날짜 이후의 스코어를 전부 지우고 전 상장 종목을 다시 계산합니다. 끝난 뒤에는 3번(가격과 스코어 채우기)을 한 번 실행해야 순위 정규화가 반영돼요."
+        description="선택한 날짜 이후의 스코어를 전부 지우고 전 상장 종목을 다시 계산합니다. 재구성 중에는 전종목 갱신(15:36 정기 실행 포함)이 시작되지 않으니, 끝난 뒤 3번(가격과 스코어 채우기)을 한 번 실행해 그날 가격과 순위 정규화를 반영하세요."
         buttonLabel="재구성 실행"
         tone="danger"
         disabled={!rebuildFrom}
