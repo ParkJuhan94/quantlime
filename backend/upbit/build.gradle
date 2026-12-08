@@ -18,4 +18,10 @@ dependencies {
     implementation 'org.springframework.boot:spring-boot-starter-web'
     // @CircuitBreaker/@Bulkhead 애너테이션
     implementation 'io.github.resilience4j:resilience4j-annotations'
+
+    // Kotest는 Boot BOM이 관리하지 않아 버전을 직접 적는다(6.0.0, Boot 4.1.3·Kotlin 2.3.21 조합은 개인 실습 레포에서 먼저 확인).
+    // JUnit Platform 엔진이라 루트의 useJUnitPlatform()과 jacoco 설정을 그대로 쓴다. 테스트가 HTTP를 MockRestServiceServer로
+    // 검증해 목킹 대상이 없으므로 MockK는 넣지 않았다
+    testImplementation 'io.kotest:kotest-runner-junit5:6.0.0'
+    testImplementation 'io.kotest:kotest-assertions-core:6.0.0'
 }
