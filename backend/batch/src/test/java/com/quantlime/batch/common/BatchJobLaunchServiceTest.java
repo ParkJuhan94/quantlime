@@ -43,9 +43,10 @@ class BatchJobLaunchServiceTest extends BatchIntegrationTestSupport {
             assertThat(view.createTime()).isNotNull();
         });
 
+        // 가장 최근은 세 번째 재구성 뒤에 이어 시작된 전종목 갱신이다(MarketRefreshAfterRebuildTrigger)
         List<BatchExecutionView> top = launchService.recentExecutions(2);
-        assertThat(top).hasSize(2);
-        assertThat(top.get(0).executionId()).isEqualTo(third);
+        assertThat(top).extracting(BatchExecutionView::executionId)
+            .containsExactly(awaitFollowUpRefresh(third), third);
     }
 
     @Test

@@ -18,7 +18,8 @@ final class BatchJobGroups {
         BacktestJobConfig.UNIVERSE_JOB, BacktestJobConfig.CROSS_SECTIONAL_JOB);
 
     // 스코어 재구성(from 이후 삭제 후 재계산, 약 1.5시간)과 전종목 갱신(15:36, 오늘 스코어 계산+횡단면 정규화)은 같은 스코어 행을 쓴다 -
-    // 겹치면 정규화가 절반만 재구성된 데이터에 적용된다. 재구성 뒤엔 어차피 갱신을 다시 돌려야 하니 서로 막아도 잃는 것이 없다
+    // 겹치면 정규화가 절반만 재구성된 데이터에 적용된다. 재구성 중 15:36이 지나 건너뛴 갱신은 재구성 완료 뒤 자동으로 이어 돈다
+    // (MarketRefreshAfterRebuildTrigger) - 재구성은 정규화를 하지 않아 어차피 갱신이 한 번 더 필요하다
     private static final List<String> SCORE = List.of(ScoreRebuildJobConfig.JOB_NAME, MarketRefreshJobConfig.JOB_NAME);
 
     private static final Map<String, List<String>> GROUP_BY_JOB = Map.of(

@@ -12,9 +12,12 @@ import java.util.List;
 import java.util.function.Predicate;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.batch.core.BatchStatus;
 import org.springframework.batch.core.configuration.annotation.StepScope;
 import org.springframework.batch.core.job.Job;
+import org.springframework.batch.core.job.JobExecution;
 import org.springframework.batch.core.job.builder.JobBuilder;
+import org.springframework.batch.core.listener.JobExecutionListener;
 import org.springframework.batch.core.repository.JobRepository;
 import org.springframework.batch.core.step.Step;
 import org.springframework.batch.core.step.builder.StepBuilder;
@@ -23,6 +26,7 @@ import org.springframework.batch.infrastructure.item.ItemWriter;
 import org.springframework.batch.infrastructure.repeat.RepeatStatus;
 import org.springframework.batch.infrastructure.support.transaction.ResourcelessTransactionManager;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -44,6 +48,9 @@ import org.springframework.transaction.PlatformTransactionManager;
  * <p>실패 정책: quant-engine 호출 실패({@link ExternalApiException})는 2회까지 시도하고, 그래도 실패하면 청크를
  * 종목 단위로 다시 써 보며 실패 종목만 skip한다(상한 50). 서킷 OPEN({@link CallNotPermittedException})은 엔진이 죽은
  * 상태라 skip하면 전종목이 비므로 Step을 실패시키고 restart를 기다린다.
+ *
+ * <p>COMPLETED로 끝나면(restart로 이어 끝낸 경우 포함) {@link ScoreRebuildCompletedEvent}를 발행해 전종목 갱신을 이어서 시작한다 -
+ * {@link MarketRefreshAfterRebuildTrigger} 참고.
  */
 @Slf4j
 @Configuration
@@ -62,16 +69,29 @@ public class ScoreRebuildJobConfig {
     private final ScoreService scoreService;
     private final ScoreAppender scoreAppender;
     private final BatchFailureNotifier failureNotifier;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Bean
     public Job scoreRebuildJob(Step scoreRebuildDeleteStep, Step domesticScoreRecalcStep,
                                Step overseasScoreRecalcStep) {
         return new JobBuilder(JOB_NAME, jobRepository)
             .listener(failureNotifier)
+            .listener(completionPublisher())
             .start(scoreRebuildDeleteStep)
             .next(domesticScoreRecalcStep)
             .next(overseasScoreRecalcStep)
             .build();
+    }
+
+    private JobExecutionListener completionPublisher() {
+        return new JobExecutionListener() {
+            @Override
+            public void afterJob(JobExecution jobExecution) {
+                if (jobExecution.getStatus() == BatchStatus.COMPLETED) {
+                    eventPublisher.publishEvent(new ScoreRebuildCompletedEvent(jobExecution.getId()));
+                }
+            }
+        };
     }
 
     @Bean
