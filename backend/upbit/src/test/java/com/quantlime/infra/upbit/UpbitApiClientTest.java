@@ -53,9 +53,9 @@ class UpbitApiClientTest {
 
         // then
         assertThat(tickers).hasSize(1);
-        assertThat(tickers.get(0).market()).isEqualTo("KRW-BTC");
-        assertThat(tickers.get(0).tradePrice()).isEqualTo(95_000_000L);
-        assertThat(tickers.get(0).signedChangeRate()).isEqualTo(0.0123);
+        assertThat(tickers.get(0).getMarket()).isEqualTo("KRW-BTC");
+        assertThat(tickers.get(0).getTradePrice()).isEqualTo(95_000_000L);
+        assertThat(tickers.get(0).getSignedChangeRate()).isEqualTo(0.0123);
         mockServer.verify();
     }
 
@@ -75,8 +75,8 @@ class UpbitApiClientTest {
 
         // then
         assertThat(candles).hasSize(1);
-        assertThat(candles.get(0).candleDateTimeKst()).isEqualTo("2026-09-30T12:00:00");
-        assertThat(candles.get(0).tradePrice()).isEqualTo(95_000_000.5);
+        assertThat(candles.get(0).getCandleDateTimeKst()).isEqualTo("2026-09-30T12:00:00");
+        assertThat(candles.get(0).getTradePrice()).isEqualTo(95_000_000.5);
         mockServer.verify();
     }
 

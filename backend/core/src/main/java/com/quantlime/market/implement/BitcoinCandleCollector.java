@@ -56,12 +56,12 @@ public class BitcoinCandleCollector {
 
         List<MinuteChartResponse.Candle> candles = raw.stream()
             .map(candle -> new MinuteChartResponse.Candle(
-                toEpochSecond(candle.candleDateTimeUtc()),
-                candle.openingPrice(),
-                candle.highPrice(),
-                candle.lowPrice(),
-                candle.tradePrice(),
-                candle.candleAccTradeVolume()))
+                toEpochSecond(candle.getCandleDateTimeUtc()),
+                candle.getOpeningPrice(),
+                candle.getHighPrice(),
+                candle.getLowPrice(),
+                candle.getTradePrice(),
+                candle.getCandleAccTradeVolume()))
             .sorted(Comparator.comparingLong(MinuteChartResponse.Candle::time))
             .toList();
 
