@@ -9,4 +9,9 @@ public record RegularCloseBackfillResult(int confirmed, int skipped, int failed)
     public static RegularCloseBackfillResult of(int confirmed, int skipped, int failed) {
         return new RegularCloseBackfillResult(confirmed, skipped, failed);
     }
+
+    public RegularCloseBackfillResult plus(RegularCloseBackfillResult other) {
+        return new RegularCloseBackfillResult(confirmed + other.confirmed, skipped + other.skipped,
+            failed + other.failed);
+    }
 }

@@ -22,16 +22,6 @@ const MARKET_OPTIONS: { value: PriceRepairMarket; label: string }[] = [
   { value: 'overseas', label: '해외만' },
 ]
 
-// 6번(정규장 종가 소급 확정)이 시작일까지 덮으려면 필요한 "최근 며칠" 값. 날짜만 있는 문자열은 UTC로 해석되니 오늘도 UTC 자정으로 맞춰 뺀다
-function daysToCover(isoDate: string): number | null {
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoDate)
-  if (!match) return null
-  const now = new Date()
-  const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())
-  const from = Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]))
-  return Math.max(1, Math.round((today - from) / 86_400_000) + 1)
-}
-
 function splitCodes(raw: string): string[] {
   return raw
     .split(/[\s,]+/)
@@ -52,7 +42,6 @@ export function AdminDataOpsPage() {
   const [flowTo, setFlowTo] = useState('')
 
   const days = backfillDays.trim() === '' ? undefined : Number(backfillDays)
-  const resettleCoverDays = daysToCover(resettleFrom)
   const backfillTargets = splitCodes(backfillCodes)
 
   return (
@@ -60,8 +49,9 @@ export function AdminDataOpsPage() {
       <div>
         <h2 className="text-base font-bold text-gray-900">데이터 복구</h2>
         <p className="text-sm text-gray-500">
-          시세와 스코어가 어긋났을 때 운영에서 직접 바로잡는 도구예요. 오래 걸리는 작업은 응답이 끊겨도 서버에서는 계속
-          진행되니, 완료 여부는 서버 로그로 확인하세요.
+          시세와 스코어가 어긋났을 때 운영에서 직접 바로잡는 도구예요. 배치로 도는 작업은 화면을 닫아도 계속되고 진행은
+          배치 실행 이력에서 봅니다. 그 밖의 오래 걸리는 작업은 응답이 끊겨도 서버에서는 계속 진행되니 서버 로그로
+          확인하세요.
         </p>
       </div>
 
@@ -109,24 +99,15 @@ export function AdminDataOpsPage() {
 
       <AdminActionCard
         title="4. 가격 재확정"
-        description="선택한 시작일부터 오늘까지 전 상장 종목의 가격을 다시 조회해 덮어씁니다. 장중 값이 그대로 굳은 기존 오염을 고칠 때 써요. 국내 종목은 정규장 종가 확정이 풀려 종가가 NXT 포함 값으로 바뀌니, 끝나면 6번을 다시 실행해야 합니다."
+        description="선택한 시작일부터 오늘까지 전 상장 종목의 가격을 다시 조회해 덮어씁니다. 장중 값이 그대로 굳은 기존 오염을 고칠 때 써요. 배치로 돌아가며, 국내 종목은 재확정이 풀어 둔 정규장 종가를 같은 작업 안에서 다시 확정하니 6번을 따로 실행하지 않아도 됩니다. 도는 동안 15:36 정기 갱신은 시작되지 않고 끝난 뒤 이어서 실행돼요. 다른 가격·스코어 배치가 돌고 있으면 시작하지 않습니다."
         buttonLabel="재확정 실행"
         disabled={!resettleFrom}
         confirm={{
           title: '가격을 다시 조회해 덮어쓸까요?',
-          description: `${resettleFrom}부터 오늘까지 전 상장 종목을 다시 조회해요. 오래 걸리고 외부 시세 호출을 많이 써요. 국내 종목은 정규장 종가 확정이 풀리니, 끝나면 6번을 "최근 며칠" ${resettleCoverDays ?? ''}일로 실행하세요.`,
+          description: `${resettleFrom}부터 오늘까지 전 상장 종목을 다시 조회해요. 25분 넘게 걸리고 외부 시세 호출을 많이 써요. 배치로 돌아서 화면을 닫아도 계속됩니다.`,
         }}
         run={() => resettlePrices(resettleMarket, resettleFrom)}
-        renderResult={(text) => (
-          <div className="flex flex-col gap-1">
-            <p className="break-words">{text}</p>
-            {resettleMarket !== 'overseas' && resettleCoverDays !== null && (
-              <p className="font-semibold text-gray-900">
-                다음 단계: 6번 정규장 종가 소급 확정을 "최근 며칠" {resettleCoverDays}일로 실행하세요.
-              </p>
-            )}
-          </div>
-        )}
+        renderResult={(text) => <BatchStartedResult text={text} />}
       >
         <label className="block text-sm font-semibold text-gray-700" htmlFor="data-resettle-market">
           시장
@@ -215,7 +196,7 @@ export function AdminDataOpsPage() {
 
       <AdminActionCard
         title="6. 정규장 종가 소급 확정"
-        description="종가를 정규장 마감가로 바꾸기 전에 저장된 행을 1분봉으로 다시 확정합니다. 이미 확정된 행은 건너뛰어 다시 실행해도 안전해요. 전종목은 약 1.5시간이 걸리니 먼저 종목 몇 개로 확인하세요."
+        description="종가를 정규장 마감가로 바꾸기 전에 저장된 행을 1분봉으로 다시 확정합니다. 배치로 돌아가며, 중간에 끊기면 배치 실행 이력에서 끊긴 종목부터 이어서 실행할 수 있어요. 새로 실행하면 처음부터 훑지만 이미 확정된 행은 건너뛰니 다시 실행해도 안전합니다. 전종목은 약 1.5시간이 걸리니 먼저 종목 몇 개로 확인하세요. 도는 동안 15:36 정기 갱신은 시작되지 않고 끝난 뒤 이어서 실행돼요."
         buttonLabel="소급 확정"
         disabled={days !== undefined && (!Number.isInteger(days) || days < 1)}
         confirm={
@@ -224,16 +205,11 @@ export function AdminDataOpsPage() {
             : {
                 title: '국내 전종목을 소급 확정할까요?',
                 description:
-                  '약 1.5시간이 걸려요. 서버를 막 켠 직후라면 따라잡기 작업이 끝난 뒤에 실행하고, 끝나면 한 번 더 실행하세요.',
+                  '약 1.5시간이 걸려요. 배치로 돌아서 화면을 닫아도 계속됩니다. 서버를 막 켠 직후라면 따라잡기 작업이 끝난 뒤에 실행하고, 끝나면 한 번 더 실행하세요.',
               }
         }
         run={() => backfillRegularClose(backfillTargets, days)}
-        renderResult={(result) => (
-          <p>
-            확정 {result.confirmed.toLocaleString()}건 · 건너뜀 {result.skipped.toLocaleString()}건 · 실패{' '}
-            {result.failed.toLocaleString()}건
-          </p>
-        )}
+        renderResult={(text) => <BatchStartedResult text={text} />}
       >
         <label className="block text-sm font-semibold text-gray-700" htmlFor="data-backfill-codes">
           종목 코드(선택, 쉼표나 공백으로 구분)

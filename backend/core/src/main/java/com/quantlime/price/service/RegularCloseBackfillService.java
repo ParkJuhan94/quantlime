@@ -23,7 +23,7 @@ import org.springframework.stereotype.Service;
  * 정규장만 걸러주는 파라미터가 없음).
  *
  * <p>1회성 마이그레이션이라 자동 스케줄러에는 연결하지 않는다 - {@code
- * DevController}의 수동 트리거로만 실행한다. 이미 {@code
+ * DevController}의 동기 트리거와 관리자 배치 Job({@code regularCloseBackfillJob})으로만 실행한다. 이미 {@code
  * regularCloseConfirmed=true}인 행은 건너뛰므로 멱등이다(중간에 끊겨도
  * 재실행하면 이어서 진행됨).
  */
@@ -32,50 +32,69 @@ import org.springframework.stereotype.Service;
 @RequiredArgsConstructor
 public class RegularCloseBackfillService {
 
-    private static final int DEFAULT_BACKFILL_DAYS = DailyPriceSettlementPolicy.RESETTLEMENT_WINDOW_DAYS;
+    public static final int DEFAULT_BACKFILL_DAYS = DailyPriceSettlementPolicy.RESETTLEMENT_WINDOW_DAYS;
 
     private final DailyPriceReader dailyPriceReader;
     private final DomesticListedStockCache domesticListedStockCache;
     private final RegularCloseCollector regularCloseCollector;
     private final Clock clock;
 
-    public RegularCloseBackfillResult backfill(List<String> stockCodes, Integer days) {
-        List<String> targets = (stockCodes == null || stockCodes.isEmpty())
+    /** 대상 종목 코드. 비어 있으면 국내 전 상장종목이다. 동기 경로와 배치 Job(regularCloseBackfillJob)이 같은 규칙을 쓴다. */
+    public List<String> resolveTargets(List<String> stockCodes) {
+        return (stockCodes == null || stockCodes.isEmpty())
             ? domesticListedStockCache.get().stream().map(Stock::getStockCode).toList()
             : stockCodes;
+    }
+
+    public RegularCloseBackfillResult backfill(List<String> stockCodes, Integer days) {
+        List<String> targets = resolveTargets(stockCodes);
         int windowDays = days != null ? days : DEFAULT_BACKFILL_DAYS;
         LocalDate today = LocalDate.now(clock);
         LocalDate windowStart = today.minusDays(windowDays);
+        LocalDate windowEnd = today.minusDays(1);
 
-        log.info("정규장 종가 백필 시작: 대상={}종목, 기간={}~{}", targets.size(), windowStart, today.minusDays(1));
+        log.info("정규장 종가 백필 시작: 대상={}종목, 기간={}~{}", targets.size(), windowStart, windowEnd);
 
+        RegularCloseBackfillResult total = RegularCloseBackfillResult.of(0, 0, 0);
+        for (String stockCode : targets) {
+            total = total.plus(backfillStock(stockCode, windowStart, windowEnd));
+        }
+
+        log.info("정규장 종가 백필 완료: 확정={}건, 스킵={}건, 실패={}건", total.confirmed(), total.skipped(), total.failed());
+        return total;
+    }
+
+    /**
+     * 종목 하나의 {@code [windowStart, windowEnd]} 미확정 행을 확정한다. 배치 Job이 종목 단위로 부른다 - 구간을 Job 시작 때
+     * 고정해 넘기므로 restart가 다음 날 이뤄져도 구간이 밀리지 않는다.
+     */
+    public RegularCloseBackfillResult backfillStock(String stockCode, LocalDate windowStart, LocalDate windowEnd) {
+        if (windowStart.isAfter(windowEnd)) {
+            return RegularCloseBackfillResult.of(0, 0, 0);
+        }
+        List<DomesticDailyPrice> candidates = dailyPriceReader
+            .findDomesticBetween(stockCode, windowStart, windowEnd)
+            .stream()
+            .filter(price -> !price.isRegularCloseConfirmed())
+            .toList();
+
+        // 호출 사이 페이싱은 여기서 따로 sleep하지 않는다 - TossApiClient
+        // .get1MinuteCandleBefore가 내부적으로 awaitCandleRateLimit()을 거쳐
+        // 이미 전역으로 최소 간격을 강제하므로(단일 스레드 순차 호출이라 그
+        // 간격이 곧 이 루프의 실제 간격이 된다), 여기서 추가로 sleep하면
+        // "네트워크 왕복시간 + 페이싱 간격"이 중복으로 더해져 그만큼
+        // 느려지기만 한다(2026-09-22 발견 - 제거로 왕복시간만큼 단축).
         int confirmed = 0;
         int skipped = 0;
         int failed = 0;
-        for (String stockCode : targets) {
-            List<DomesticDailyPrice> candidates = dailyPriceReader
-                .findDomesticBetween(stockCode, windowStart, today.minusDays(1))
-                .stream()
-                .filter(price -> !price.isRegularCloseConfirmed())
-                .toList();
-
-            // 호출 사이 페이싱은 여기서 따로 sleep하지 않는다 - TossApiClient
-            // .get1MinuteCandleBefore가 내부적으로 awaitCandleRateLimit()을 거쳐
-            // 이미 전역으로 최소 간격을 강제하므로(단일 스레드 순차 호출이라 그
-            // 간격이 곧 이 루프의 실제 간격이 된다), 여기서 추가로 sleep하면
-            // "네트워크 왕복시간 + 페이싱 간격"이 중복으로 더해져 그만큼
-            // 느려지기만 한다(2026-09-22 발견 - 제거로 왕복시간만큼 단축).
-            for (DomesticDailyPrice price : candidates) {
-                RegularCloseCollector.Outcome outcome = regularCloseCollector.backfillOne(stockCode, price);
-                switch (outcome) {
-                    case CONFIRMED -> confirmed++;
-                    case SKIPPED -> skipped++;
-                    case FAILED -> failed++;
-                }
+        for (DomesticDailyPrice price : candidates) {
+            RegularCloseCollector.Outcome outcome = regularCloseCollector.backfillOne(stockCode, price);
+            switch (outcome) {
+                case CONFIRMED -> confirmed++;
+                case SKIPPED -> skipped++;
+                case FAILED -> failed++;
             }
         }
-
-        log.info("정규장 종가 백필 완료: 확정={}건, 스킵={}건, 실패={}건", confirmed, skipped, failed);
         return RegularCloseBackfillResult.of(confirmed, skipped, failed);
     }
 

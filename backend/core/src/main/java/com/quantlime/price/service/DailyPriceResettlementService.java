@@ -23,7 +23,7 @@ public class DailyPriceResettlementService {
 
     // MarketDataRefreshService.INTER_STOCK_DELAY_MS와 동일한 값 - 전종목
     // 순회 시 레이트리밋을 넘지 않기 위한 종목 간 딜레이.
-    private static final long INTER_STOCK_DELAY_MS = 150;
+    public static final long INTER_STOCK_DELAY_MS = 150;
 
     private final StockMasterService stockMasterService;
     private final DomesticDailyPriceService domesticDailyPriceService;
@@ -38,12 +38,20 @@ public class DailyPriceResettlementService {
             code -> overseasDailyPriceBackfillService.rebackfillAdjustedHistory(code, from));
     }
 
-    private List<String> listedStockCodes(boolean domestic) {
+    /** 재확정 대상 종목 코드(상장·가격 지원 종목). 동기 경로와 배치 Job(priceResettleJob)이 같은 목록을 쓴다. */
+    public List<String> listedStockCodes(boolean domestic) {
         return stockMasterService.getAllListedStocks().stream()
             .filter(stock -> stock.getMarketType().isDomestic() == domestic)
             .filter(stock -> !stock.isPriceUnsupported())
             .map(Stock::getStockCode)
             .toList();
+    }
+
+    /** 종목 하나의 from~오늘 구간을 재조회해 덮어쓴다. 배치 Job이 종목 단위로 부르며 예외는 그대로 던진다(재시도·skip은 Job이 정한다). */
+    public int resettleOne(boolean domestic, String stockCode, LocalDate from) {
+        return domestic
+            ? domesticDailyPriceService.rebackfillAdjustedHistory(stockCode, from)
+            : overseasDailyPriceBackfillService.rebackfillAdjustedHistory(stockCode, from);
     }
 
     // rebackfill의 반환값(갱신 행 수)은 여기서 쓰지 않는다 - 성공 여부는 예외 유무로만

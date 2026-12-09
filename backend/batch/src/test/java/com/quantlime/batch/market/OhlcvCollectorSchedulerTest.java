@@ -3,6 +3,7 @@ package com.quantlime.batch.market;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 
 import com.quantlime.batch.common.BatchJobLaunchService;
 import com.quantlime.batch.common.BatchLaunchRejectedException;
@@ -21,6 +22,9 @@ class OhlcvCollectorSchedulerTest {
     @Mock
     private BatchJobLaunchService launchService;
 
+    @Mock
+    private MarketRefreshDeferral deferral;
+
     @InjectMocks
     private OhlcvCollectorScheduler ohlcvCollectorScheduler;
 
@@ -32,6 +36,7 @@ class OhlcvCollectorSchedulerTest {
         ohlcvCollectorScheduler.collectDailyOhlcv();
 
         verify(launchService).launchMarketRefresh();
+        verifyNoInteractions(deferral);
     }
 
     @Test
@@ -40,6 +45,8 @@ class OhlcvCollectorSchedulerTest {
         given(launchService.launchMarketRefresh()).willThrow(new BatchLaunchRejectedException("이미 실행 중인 배치가 있습니다"));
 
         assertThatCode(ohlcvCollectorScheduler::collectDailyOhlcv).doesNotThrowAnyException();
+        // 그룹 Job이 끝나면 이어서 시작할 수 있도록 거부를 기억한다
+        verify(deferral).markRejected();
     }
 
     @Test
@@ -48,5 +55,6 @@ class OhlcvCollectorSchedulerTest {
         given(launchService.launchMarketRefresh()).willThrow(new IllegalStateException("boom"));
 
         assertThatCode(ohlcvCollectorScheduler::collectDailyOhlcv).doesNotThrowAnyException();
+        verifyNoInteractions(deferral);
     }
 }

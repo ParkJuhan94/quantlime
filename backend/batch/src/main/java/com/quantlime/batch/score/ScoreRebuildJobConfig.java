@@ -1,6 +1,7 @@
 package com.quantlime.batch.score;
 
 import com.quantlime.batch.common.BatchFailureNotifier;
+import com.quantlime.batch.market.PriceScoreJobFinishedPublisher;
 import com.quantlime.common.exception.ExternalApiException;
 import com.quantlime.score.implement.ScoreAppender;
 import com.quantlime.score.service.ScoreService;
@@ -70,6 +71,7 @@ public class ScoreRebuildJobConfig {
     private final ScoreAppender scoreAppender;
     private final BatchFailureNotifier failureNotifier;
     private final ApplicationEventPublisher eventPublisher;
+    private final PriceScoreJobFinishedPublisher finishedPublisher;
 
     @Bean
     public Job scoreRebuildJob(Step scoreRebuildDeleteStep, Step domesticScoreRecalcStep,
@@ -77,6 +79,7 @@ public class ScoreRebuildJobConfig {
         return new JobBuilder(JOB_NAME, jobRepository)
             .listener(failureNotifier)
             .listener(completionPublisher())
+            .listener(finishedPublisher)
             .start(scoreRebuildDeleteStep)
             .next(domesticScoreRecalcStep)
             .next(overseasScoreRecalcStep)

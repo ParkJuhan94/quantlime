@@ -60,12 +60,6 @@ export interface PriceJumpReport {
   ratio: number
 }
 
-export interface RegularCloseBackfillResult {
-  confirmed: number
-  skipped: number
-  failed: number
-}
-
 // ---- 배치 실행 이력(Spring Batch Job) ----
 
 export interface BatchStep {
