@@ -116,7 +116,7 @@ public class DataOpsAdminController {
         try {
             long executionId = batchJobLaunchService.launchPriceResettle(market, from);
             return ResponseEntity.accepted()
-                .body("가격 재확정 시작: market=%s, from=%s, executionId=%d".formatted(market, from, executionId));
+                .body("가격 재확정 시작: executionId=%d".formatted(executionId));
         } catch (BatchLaunchRejectedException e) {
             // 거부 사유(실행 중·메타 테이블 누락)는 로그로만 남기고 응답에는 고정 문구를 쓴다 - 예외 메시지를 응답에 노출하지 않는다
             log.warn("[admin] 가격 재확정 시작 거부: {}", e.getMessage());

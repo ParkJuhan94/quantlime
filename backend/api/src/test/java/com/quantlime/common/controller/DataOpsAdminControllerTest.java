@@ -237,7 +237,7 @@ class DataOpsAdminControllerTest {
         given(batchJobLaunchService.launchPriceResettle(PriceResettleMarket.ALL, from)).willReturn(21L);
 
         assertThat(postForBody("/api/admin/data/prices/resettle", "market", "ALL"))
-            .isEqualTo("가격 재확정 시작: market=ALL, from=2026-10-01, executionId=21");
+            .isEqualTo("가격 재확정 시작: executionId=21");
         verify(batchJobLaunchService).launchPriceResettle(PriceResettleMarket.ALL, from);
     }
 
