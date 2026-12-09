@@ -2,6 +2,9 @@ package com.quantlime.batch.common;
 
 import com.quantlime.batch.flowscore.FlowScoreJobConfig;
 import com.quantlime.batch.market.MarketRefreshJobConfig;
+import com.quantlime.batch.price.PriceResettleJobConfig;
+import com.quantlime.batch.price.PriceResettleMarket;
+import com.quantlime.batch.price.RegularCloseBackfillJobConfig;
 import com.quantlime.batch.score.ScoreRebuildJobConfig;
 import com.quantlime.common.exception.NotFoundException;
 import java.time.Clock;
@@ -85,6 +88,30 @@ public class BatchJobLaunchService {
     /** 전종목 가격·스코어 갱신 Job을 시작한다(15:36 스케줄러·기동 캐치업·수동 트리거 공용). 항상 새 JobInstance다. */
     public long launchMarketRefresh() {
         return launch(MarketRefreshJobConfig.JOB_NAME, newParameters().toJobParameters());
+    }
+
+    /** market의 전 상장종목을 from~오늘 구간으로 다시 조회해 덮어쓰는 Job을 시작한다(국내는 이어서 정규장 종가를 확정한다). 항상 새 JobInstance다. */
+    public long launchPriceResettle(PriceResettleMarket market, LocalDate from) {
+        return launch(PriceResettleJobConfig.JOB_NAME, newParameters()
+            .addString(PriceResettleJobConfig.PARAM_MARKET, market.name())
+            .addString(PriceResettleJobConfig.PARAM_FROM, from.toString())
+            .toJobParameters());
+    }
+
+    /**
+     * 국내 종목의 정규장 종가 소급 확정 Job을 시작한다. 구간은 지금 시각으로 한 번 계산해 파라미터로 고정한다 - 실행 중이나
+     * restart 때 다시 계산하면 다음 날 이어서 실행할 때 구간이 밀린다. 종목 코드가 비어 있으면 국내 전종목이다. 항상 새
+     * JobInstance다.
+     */
+    public long launchRegularCloseBackfill(List<String> stockCodes, int days) {
+        LocalDate today = LocalDate.now(clock);
+        JobParametersBuilder builder = newParameters()
+            .addString(RegularCloseBackfillJobConfig.PARAM_WINDOW_START, today.minusDays(days).toString())
+            .addString(RegularCloseBackfillJobConfig.PARAM_WINDOW_END, today.minusDays(1).toString());
+        if (stockCodes != null && !stockCodes.isEmpty()) {
+            builder.addString(RegularCloseBackfillJobConfig.PARAM_STOCK_CODES, String.join(",", stockCodes));
+        }
+        return launch(RegularCloseBackfillJobConfig.JOB_NAME, builder.toJobParameters());
     }
 
     /**

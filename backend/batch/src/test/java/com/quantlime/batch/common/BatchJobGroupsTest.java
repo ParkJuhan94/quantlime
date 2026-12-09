@@ -5,7 +5,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.quantlime.batch.backtest.BacktestJobConfig;
 import com.quantlime.batch.flowscore.FlowScoreJobConfig;
 import com.quantlime.batch.market.MarketRefreshJobConfig;
+import com.quantlime.batch.price.PriceResettleJobConfig;
+import com.quantlime.batch.price.RegularCloseBackfillJobConfig;
 import com.quantlime.batch.score.ScoreRebuildJobConfig;
+import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -14,13 +17,15 @@ import org.junit.jupiter.api.Test;
 class BatchJobGroupsTest {
 
     @Test
-    @DisplayName("[스코어 재구성과 전종목 갱신은 같은 스코어 행을 쓰므로 서로 배제한다]")
-    void scoreRebuildAndMarketRefresh_excludeEachOther() {
+    @DisplayName("[가격을 고치거나 쓰는 Job 넷(재구성·갱신·재확정·종가 확정)은 어느 쪽에서 봐도 같은 그룹이다]")
+    void priceScoreJobs_excludeEachOther() {
         // when & then
-        assertThat(BatchJobGroups.exclusiveWith(ScoreRebuildJobConfig.JOB_NAME))
-            .containsExactlyInAnyOrder(ScoreRebuildJobConfig.JOB_NAME, MarketRefreshJobConfig.JOB_NAME);
-        assertThat(BatchJobGroups.exclusiveWith(MarketRefreshJobConfig.JOB_NAME))
-            .containsExactlyInAnyOrder(ScoreRebuildJobConfig.JOB_NAME, MarketRefreshJobConfig.JOB_NAME);
+        for (String job : List.of(ScoreRebuildJobConfig.JOB_NAME, MarketRefreshJobConfig.JOB_NAME,
+            PriceResettleJobConfig.JOB_NAME, RegularCloseBackfillJobConfig.JOB_NAME)) {
+            assertThat(BatchJobGroups.exclusiveWith(job)).as(job)
+                .containsExactlyInAnyOrder(ScoreRebuildJobConfig.JOB_NAME, MarketRefreshJobConfig.JOB_NAME,
+                    PriceResettleJobConfig.JOB_NAME, RegularCloseBackfillJobConfig.JOB_NAME);
+        }
     }
 
     @Test
@@ -30,7 +35,8 @@ class BatchJobGroupsTest {
         assertThat(BatchJobGroups.exclusiveWith(BacktestJobConfig.UNIVERSE_JOB))
             .containsExactlyInAnyOrder(BacktestJobConfig.WEEKLY_JOB, BacktestJobConfig.DATASET_JOB,
                 BacktestJobConfig.UNIVERSE_JOB, BacktestJobConfig.CROSS_SECTIONAL_JOB)
-            .doesNotContain(MarketRefreshJobConfig.JOB_NAME);
+            .doesNotContain(MarketRefreshJobConfig.JOB_NAME, PriceResettleJobConfig.JOB_NAME,
+                RegularCloseBackfillJobConfig.JOB_NAME);
     }
 
     @Test

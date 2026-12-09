@@ -2,6 +2,7 @@ package com.quantlime.batch.market;
 
 import com.quantlime.batch.common.BatchJobLaunchService;
 import com.quantlime.batch.common.BatchLaunchRejectedException;
+import java.time.LocalTime;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -25,13 +26,21 @@ import org.springframework.stereotype.Component;
  * 끝낼 수 없다 - 상위 약 480종목만 15:40 전에 처리되고, 나머지는 처리 시각까지의 NXT
  * 체결이 섞인 미확정 값이다. 다음 거래일 배치가 재확정 윈도우({@link
  * com.quantlime.price.util.DailyPriceSettlementPolicy})로 확정값을 덮어쓴다.
+ *
+ * <p>가격 재확정·정규장 종가 확정·스코어 재구성 Job이 돌고 있으면 배제 그룹 때문에 이 시작이 거부된다. 그날 갱신이 조용히 빠지지
+ * 않도록 거부를 {@link MarketRefreshDeferral}에 남기고, 그 Job이 끝나면 {@link MarketRefreshAfterPriceJobTrigger}가 이어서
+ * 갱신을 시작한다.
  */
 @Slf4j
 @Component
 @RequiredArgsConstructor
 public class OhlcvCollectorScheduler {
 
+    /** 아래 cron의 시각. 거부된 갱신을 그룹 Job 종료 뒤 이어 돌릴지 판단하는 기준이다({@link MarketRefreshAfterPriceJobTrigger}). */
+    static final LocalTime REGULAR_REFRESH_TIME = LocalTime.of(15, 36);
+
     private final BatchJobLaunchService launchService;
+    private final MarketRefreshDeferral deferral;
 
     @Scheduled(cron = "0 36 15 * * MON-FRI", zone = "Asia/Seoul")
     public void collectDailyOhlcv() {
@@ -39,7 +48,10 @@ public class OhlcvCollectorScheduler {
             long executionId = launchService.launchMarketRefresh();
             log.info("정규장 마감 후 전종목 가격/스코어 갱신 Job 시작: executionId={}", executionId);
         } catch (BatchLaunchRejectedException e) {
-            log.info("정규장 마감 후 전종목 가격/스코어 갱신 스킵: {}", e.getMessage());
+            // 기동 캐치업이 먼저 돌고 있을 수도 있지만, 대개는 가격·스코어 그룹의 긴 Job(재구성·재확정·종가 확정)이 돌고 있다 -
+            // 그 Job이 끝나면 갱신을 이어서 시작하도록 거부를 기억한다
+            deferral.markRejected();
+            log.info("정규장 마감 후 전종목 가격/스코어 갱신 스킵(실행 중인 Job이 끝나면 이어서 시작): {}", e.getMessage());
         } catch (Exception e) {
             log.error("정규장 마감 후 전종목 가격/스코어 갱신 Job 시작 실패: reason={}", e.getMessage(), e);
         }

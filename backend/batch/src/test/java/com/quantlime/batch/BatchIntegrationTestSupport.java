@@ -18,6 +18,8 @@ import com.quantlime.infra.slack.SlackWebhookClient;
 import com.quantlime.market.service.MarketDataRefreshService;
 import com.quantlime.market.service.MarketDataRefreshService.GroupResult;
 import com.quantlime.market.service.MarketDataRefreshService.RefreshResult;
+import com.quantlime.price.service.DailyPriceResettlementService;
+import com.quantlime.price.service.RegularCloseBackfillService;
 import com.quantlime.score.implement.ScoreAppender;
 import com.quantlime.score.service.ScoreService;
 import com.quantlime.stock.service.StockMasterService;
@@ -110,6 +112,10 @@ public abstract class BatchIntegrationTestSupport {
     protected SlackWebhookClient slackWebhookClient;
     @MockitoBean
     protected MarketDataRefreshService marketDataRefreshService;
+    @MockitoBean
+    protected DailyPriceResettlementService resettlementService;
+    @MockitoBean
+    protected RegularCloseBackfillService regularCloseBackfillService;
 
     @Autowired
     protected BatchJobLaunchService launchService;
