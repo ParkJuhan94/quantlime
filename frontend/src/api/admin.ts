@@ -8,7 +8,6 @@ import type {
   CrossSectionalParams,
   PriceJumpReport,
   PriceRepairMarket,
-  RegularCloseBackfillResult,
   TelegramRetentionResult,
 } from '../types/admin'
 import type { PageResponse } from '../types/stock'
@@ -157,7 +156,10 @@ export async function refreshPricesAndScores(stockCode?: string): Promise<string
 }
 
 export async function resettlePrices(market: PriceRepairMarket, from: string): Promise<string> {
-  const { data } = await apiClient.post<string>('/api/admin/data/prices/resettle', null, { params: { market, from } })
+  // 서버가 enum(DOMESTIC/OVERSEAS/ALL)으로 받는다 - 알 수 없는 값은 400이다
+  const { data } = await apiClient.post<string>('/api/admin/data/prices/resettle', null, {
+    params: { market: market.toUpperCase(), from },
+  })
   return data
 }
 
@@ -168,12 +170,10 @@ export async function repairAdjustedPrices(from: string, dryRun: boolean): Promi
   return data
 }
 
-export async function backfillRegularClose(stockCodes: string[], days?: number): Promise<RegularCloseBackfillResult> {
-  const { data } = await apiClient.post<RegularCloseBackfillResult>(
-    '/api/admin/data/prices/backfill-regular-close',
-    null,
-    { params: { stockCodes: stockCodes.length > 0 ? stockCodes.join(',') : undefined, days } },
-  )
+export async function backfillRegularClose(stockCodes: string[], days?: number): Promise<string> {
+  const { data } = await apiClient.post<string>('/api/admin/data/prices/backfill-regular-close', null, {
+    params: { stockCodes: stockCodes.length > 0 ? stockCodes.join(',') : undefined, days },
+  })
   return data
 }
 

@@ -40,6 +40,8 @@ describe('라벨', () => {
     expect(jobLabel('backtestWeeklyJob')).toBe('주간 백테스트')
     expect(jobLabel('marketRefreshJob')).toBe('전종목 가격·스코어 갱신')
     expect(jobLabel('flowScoreJob')).toBe('수급 점수 계산')
+    expect(jobLabel('priceResettleJob')).toBe('가격 재확정')
+    expect(jobLabel('regularCloseBackfillJob')).toBe('정규장 종가 확정')
     expect(jobLabel('newJob')).toBe('newJob')
   })
 })

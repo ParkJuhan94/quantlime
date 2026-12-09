@@ -22,6 +22,8 @@ const JOB_LABELS: Record<string, string> = {
   backtestUniverseJob: '유니버스 백테스트',
   crossSectionalBacktestJob: '횡단면 백테스트',
   marketRefreshJob: '전종목 가격·스코어 갱신',
+  priceResettleJob: '가격 재확정',
+  regularCloseBackfillJob: '정규장 종가 확정',
 }
 
 export function isRunning(status: string): boolean {
