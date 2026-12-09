@@ -3,11 +3,10 @@ package com.quantlime.common.controller;
 import com.quantlime.batch.common.BatchExecutionView;
 import com.quantlime.batch.common.BatchJobLaunchService;
 import com.quantlime.batch.common.BatchLaunchRejectedException;
+import com.quantlime.batch.price.PriceResettleMarket;
 import com.quantlime.market.service.MarketDataRefreshService;
 import com.quantlime.price.dto.PriceJumpReport;
-import com.quantlime.price.dto.RegularCloseBackfillResult;
 import com.quantlime.price.service.DailyPriceIntegrityService;
-import com.quantlime.price.service.DailyPriceResettlementService;
 import com.quantlime.price.service.RegularCloseBackfillService;
 import com.quantlime.stock.dto.StockMasterSyncResult;
 import com.quantlime.stock.service.DomesticStockMasterSyncService;
@@ -43,12 +42,13 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/admin/data")
 public class DataOpsAdminController {
 
+    // 종목 코드는 쉼표로 이어 Job 파라미터(문자열 2500자 제한) 하나에 담는다 - 6자리 코드 200개면 약 1,400자다
+    private static final int MAX_BACKFILL_STOCK_CODES = 200;
+
     private final DomesticStockMasterSyncService domesticStockMasterSyncService;
     private final OverseasStockMasterSyncService overseasStockMasterSyncService;
     private final MarketDataRefreshService marketDataRefreshService;
-    private final DailyPriceResettlementService dailyPriceResettlementService;
     private final DailyPriceIntegrityService dailyPriceIntegrityService;
-    private final RegularCloseBackfillService regularCloseBackfillService;
     private final BatchJobLaunchService batchJobLaunchService;
     private final StockInvestorTradingRefreshService stockInvestorTradingRefreshService;
 
@@ -101,21 +101,27 @@ public class DataOpsAdminController {
     }
 
     @PostMapping("/prices/resettle")
-    @Operation(summary = "가격 재확정 일괄 복구",
-        description = "market(domestic/overseas, 그 외는 둘 다)의 전 상장종목에 대해 from~오늘 구간을 무조건 재조회해 덮어쓴다.")
+    @Operation(summary = "가격 재확정 일괄 복구(비동기 배치)",
+        description = "market(DOMESTIC/OVERSEAS/ALL)의 전 상장종목에 대해 from~오늘 구간을 무조건 재조회해 덮어쓰는 Spring Batch Job"
+            + "(priceResettleJob)을 시작하고 202와 executionId를 바로 돌려준다(25분 이상). 국내를 포함하면 재확정이 풀어 둔 정규장 종가를 "
+            + "같은 Job 안에서 곧바로 다시 확정하니 정규장 종가 소급 확정을 따로 실행하지 않아도 된다. 진행은 GET /batch/executions/{id}, "
+            + "중간에 실패하면 POST /batch/executions/{id}/restart로 끊긴 종목부터 이어 간다. 외부 API 실패는 종목당 2회 시도한 뒤 "
+            + "그 종목만 건너뛰고(상한 50), 시세 서킷이 열리면 FAILED가 된다. market이 enum 값이 아니면 400, "
+            + "가격·스코어 Job이 이미 실행 중이면 409.")
     @ApiResponse(useReturnTypeSchema = true)
     public ResponseEntity<String> resettlePrices(
-            @RequestParam String market,
+            @RequestParam PriceResettleMarket market,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from) {
-        log.info("[admin] 가격 재확정 일괄 복구 수동 트리거 시작: market={}, from={}", market, from);
-        int processed = switch (market) {
-            case "domestic" -> dailyPriceResettlementService.resettleDomestic(from);
-            case "overseas" -> dailyPriceResettlementService.resettleOverseas(from);
-            default -> dailyPriceResettlementService.resettleDomestic(from)
-                + dailyPriceResettlementService.resettleOverseas(from);
-        };
-        log.info("[admin] 가격 재확정 일괄 복구 수동 트리거 완료: 처리종목수={}", processed);
-        return ResponseEntity.ok("가격 재확정 복구 완료: 처리종목수=" + processed);
+        log.info("[admin] 가격 재확정 배치 시작 요청: market={}, from={}", market, from);
+        try {
+            long executionId = batchJobLaunchService.launchPriceResettle(market, from);
+            return ResponseEntity.accepted()
+                .body("가격 재확정 시작: market=%s, from=%s, executionId=%d".formatted(market, from, executionId));
+        } catch (BatchLaunchRejectedException e) {
+            // 거부 사유(실행 중·메타 테이블 누락)는 로그로만 남기고 응답에는 고정 문구를 쓴다 - 예외 메시지를 응답에 노출하지 않는다
+            log.warn("[admin] 가격 재확정 시작 거부: {}", e.getMessage());
+            return conflict();
+        }
     }
 
     @PostMapping("/prices/repair-adjusted")
@@ -133,20 +139,35 @@ public class DataOpsAdminController {
     }
 
     @PostMapping("/prices/backfill-regular-close")
-    @Operation(summary = "정규장 종가 소급 백필(1회성 마이그레이션)",
-        description = "close_price를 정규장 종가로 전환(2026-09-21)하기 전에 저장된 최근 거래일 행들을 1분봉 API로 소급 확정한다. "
-            + "stockCodes 생략 시 국내 전종목, days 생략 시 재확정 윈도우(20일). 이미 확정된 행은 건너뛰어 멱등이다. "
-            + "전종목은 약 1.5시간이 걸리므로 관심종목 등 소규모로 먼저 검증할 것. 서버 기동 직후엔 캐치업이 새 행을 만들어 "
-            + "미확정 행이 남을 수 있으니 캐치업이 끝난 뒤 한 번 더 호출할 것.")
+    @Operation(summary = "정규장 종가 소급 확정(비동기 배치)",
+        description = "close_price를 정규장 종가로 전환(2026-09-21)하기 전에 저장됐거나 재확정·수정주가 복구가 확정을 푼 국내 일봉 행을 "
+            + "1분봉 API로 소급 확정하는 Spring Batch Job(regularCloseBackfillJob)을 시작하고 202와 executionId를 바로 돌려준다. "
+            + "stockCodes 생략 시 국내 전종목(약 1.5시간), days 생략 시 재확정 윈도우(20일)이며 구간은 시작 시각 기준으로 고정된다. "
+            + "이미 확정된 행은 건너뛰어 멱등이다. 종목 단위로 진행하며 확정·건너뜀·실패 건수는 실행 상세의 종료 설명에 남는다. "
+            + "중간에 실패하면 POST /batch/executions/{id}/restart로 끊긴 종목부터 이어 가고, 새로 시작하면 처음부터 훑되 확정된 행은 "
+            + "건너뛴다. 서버 기동 직후엔 캐치업이 새 행을 만들어 미확정 행이 남을 수 있으니 캐치업이 끝난 뒤 한 번 더 호출할 것. "
+            + "stockCodes는 200개까지, days는 1 이상. 가격·스코어 Job이 이미 실행 중이면 409.")
     @ApiResponse(useReturnTypeSchema = true)
-    public ResponseEntity<RegularCloseBackfillResult> backfillRegularClose(
+    public ResponseEntity<String> backfillRegularClose(
             @RequestParam(required = false) List<String> stockCodes,
             @RequestParam(required = false) Integer days) {
-        log.info("[admin] 정규장 종가 백필 수동 트리거 시작: 종목수={}, days={}",
-            stockCodes == null ? "전체" : stockCodes.size(), days);
-        RegularCloseBackfillResult result = regularCloseBackfillService.backfill(stockCodes, days);
-        log.info("[admin] 정규장 종가 백필 수동 트리거 완료: {}", result);
-        return ResponseEntity.ok(result);
+        if (days != null && days < 1) {
+            return ResponseEntity.badRequest().body("days는 1 이상이어야 합니다.");
+        }
+        if (stockCodes != null && stockCodes.size() > MAX_BACKFILL_STOCK_CODES) {
+            return ResponseEntity.badRequest()
+                .body("stockCodes는 %d개까지 지정할 수 있습니다. 전종목은 비워 두세요.".formatted(MAX_BACKFILL_STOCK_CODES));
+        }
+        int windowDays = days != null ? days : RegularCloseBackfillService.DEFAULT_BACKFILL_DAYS;
+        log.info("[admin] 정규장 종가 소급 확정 배치 시작 요청: 종목수={}, days={}",
+            stockCodes == null ? "전체" : stockCodes.size(), windowDays);
+        try {
+            long executionId = batchJobLaunchService.launchRegularCloseBackfill(stockCodes, windowDays);
+            return ResponseEntity.accepted().body("정규장 종가 소급 확정 시작: executionId=%d".formatted(executionId));
+        } catch (BatchLaunchRejectedException e) {
+            log.warn("[admin] 정규장 종가 소급 확정 시작 거부: {}", e.getMessage());
+            return conflict();
+        }
     }
 
     @PostMapping("/stock-investor-trading/refresh")
@@ -260,5 +281,10 @@ public class DataOpsAdminController {
         } catch (BatchLaunchRejectedException e) {
             return ResponseEntity.status(HttpStatus.CONFLICT).body(e.getMessage());
         }
+    }
+
+    private static ResponseEntity<String> conflict() {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+            .body("이미 실행 중인 배치가 있거나 배치를 시작할 수 없습니다. 배치 실행 이력과 서버 로그를 확인하세요.");
     }
 }
