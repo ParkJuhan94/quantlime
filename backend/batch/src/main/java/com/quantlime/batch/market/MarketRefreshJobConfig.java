@@ -58,11 +58,15 @@ public class MarketRefreshJobConfig {
     private final JobRepository jobRepository;
     private final MarketDataRefreshService marketDataRefreshService;
     private final BatchFailureNotifier failureNotifier;
+    private final PriceScoreJobFinishedPublisher finishedPublisher;
 
     @Bean
     public Job marketRefreshJob(Step marketRefreshStep) {
         return new JobBuilder(JOB_NAME, jobRepository)
             .listener(failureNotifier)
+            // 이 Job이 15:36을 넘겨 정기 갱신을 거부시킨 경우에도 끝난 뒤 갱신을 다시 시작할 수 있게 종료를 알린다
+            // (MarketRefreshAfterPriceJobTrigger - 예: 장중 재기동의 캐치업 갱신)
+            .listener(finishedPublisher)
             .start(marketRefreshStep)
             .build();
     }

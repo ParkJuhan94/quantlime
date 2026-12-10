@@ -19,13 +19,20 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.test.context.event.ApplicationEvents;
+import org.springframework.test.context.event.RecordApplicationEvents;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
  * 전종목 갱신 Job의 판정(타임아웃·락 점유만 FAILED, 삼킨 실패는 COMPLETED + 건수), 실패 알림, 이어서 실행, 중복 실행 거부를
  * 검증한다. {@code MarketDataRefreshService}는 mock이라 Kafka·Toss·Redis는 쓰지 않는다.
  */
+@RecordApplicationEvents
 class MarketRefreshJobTest extends BatchIntegrationTestSupport {
+
+    @Autowired
+    private ApplicationEvents events;
 
     private static RefreshResult result(boolean domesticFinished, long domesticFailed, long overseasFailed) {
         return new RefreshResult(
@@ -48,6 +55,12 @@ class MarketRefreshJobTest extends BatchIntegrationTestSupport {
         assertThat(step.writeCount()).isEqualTo(2598 + 5504 - 13);
         assertThat(step.skipCount()).isEqualTo(13);
         verify(slackWebhookClient, never()).sendOpsMessage(argThat(message -> message.contains("marketRefreshJob")));
+        // 15:36을 넘긴 갱신 뒤 지연 갱신 판정(MarketRefreshAfterPriceJobTrigger)이 돌 수 있게 종료를 알린다
+        assertThat(events.stream(PriceScoreJobFinishedEvent.class))
+            .anySatisfy(event -> {
+                assertThat(event.jobName()).isEqualTo(MarketRefreshJobConfig.JOB_NAME);
+                assertThat(event.executionId()).isEqualTo(view.executionId());
+            });
     }
 
     @Test

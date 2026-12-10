@@ -81,13 +81,13 @@ class MarketRefreshAfterPriceJobTriggerTest {
     }
 
     @Test
-    @DisplayName("[오늘 15:36 이후 이미 완료된 갱신이 있으면 다시 시작하지 않는다 - 이전 시각 완료나 실패한 갱신은 세지 않는다]")
+    @DisplayName("[오늘 15:36 이후 시작해 완료된 갱신이 있으면 다시 시작하지 않는다 - 이전 시각 시작이나 실패한 갱신은 세지 않는다]")
     void refreshAlreadyCompletedSince_doesNotLaunch() {
         deferral.markRejected();
         given(launchService.recentExecutions(anyInt())).willReturn(List.of(
-            refresh("COMPLETED", LocalDateTime.of(2026, 12, 8, 15, 20)),
-            refresh("FAILED", LocalDateTime.of(2026, 12, 8, 16, 0)),
-            refresh("COMPLETED", LocalDateTime.of(2026, 12, 8, 16, 10))));
+            refresh("COMPLETED", LocalDateTime.of(2026, 12, 8, 15, 0)),
+            refresh("FAILED", LocalDateTime.of(2026, 12, 8, 15, 40)),
+            refresh("COMPLETED", LocalDateTime.of(2026, 12, 8, 15, 50))));
 
         trigger.onPriceScoreJobFinished(new PriceScoreJobFinishedEvent(
             PriceResettleJobConfig.JOB_NAME, 5L, BatchStatus.COMPLETED));
@@ -96,15 +96,45 @@ class MarketRefreshAfterPriceJobTriggerTest {
     }
 
     @Test
-    @DisplayName("[15:36 이전에 끝난 갱신이나 실패한 갱신만 있으면 시작한다]")
+    @DisplayName("[15:36 이전에 시작한 갱신(15:36 이후에 끝났어도)이나 실패한 갱신만 있으면 시작한다]")
     void onlyEarlierOrFailedRefreshes_launches() {
         deferral.markRejected();
+        // 15:20 시작·15:50 종료 - 종료 시각만 보면 마감 후 갱신으로 잘못 세던 경우
         given(launchService.recentExecutions(anyInt())).willReturn(List.of(
             refresh("COMPLETED", LocalDateTime.of(2026, 12, 8, 15, 20)),
             refresh("FAILED", LocalDateTime.of(2026, 12, 8, 16, 0))));
 
         trigger.onPriceScoreJobFinished(new PriceScoreJobFinishedEvent(
             PriceResettleJobConfig.JOB_NAME, 5L, BatchStatus.COMPLETED));
+
+        verify(launchService).launchMarketRefresh();
+    }
+
+    @Test
+    @DisplayName("[15:36을 거부시킨 것이 갱신 자신(장중 재기동의 캐치업)이면, 그 갱신이 끝났을 때 한 번 더 시작한다]")
+    void refreshThatBlockedRegularTime_launchesAgain() {
+        deferral.markRejected();
+        given(launchService.recentExecutions(anyInt())).willReturn(List.of(
+            refresh("COMPLETED", LocalDateTime.of(2026, 12, 8, 15, 0))));
+
+        trigger.onPriceScoreJobFinished(new PriceScoreJobFinishedEvent(
+            MarketRefreshJobConfig.JOB_NAME, 5L, BatchStatus.COMPLETED));
+
+        verify(launchService).launchMarketRefresh();
+        assertThat(deferral.isPendingToday()).isFalse();
+    }
+
+    @Test
+    @DisplayName("[이어서 시작한 갱신이 끝나면 거부 기록이 지워져 있어 또 시작하지 않는다]")
+    void followUpRefreshFinished_doesNotLaunchAgain() {
+        deferral.markRejected();
+        given(launchService.recentExecutions(anyInt())).willReturn(List.of(
+            refresh("COMPLETED", LocalDateTime.of(2026, 12, 8, 15, 0))));
+
+        trigger.onPriceScoreJobFinished(new PriceScoreJobFinishedEvent(
+            MarketRefreshJobConfig.JOB_NAME, 5L, BatchStatus.COMPLETED));
+        trigger.onPriceScoreJobFinished(new PriceScoreJobFinishedEvent(
+            MarketRefreshJobConfig.JOB_NAME, 6L, BatchStatus.COMPLETED));
 
         verify(launchService).launchMarketRefresh();
     }
@@ -173,9 +203,9 @@ class MarketRefreshAfterPriceJobTriggerTest {
         assertThat(sameInstance.isPendingToday()).isFalse();
     }
 
-    private static BatchExecutionView refresh(String status, LocalDateTime endTime) {
+    private static BatchExecutionView refresh(String status, LocalDateTime startTime) {
         return new BatchExecutionView(1L, 1L, MarketRefreshJobConfig.JOB_NAME, status, status, "",
-            endTime.minusMinutes(30), endTime.minusMinutes(30), endTime, List.of());
+            startTime, startTime, startTime.plusMinutes(30), List.of());
     }
 
     private static final class MutableClock extends Clock {
