@@ -6,6 +6,9 @@ import com.quantlime.common.lock.RedisLockService;
 import com.quantlime.infra.tosspayments.dto.TossBillingKeyResponse;
 import com.quantlime.infra.tosspayments.dto.TossPaymentApprovalResponse;
 import com.quantlime.payment.domain.Payment;
+import com.quantlime.payment.domain.Refund;
+import com.quantlime.payment.dto.mapper.PaymentMapper;
+import com.quantlime.payment.dto.response.PaymentResponse;
 import com.quantlime.payment.event.PaymentWebhookReceivedEvent;
 import com.quantlime.payment.exception.PaymentErrorCode;
 import com.quantlime.payment.implement.BillingProcessor;
@@ -13,6 +16,7 @@ import com.quantlime.payment.implement.PaymentAppender;
 import com.quantlime.payment.implement.PaymentNotifier;
 import com.quantlime.payment.implement.PaymentReader;
 import com.quantlime.payment.implement.PaymentWebhookDedupStore;
+import com.quantlime.payment.implement.RefundReader;
 import com.quantlime.subscription.domain.Subscription;
 import com.quantlime.subscription.domain.SubscriptionPlan;
 import com.quantlime.subscription.domain.SubscriptionStatus;
@@ -29,6 +33,7 @@ import java.time.Duration;
 import java.time.LocalDate;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -77,6 +82,7 @@ public class PaymentService {
     private final SubscriptionService subscriptionService;
     private final SubscriptionReader subscriptionReader;
     private final PaymentReader paymentReader;
+    private final RefundReader refundReader;
     private final PaymentAppender paymentAppender;
     private final BillingProcessor billingProcessor;
     private final PaymentNotifier paymentNotifier;
@@ -249,9 +255,14 @@ public class PaymentService {
         }
     }
 
+    // 환불액은 refund 테이블이 원본이라 결제와 함께 묶어 내려준다(2026-12-10, 관리자 환불)
     @Transactional(readOnly = true)
-    public List<Payment> getPaymentHistory(Long userId) {
-        return paymentReader.getHistory(userId);
+    public List<PaymentResponse> getPaymentHistory(Long userId) {
+        List<Payment> payments = paymentReader.getHistory(userId);
+        Map<Long, Refund> refunds = refundReader.findAllByPaymentIds(payments.stream().map(Payment::getId).toList());
+        return payments.stream()
+            .map(payment -> PaymentMapper.toPaymentResponse(payment, refunds.get(payment.getId())))
+            .toList();
     }
 
     // 서명 검증까지만 동기로 처리하고, 실제 처리는 카프카 컨슈머

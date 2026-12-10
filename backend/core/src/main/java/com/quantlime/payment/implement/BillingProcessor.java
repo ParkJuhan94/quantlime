@@ -6,13 +6,15 @@ import com.quantlime.infra.tosspayments.TossPaymentsProperties;
 import com.quantlime.infra.tosspayments.TossWebhookVerifier;
 import com.quantlime.infra.tosspayments.dto.TossBillingKeyResponse;
 import com.quantlime.infra.tosspayments.dto.TossPaymentApprovalResponse;
+import com.quantlime.infra.tosspayments.dto.TossPaymentCancelResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.HttpStatusCodeException;
 
 /**
- * 토스페이먼츠 API 호출(빌링키 발급/과금/웹훅 검증)과 그 응답 해석을 감싸는
+ * 토스페이먼츠 API 호출(빌링키 발급/과금/취소/웹훅 검증)과 그 응답 해석을 감싸는
  * 구현 레이어(Implementation) - {@code PaymentService}가 {@code TossPaymentsApiClient}
  * 등 infra 클라이언트를 직접 알지 않고, "결제를 처리한다"는 흐름만 오케스트레이션
  * 하도록 이 컴포넌트 뒤로 감춘다.
@@ -36,6 +38,11 @@ public class BillingProcessor {
             billingKey, customerKey, orderId, orderName, amount, installmentMonths);
     }
 
+    public TossPaymentCancelResponse cancel(
+        String paymentKey, String cancelReason, int cancelAmount, String idempotencyKey) {
+        return tossPaymentsApiClient.cancelPayment(paymentKey, cancelReason, cancelAmount, idempotencyKey);
+    }
+
     public boolean verifyWebhookSignature(String payload, String signatureHeader) {
         return tossWebhookVerifier.verify(payload, signatureHeader, tossPaymentsProperties.getWebhookSecret());
     }
@@ -43,7 +50,8 @@ public class BillingProcessor {
     /**
      * HTTP 4xx(카드 거절 등 업무적 거절)인지 판단한다 - 5xx/타임아웃/연결
      * 실패와 달리 몇 초~몇 분 뒤 재시도해도 같은 결과가 나오므로 카프카
-     * 재시도 대상에서 제외한다(호출부 {@code PaymentService.chargeRenewal} 참고).
+     * 재시도 대상에서 제외한다(호출부 {@code PaymentService.chargeRenewal} 참고). 관리자 환불
+     * ({@code RefundService})도 이 판정으로 "거절 확정(FAILED)"과 "결과 모름(REQUESTED 유지)"을 가른다.
      *
      * <p>429(Too Many Requests)는 예외로 둔다 - {@code HttpClientErrorException}의
      * 하위 타입이라 단순 instanceof 검사로는 카드 거절과 구분되지 않지만,
@@ -57,5 +65,13 @@ public class BillingProcessor {
     public boolean isBusinessDecline(ExternalApiException e) {
         return e.getCause() instanceof HttpClientErrorException httpEx
             && httpEx.getStatusCode() != HttpStatus.TOO_MANY_REQUESTS;
+    }
+
+    /** 토스 오류 본문({"code":..,"message":..})을 그대로 돌려줘 관리자 화면에서 거절 이유를 보게 한다. */
+    public String describeFailure(ExternalApiException e) {
+        if (e.getCause() instanceof HttpStatusCodeException httpEx) {
+            return httpEx.getStatusCode() + " " + httpEx.getResponseBodyAsString();
+        }
+        return String.valueOf(e.getMessage());
     }
 }

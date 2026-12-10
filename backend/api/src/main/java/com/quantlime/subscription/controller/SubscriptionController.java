@@ -1,7 +1,6 @@
 package com.quantlime.subscription.controller;
 
 import com.quantlime.auth.resolver.LoginUser;
-import com.quantlime.payment.dto.mapper.PaymentMapper;
 import com.quantlime.payment.dto.response.PaymentResponse;
 import com.quantlime.payment.service.PaymentService;
 import com.quantlime.subscription.domain.Subscription;
@@ -80,9 +79,6 @@ public class SubscriptionController {
     @Operation(summary = "결제 이력 조회")
     @ApiResponse(useReturnTypeSchema = true)
     public ResponseEntity<List<PaymentResponse>> getPaymentHistory(@LoginUser Long userId) {
-        List<PaymentResponse> response = paymentService.getPaymentHistory(userId).stream()
-            .map(PaymentMapper::toPaymentResponse)
-            .toList();
-        return ResponseEntity.ok(response);
+        return ResponseEntity.ok(paymentService.getPaymentHistory(userId));
     }
 }

@@ -124,6 +124,12 @@ public class Payment extends TimeBaseEntity {
             .build();
     }
 
+    /** 전액 환불됐을 때만 부른다 - 부분 환불은 상태를 DONE 그대로 두고 환불액은 Refund가 기록한다. */
+    public void cancel() {
+        Assert.state(status == PaymentStatus.DONE, "완료된 결제만 취소할 수 있습니다.");
+        this.status = PaymentStatus.CANCELED;
+    }
+
     private void validatePayment(User user, Subscription subscription, String orderId,
                                   int amount, PaymentStatus status) {
         Assert.notNull(user, "사용자는 필수입니다.");
