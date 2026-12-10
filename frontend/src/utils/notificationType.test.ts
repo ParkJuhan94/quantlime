@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import { getNotificationTypeStyle, NOTIFICATION_TONE_CLASSES, NOTIFICATION_TYPE_STYLES } from './notificationType'
 
-// 백엔드 NotificationType 8종과 이 매핑이 어긋나면 새 타입 알림이 라벨 없이 나온다 - 개수와 색 정의를 고정한다
+// 백엔드 NotificationType 9종과 이 매핑이 어긋나면 새 타입 알림이 라벨 없이 나온다 - 개수와 색 정의를 고정한다
 describe('notificationType', () => {
-  it('백엔드 NotificationType 8종을 모두 정의한다', () => {
+  it('백엔드 NotificationType 9종을 모두 정의한다', () => {
     expect(Object.keys(NOTIFICATION_TYPE_STYLES).sort()).toEqual(
       [
         'ADMIN_NOTICE',
         'PAYMENT_FAILED',
+        'PAYMENT_REFUNDED',
         'PAYMENT_SUCCESS',
         'QUADRANT_CHANGE',
         'SCORE_RANKING_GLOBAL',

@@ -4,6 +4,8 @@ import type {
   BatchExecution,
   AdminFeedComment,
   AdminFeedPost,
+  AdminRefundResult,
+  AdminUserPayments,
   CollectResult,
   CrossSectionalParams,
   PriceJumpReport,
@@ -204,5 +206,22 @@ export async function fetchBatchExecution(executionId: number): Promise<BatchExe
 // FAILED·STOPPED 실행을 같은 파라미터로 이어서 실행한다 - 응답은 새 executionId 안내 문자열
 export async function restartBatchExecution(executionId: number): Promise<string> {
   const { data } = await apiClient.post<string>(`/api/admin/data/batch/executions/${executionId}/restart`)
+  return data
+}
+
+// ---- 결제·환불 ----
+
+// 같은 이메일의 소셜 계정이 여럿이면 사용자별로 나온다
+export async function fetchUserPayments(email: string): Promise<AdminUserPayments[]> {
+  const { data } = await apiClient.get<AdminUserPayments[]>('/api/admin/payments/users', { params: { email } })
+  return data
+}
+
+// 되돌릴 수 없다 - 토스페이먼츠로 실제 카드 취소가 나간다
+export async function refundPayment(paymentId: number, amount: number, reason: string): Promise<AdminRefundResult> {
+  const { data } = await apiClient.post<AdminRefundResult>(`/api/admin/payments/${paymentId}/refund`, {
+    amount,
+    reason,
+  })
   return data
 }

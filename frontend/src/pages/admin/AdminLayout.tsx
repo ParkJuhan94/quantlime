@@ -11,6 +11,10 @@ const ADMIN_MENU_GROUPS = [
     ],
   },
   {
+    title: '결제',
+    menus: [{ to: '/admin/payments', label: '결제·환불' }],
+  },
+  {
     title: '데이터',
     menus: [
       { to: '/admin/video-feed', label: '영상 수집' },

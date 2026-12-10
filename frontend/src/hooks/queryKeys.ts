@@ -68,5 +68,6 @@ export const queryKeys = {
   adminHiddenPosts: ['admin', 'moderation', 'posts'] as const,
   adminHiddenComments: ['admin', 'moderation', 'comments'] as const,
   adminVideoChannels: ['admin', 'video-channels'] as const,
+  adminUserPayments: (email: string) => ['admin', 'user-payments', email] as const,
   adminTelegramChannels: ['admin', 'telegram-channels'] as const,
 }

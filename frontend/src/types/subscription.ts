@@ -29,6 +29,8 @@ export interface PaymentResponse {
   installmentMonths: number
   status: string
   renewal: boolean
+  // 완료된 환불액(없으면 0). 부분 환불은 status가 '결제 완료'로 남아 이 값으로 표시한다
+  refundedAmount: number
   approvedAt: string | null
   createdAt: string
 }
