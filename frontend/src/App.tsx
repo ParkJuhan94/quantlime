@@ -27,6 +27,7 @@ import { AdminDataOpsPage } from './pages/admin/AdminDataOpsPage'
 import { AdminModerationPage } from './pages/admin/AdminModerationPage'
 import { AdminNoticePage } from './pages/admin/AdminNoticePage'
 import { AdminNotificationPage } from './pages/admin/AdminNotificationPage'
+import { AdminPaymentPage } from './pages/admin/AdminPaymentPage'
 import { AdminTelegramFeedPage } from './pages/admin/AdminTelegramFeedPage'
 import { AdminVideoFeedPage } from './pages/admin/AdminVideoFeedPage'
 import { logoutToast } from './auth/logoutToast'
@@ -89,6 +90,7 @@ function App() {
                   <Route path="notices" element={<AdminNoticePage />} />
                   <Route path="notifications" element={<AdminNotificationPage />} />
                   <Route path="moderation" element={<AdminModerationPage />} />
+                  <Route path="payments" element={<AdminPaymentPage />} />
                   <Route path="video-feed" element={<AdminVideoFeedPage />} />
                   <Route path="telegram-feed" element={<AdminTelegramFeedPage />} />
                   <Route path="backtest" element={<AdminBacktestPage />} />

@@ -21,6 +21,7 @@ export const NOTIFICATION_TYPE_STYLES: Record<string, NotificationTypeStyle> = {
   ADMIN_NOTICE: { label: '공지', tone: 'dark' },
   PAYMENT_SUCCESS: { label: '결제 완료', tone: 'ok' },
   PAYMENT_FAILED: { label: '결제 실패', tone: 'danger' },
+  PAYMENT_REFUNDED: { label: '환불', tone: 'neutral' },
   SUBSCRIPTION_EXPIRED: { label: '구독 만료', tone: 'warn' },
   SCORE_RANKING_GLOBAL: { label: '랭킹', tone: 'info' },
   SCORE_RANKING_WATCHLIST: { label: '관심 랭킹', tone: 'info' },

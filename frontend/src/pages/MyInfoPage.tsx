@@ -149,6 +149,7 @@ export function MyInfoPage() {
                   <span className="text-gray-500">
                     {payment.createdAt.slice(0, 10)} · {payment.status}
                     {payment.installmentMonths > 0 && ` · ${payment.installmentMonths}개월 할부`}
+                    {payment.refundedAmount > 0 && ` · ${payment.refundedAmount.toLocaleString()}원 환불`}
                   </span>
                   <span className="font-medium text-gray-900">{payment.amount.toLocaleString()}원</span>
                 </li>

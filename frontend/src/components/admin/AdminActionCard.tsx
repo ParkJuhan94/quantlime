@@ -16,6 +16,8 @@ interface AdminActionCardProps<T> {
   renderResult?: (result: T) => ReactNode
   // 실행에 필요한 입력 필드
   children?: ReactNode
+  // 실패 문구를 화면별로 바꿀 때(기본은 관리자 공통 문구)
+  describeError?: (error: unknown) => string
 }
 
 type Phase =
@@ -38,6 +40,7 @@ export function AdminActionCard<T>({
   run,
   renderResult,
   children,
+  describeError = describeAdminError,
 }: AdminActionCardProps<T>) {
   const [phase, setPhase] = useState<Phase>({ kind: 'idle' })
   const [confirmOpen, setConfirmOpen] = useState(false)
@@ -50,7 +53,7 @@ export function AdminActionCard<T>({
       const value = await run()
       setPhase({ kind: 'done', value, at: new Date() })
     } catch (error) {
-      setPhase({ kind: 'error', message: describeAdminError(error), at: new Date() })
+      setPhase({ kind: 'error', message: describeError(error), at: new Date() })
     }
   }
 

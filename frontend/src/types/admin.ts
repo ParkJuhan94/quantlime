@@ -86,3 +86,64 @@ export interface BatchExecution {
   endTime: string | null
   steps: BatchStep[]
 }
+
+// ---- 결제·환불(관리자 환불, 2026-12-10) ----
+// status 값은 백엔드 enum의 한글 라벨이다(PaymentStatus·RefundStatus·SubscriptionStatus label).
+
+export interface AdminRefundDetail {
+  refundId: number
+  amount: number
+  proratedAmount: number
+  // '환불 요청'(결과 미확정) | '환불 완료' | '환불 실패'
+  status: string
+  reason: string
+  endsSubscription: boolean
+  requestedByAdminId: number
+  failReason: string | null
+  refundedAt: string | null
+  requestedAt: string
+}
+
+export interface AdminPayment {
+  paymentId: number
+  orderId: string
+  amount: number
+  status: string
+  renewal: boolean
+  failReason: string | null
+  approvedAt: string | null
+  createdAt: string
+  refund: AdminRefundDetail | null
+}
+
+export interface AdminRefundable {
+  paymentId: number
+  paidAmount: number
+  proratedAmount: number
+}
+
+export interface AdminUserPayments {
+  userId: number
+  email: string | null
+  nickname: string
+  provider: string
+  subscription: {
+    planName: string
+    status: string
+    currentPeriodStart: string
+    currentPeriodEnd: string
+    autoRenew: boolean
+  } | null
+  payments: AdminPayment[]
+  // null이면 지금 환불할 결제가 없다(구독이 끝났거나 이미 환불됨)
+  refundable: AdminRefundable | null
+}
+
+export interface AdminRefundResult {
+  refundId: number
+  paymentId: number
+  amount: number
+  proratedAmount: number
+  fullRefund: boolean
+  subscriptionEnded: boolean
+}
