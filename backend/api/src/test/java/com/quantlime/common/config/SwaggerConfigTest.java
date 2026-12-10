@@ -35,6 +35,19 @@ class SwaggerConfigTest extends ApiTestSupport {
     }
 
     @Test
+    @DisplayName("관리자 환불 API는 관리자 그룹에 나오고, 처리 관리자 id(@LoginUser)는 요청 파라미터로 노출하지 않는다")
+    void adminRefundApiIsDocumented() throws Exception {
+        JsonNode paths = docs("2. 관리자").get("paths");
+
+        JsonNode refund = paths.get("/api/admin/payments/{paymentId}/refund").get("post");
+        assertThat(refund.get("summary").asText()).isEqualTo("결제 환불");
+        assertThat(refund.get("parameters").toString()).contains("paymentId").doesNotContain("adminId");
+        assertThat(refund.get("requestBody").toString()).contains("RefundPaymentRequest");
+        assertThat(paths.has("/api/admin/payments/users")).isTrue();
+        assertThat(docs("1. 사용자").get("paths").has("/api/admin/payments/{paymentId}/refund")).isFalse();
+    }
+
+    @Test
     @DisplayName("데이터 운영 API는 관리자 그룹에서 빠지고 자기 그룹에만 있다")
     void dataOpsGroup() throws Exception {
         JsonNode dataOps = docs("2-1. 관리자 - 데이터 운영").get("paths");
