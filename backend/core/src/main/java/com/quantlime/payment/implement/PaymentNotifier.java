@@ -34,4 +34,11 @@ public class PaymentNotifier {
             "결제에 실패했어요", "카드 결제가 계속 실패해 구독이 일시중지됐어요. 결제수단을 확인해주세요.",
             "/subscribe");
     }
+
+    /** 관리자 환불이 끝났음을 알린다. 남은 기간을 전부 돌려줬으면 구독이 끝났다는 것도 함께 알린다. */
+    public void notifyRefunded(Long userId, int amount, boolean endsSubscription) {
+        String content = String.format("%,d원이 환불됐어요. 카드사에 따라 반영까지 며칠 걸릴 수 있어요.", amount)
+            + (endsSubscription ? " 환불과 함께 구독이 종료됐어요." : "");
+        fcmPushService.sendToUser(userId, NotificationType.PAYMENT_REFUNDED, "결제가 환불됐어요", content, "/subscribe");
+    }
 }

@@ -28,6 +28,10 @@ public class UserReader {
         return userRepository.findAllById(userIds);
     }
 
+    public List<User> findAllByEmail(String email) {
+        return userRepository.findAllByEmail(email);
+    }
+
     public List<Long> findAllIds() {
         return userRepository.findAllIds();
     }
