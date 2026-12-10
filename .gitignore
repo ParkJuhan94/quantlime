@@ -7,6 +7,8 @@ build/
 # Gradle
 .gradle/
 !backend/gradle/wrapper/gradle-wrapper.jar
+# Kotlin 컴파일러 데몬 세션 파일(Gradle Kotlin DSL 빌드 부산물) - PR #235에 실수로 커밋된 적 있음
+.kotlin/
 
 # Generated
 **/src/main/generated/
