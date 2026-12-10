@@ -7,6 +7,7 @@ import static org.mockito.Mockito.verify;
 
 import com.quantlime.batch.common.BatchJobLaunchService;
 import com.quantlime.batch.common.BatchLaunchRejectedException;
+import com.quantlime.batch.common.BatchLaunchRejectedException.Reason;
 import com.quantlime.flowscore.service.FlowScoreService;
 import com.quantlime.tradingflow.event.StockInvestorTradingRefreshedEvent;
 import java.time.LocalDate;
@@ -69,7 +70,7 @@ class FlowScoreJobTriggerTest {
     void launchFailures_areSwallowed() {
         given(flowScoreService.findLatestCalculatedTradeDate()).willReturn(Optional.empty());
         given(launchService.launchFlowScore(any(), any()))
-            .willThrow(new BatchLaunchRejectedException("이미 실행 중"))
+            .willThrow(new BatchLaunchRejectedException(Reason.RUNNING, "이미 실행 중"))
             .willThrow(new IllegalStateException("db down"));
 
         trigger.onInvestorTradingRefreshed(new StockInvestorTradingRefreshedEvent(TRADE_DATE));

@@ -86,17 +86,15 @@ public class DataOpsAdminController {
             log.info("[admin] 가격/스코어 갱신 수동 트리거 시작(단건): stockCode={}", stockCode);
             marketDataRefreshService.refreshStock(stockCode);
             log.info("[admin] 가격/스코어 갱신 수동 트리거 완료(단건): stockCode={}", stockCode);
-            return ResponseEntity.ok("가격/스코어 갱신 완료: " + stockCode);
+            return ResponseEntity.ok("가격/스코어 갱신 완료(단건)");
         }
         log.info("[admin] 가격/스코어 갱신 배치 시작 요청(전종목)");
         try {
             long executionId = batchJobLaunchService.launchMarketRefresh();
             return ResponseEntity.accepted().body("전종목 가격/스코어 갱신 시작: executionId=%d".formatted(executionId));
         } catch (BatchLaunchRejectedException e) {
-            // 거부 사유는 로그로만 남기고 응답에는 고정 문구를 쓴다(flow-scores/backfill과 같은 이유)
             log.warn("[admin] 가격/스코어 갱신 시작 거부: {}", e.getMessage());
-            return ResponseEntity.status(HttpStatus.CONFLICT)
-                .body("이미 실행 중인 갱신이 있거나 배치를 시작할 수 없습니다. 배치 실행 이력과 서버 로그를 확인하세요.");
+            return conflict(e);
         }
     }
 
@@ -118,9 +116,8 @@ public class DataOpsAdminController {
             return ResponseEntity.accepted()
                 .body("가격 재확정 시작: executionId=%d".formatted(executionId));
         } catch (BatchLaunchRejectedException e) {
-            // 거부 사유(실행 중·메타 테이블 누락)는 로그로만 남기고 응답에는 고정 문구를 쓴다 - 예외 메시지를 응답에 노출하지 않는다
             log.warn("[admin] 가격 재확정 시작 거부: {}", e.getMessage());
-            return conflict();
+            return conflict(e);
         }
     }
 
@@ -166,7 +163,7 @@ public class DataOpsAdminController {
             return ResponseEntity.accepted().body("정규장 종가 소급 확정 시작: executionId=%d".formatted(executionId));
         } catch (BatchLaunchRejectedException e) {
             log.warn("[admin] 정규장 종가 소급 확정 시작 거부: {}", e.getMessage());
-            return conflict();
+            return conflict(e);
         }
     }
 
@@ -197,7 +194,7 @@ public class DataOpsAdminController {
         if (!stockInvestorTradingRefreshService.startBackfillAsync(days)) {
             return ResponseEntity.status(HttpStatus.CONFLICT).body("이미 종목별 투자자 매매동향 작업이 실행 중입니다.");
         }
-        return ResponseEntity.accepted().body("종목별 투자자 매매동향 백필을 시작했습니다: days=" + days + ". 진행은 서버 로그로 확인하세요.");
+        return ResponseEntity.accepted().body("종목별 투자자 매매동향 백필을 시작했습니다. 진행은 서버 로그로 확인하세요.");
     }
 
     @PostMapping("/scores/rebuild")
@@ -218,9 +215,10 @@ public class DataOpsAdminController {
         log.info("[admin] 스코어 재구성 배치 시작 요청: from={}", from);
         try {
             long executionId = batchJobLaunchService.launchScoreRebuild(from);
-            return ResponseEntity.accepted().body("스코어 재구성 시작: from=%s, executionId=%d".formatted(from, executionId));
+            return ResponseEntity.accepted().body("스코어 재구성 시작: executionId=%d".formatted(executionId));
         } catch (BatchLaunchRejectedException e) {
-            return ResponseEntity.status(HttpStatus.CONFLICT).body(e.getMessage());
+            log.warn("[admin] 스코어 재구성 시작 거부: {}", e.getMessage());
+            return conflict(e);
         }
     }
 
@@ -245,10 +243,8 @@ public class DataOpsAdminController {
             return ResponseEntity.accepted()
                 .body("수급 점수 백필 시작: executionId=%d".formatted(executionId));
         } catch (BatchLaunchRejectedException e) {
-            // 거부 사유(실행 중·메타 테이블 누락)는 로그로만 남기고 응답에는 고정 문구를 쓴다 - 예외 메시지를 응답에 노출하지 않는다
             log.warn("[admin] 수급 점수 백필 시작 거부: {}", e.getMessage());
-            return ResponseEntity.status(HttpStatus.CONFLICT)
-                .body("이미 실행 중인 배치가 있거나 배치를 시작할 수 없습니다. 배치 실행 이력과 서버 로그를 확인하세요.");
+            return conflict(e);
         }
     }
 
@@ -279,12 +275,16 @@ public class DataOpsAdminController {
             long newExecutionId = batchJobLaunchService.restart(executionId);
             return ResponseEntity.accepted().body("배치 재시작: executionId=" + newExecutionId);
         } catch (BatchLaunchRejectedException e) {
-            return ResponseEntity.status(HttpStatus.CONFLICT).body(e.getMessage());
+            log.warn("[admin] 배치 재시작 거부: {}", e.getMessage());
+            return conflict(e);
         }
     }
 
-    private static ResponseEntity<String> conflict() {
-        return ResponseEntity.status(HttpStatus.CONFLICT)
-            .body("이미 실행 중인 배치가 있거나 배치를 시작할 수 없습니다. 배치 실행 이력과 서버 로그를 확인하세요.");
+    /**
+     * 배치 시작 거부(409)는 사유별 고정 문구만 돌려준다. 예외 메시지에는 Job 이름·executionId·내부 오류가 들어가고, 요청값을 응답에
+     * 되돌려 쓰면 CodeQL이 반사형 XSS로 잡는다 - 상세 사유는 각 호출부의 WARN 로그로 남긴다.
+     */
+    private static ResponseEntity<String> conflict(BatchLaunchRejectedException e) {
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(e.getReason().getUserMessage());
     }
 }

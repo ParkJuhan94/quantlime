@@ -88,7 +88,7 @@ public class BacktestAdminController {
         log.info("[admin] 횡단면 백테스트 수동 트리거 요청: market={}, scoreVersion={}, nullTest={}, nullRepeats={}",
             market, scoreVersion, nullTest, nullRepeats);
         if (market != null && !market.isBlank() && !isSupportedMarket(market)) {
-            return ResponseEntity.badRequest().body("지원하지 않는 시장입니다: " + market);
+            return ResponseEntity.badRequest().body("지원하지 않는 시장입니다. KOSPI·KOSDAQ·NASDAQ·NYSE 중에서 고르세요.");
         }
         return launch("횡단면 백테스트",
             () -> backtestBatchLauncher.launchCrossSectional(market, scoreVersion, nullTest, nullRepeats));
@@ -103,7 +103,9 @@ public class BacktestAdminController {
             long executionId = launcher.get();
             return ResponseEntity.accepted().body("%s 시작: executionId=%d".formatted(label, executionId));
         } catch (BatchLaunchRejectedException e) {
-            return ResponseEntity.status(HttpStatus.CONFLICT).body(e.getMessage());
+            // 응답은 사유별 고정 문구만 - 예외 메시지(Job 이름·내부 오류)는 로그로 남긴다(DataOpsAdminController.conflict와 같은 이유)
+            log.warn("[admin] {} 시작 거부: {}", label, e.getMessage());
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(e.getReason().getUserMessage());
         }
     }
 }

@@ -5,6 +5,7 @@ import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.verify;
 
 import com.quantlime.batch.common.BatchLaunchRejectedException;
+import com.quantlime.batch.common.BatchLaunchRejectedException.Reason;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -36,7 +37,7 @@ class BacktestWeeklySchedulerTest {
     @Test
     @DisplayName("[다른 백테스트 Job이 실행 중이라 거부되어도 예외를 던지지 않는다]")
     void runWeeklyBacktest_rejected_doesNotThrow() {
-        given(launcher.launchWeekly()).willThrow(new BatchLaunchRejectedException("이미 실행 중인 배치가 있습니다"));
+        given(launcher.launchWeekly()).willThrow(new BatchLaunchRejectedException(Reason.RUNNING, "이미 실행 중인 배치가 있습니다"));
 
         assertThatCode(scheduler::runWeeklyBacktest).doesNotThrowAnyException();
     }

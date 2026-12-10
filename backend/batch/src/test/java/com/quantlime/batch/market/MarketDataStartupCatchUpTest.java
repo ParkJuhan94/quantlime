@@ -13,6 +13,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import com.quantlime.batch.common.BatchExecutionView;
 import com.quantlime.batch.common.BatchJobLaunchService;
 import com.quantlime.batch.common.BatchLaunchRejectedException;
+import com.quantlime.batch.common.BatchLaunchRejectedException.Reason;
 import com.quantlime.price.scheduler.DomesticRegularCloseCaptureScheduler;
 import com.quantlime.price.service.OverseasPreviousCloseRefreshService;
 import com.quantlime.tradingflow.service.StockInvestorTradingRefreshService;
@@ -97,7 +98,7 @@ class MarketDataStartupCatchUpTest {
     @Test
     @DisplayName("[같은 Job이 이미 실행 중이라 시작이 거부되면 기다리지 않고 다음 단계로 넘어간다]")
     void catchUp_launchRejected_skipsWaiting() {
-        given(launchService.launchMarketRefresh()).willThrow(new BatchLaunchRejectedException("이미 실행 중인 배치가 있습니다"));
+        given(launchService.launchMarketRefresh()).willThrow(new BatchLaunchRejectedException(Reason.RUNNING, "이미 실행 중인 배치가 있습니다"));
 
         catchUp.catchUp();
 
