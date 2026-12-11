@@ -4,16 +4,19 @@ import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.quantlime.auth.jwt.JwtTokenProvider;
 import com.quantlime.batch.common.BatchLaunchRejectedException;
+import com.quantlime.batch.common.BatchLaunchRejectedException.Reason;
 import com.quantlime.support.MockedServicesApiTestSupport;
 import com.quantlime.user.UserFixture;
 import com.quantlime.user.domain.OAuthProvider;
 import com.quantlime.user.domain.User;
 import com.quantlime.user.domain.UserRole;
 import com.quantlime.user.repository.UserRepository;
+import java.nio.charset.StandardCharsets;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
@@ -114,9 +117,11 @@ class BacktestAdminControllerTest extends MockedServicesApiTestSupport {
     @DisplayName("[다른 백테스트 Job이 실행 중이라 거부되면 409다]")
     void admin_rejectedLaunch_isConflict() throws Exception {
         given(backtestBatchLauncher.launchUniverse(false))
-            .willThrow(new BatchLaunchRejectedException("이미 실행 중인 배치가 있습니다"));
+            .willThrow(new BatchLaunchRejectedException(Reason.RUNNING, "이미 실행 중인 배치가 있습니다"));
 
         mockMvc.perform(post("/api/admin/backtest/run-universe").header("Authorization", adminAuth))
-            .andExpect(status().isConflict());
+            .andExpect(status().isConflict())
+            .andExpect(content().encoding(StandardCharsets.UTF_8))
+            .andExpect(content().string(Reason.RUNNING.getUserMessage()));
     }
 }

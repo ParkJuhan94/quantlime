@@ -55,7 +55,8 @@ public class BatchMetadataChecker {
         List<String> missing = findMissingTables();
         if (!missing.isEmpty()) {
             log.error("배치 메타 테이블 누락으로 실행 거부: missing={}", missing);
-            throw new BatchLaunchRejectedException("배치 메타 테이블이 없어 실행할 수 없습니다: " + missing);
+            throw new BatchLaunchRejectedException(BatchLaunchRejectedException.Reason.UNAVAILABLE,
+                "배치 메타 테이블이 없어 실행할 수 없습니다: " + missing);
         }
     }
 }

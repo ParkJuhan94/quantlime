@@ -9,6 +9,7 @@ import static org.mockito.Mockito.verify;
 import com.quantlime.batch.common.BatchExecutionView;
 import com.quantlime.batch.common.BatchJobLaunchService;
 import com.quantlime.batch.common.BatchLaunchRejectedException;
+import com.quantlime.batch.common.BatchLaunchRejectedException.Reason;
 import com.quantlime.batch.price.PriceResettleJobConfig;
 import com.quantlime.batch.price.RegularCloseBackfillJobConfig;
 import com.quantlime.batch.score.ScoreRebuildJobConfig;
@@ -182,7 +183,7 @@ class MarketRefreshAfterPriceJobTriggerTest {
         deferral.markRejected();
         given(launchService.recentExecutions(anyInt())).willReturn(List.of());
         given(launchService.launchMarketRefresh())
-            .willThrow(new BatchLaunchRejectedException("이미 실행 중"))
+            .willThrow(new BatchLaunchRejectedException(Reason.RUNNING, "이미 실행 중"))
             .willThrow(new IllegalStateException("db down"));
 
         trigger.onPriceScoreJobFinished(new PriceScoreJobFinishedEvent(

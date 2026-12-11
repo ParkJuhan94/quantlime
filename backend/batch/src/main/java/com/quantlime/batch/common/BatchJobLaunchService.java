@@ -1,5 +1,6 @@
 package com.quantlime.batch.common;
 
+import com.quantlime.batch.common.BatchLaunchRejectedException.Reason;
 import com.quantlime.batch.flowscore.FlowScoreJobConfig;
 import com.quantlime.batch.market.MarketRefreshJobConfig;
 import com.quantlime.batch.price.PriceResettleJobConfig;
@@ -151,8 +152,8 @@ public class BatchJobLaunchService {
         JobExecution previous = requireExecution(executionId);
         BatchStatus status = previous.getStatus();
         if (status != BatchStatus.FAILED && status != BatchStatus.STOPPED) {
-            throw new BatchLaunchRejectedException("재시작할 수 없는 상태입니다: executionId=%d, status=%s"
-                .formatted(executionId, status));
+            throw new BatchLaunchRejectedException(Reason.NOT_RESTARTABLE,
+                "재시작할 수 없는 상태입니다: executionId=%d, status=%s".formatted(executionId, status));
         }
         String jobName = previous.getJobInstance().getJobName();
         Job job = requireJob(jobName);
@@ -194,7 +195,7 @@ public class BatchJobLaunchService {
     private Job requireJob(String jobName) {
         Job job = jobsByName.get(jobName);
         if (job == null) {
-            throw new BatchLaunchRejectedException("지원하지 않는 Job입니다: " + jobName);
+            throw new BatchLaunchRejectedException(Reason.UNAVAILABLE, "지원하지 않는 Job입니다: " + jobName);
         }
         return job;
     }
@@ -203,7 +204,7 @@ public class BatchJobLaunchService {
         metadataChecker.requireComplete();
         for (String exclusive : BatchJobGroups.exclusiveWith(jobName)) {
             if (!jobRepository.findRunningJobExecutions(exclusive).isEmpty()) {
-                throw new BatchLaunchRejectedException(
+                throw new BatchLaunchRejectedException(Reason.RUNNING,
                     "이미 실행 중인 배치가 있습니다: running=%s, requested=%s".formatted(exclusive, jobName));
             }
         }
@@ -216,7 +217,7 @@ public class BatchJobLaunchService {
             log.info("배치 Job 시작: jobName={}, executionId={}", job.getName(), execution.getId());
             return execution.getId();
         } catch (Exception e) {
-            throw new BatchLaunchRejectedException("배치 Job을 시작하지 못했습니다: " + e.getMessage(), e);
+            throw new BatchLaunchRejectedException(Reason.UNAVAILABLE, "배치 Job을 시작하지 못했습니다: " + e.getMessage(), e);
         }
     }
 }

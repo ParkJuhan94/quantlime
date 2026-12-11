@@ -9,12 +9,14 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.quantlime.batch.common.BatchExecutionView;
 import com.quantlime.batch.common.BatchJobLaunchService;
 import com.quantlime.batch.common.BatchLaunchRejectedException;
+import com.quantlime.batch.common.BatchLaunchRejectedException.Reason;
 import com.quantlime.batch.price.PriceResettleMarket;
 import com.quantlime.common.exception.GlobalExceptionHandler;
 import com.quantlime.market.service.MarketDataRefreshService;
@@ -144,10 +146,11 @@ class DataOpsAdminControllerTest {
     @DisplayName("[스코어 재구성은 이미 실행 중이거나 메타 테이블이 없어 거부되면 409다]")
     void rebuildScores_rejected_isConflict() throws Exception {
         given(batchJobLaunchService.launchScoreRebuild(LocalDate.of(2026, 10, 1)))
-            .willThrow(new BatchLaunchRejectedException("이미 실행 중인 배치가 있습니다"));
+            .willThrow(new BatchLaunchRejectedException(Reason.RUNNING, "이미 실행 중인 배치가 있습니다"));
 
         mockMvc.perform(post("/api/admin/data/scores/rebuild").param("from", "2026-10-01").param("confirm", "true"))
-            .andExpect(status().isConflict());
+            .andExpect(status().isConflict())
+            .andExpect(content().string(Reason.RUNNING.getUserMessage()));
     }
 
     @Test
@@ -175,7 +178,7 @@ class DataOpsAdminControllerTest {
     @DisplayName("[수급 점수 백필은 이미 실행 중이거나 메타 테이블이 없어 거부되면 409다]")
     void backfillFlowScores_rejected_isConflict() throws Exception {
         given(batchJobLaunchService.launchFlowScore(LocalDate.of(2026, 11, 1), LocalDate.of(2026, 12, 5)))
-            .willThrow(new BatchLaunchRejectedException("이미 실행 중인 배치가 있습니다"));
+            .willThrow(new BatchLaunchRejectedException(Reason.RUNNING, "이미 실행 중인 배치가 있습니다"));
 
         mockMvc.perform(post("/api/admin/data/flow-scores/backfill").param("from", "2026-11-01").param("to", "2026-12-05"))
             .andExpect(status().isConflict());
@@ -213,10 +216,11 @@ class DataOpsAdminControllerTest {
     @DisplayName("[배치 재시작은 새 executionId로 202, 재시작할 수 없는 상태면 409다]")
     void restartBatchExecution_acceptedOrConflict() throws Exception {
         given(batchJobLaunchService.restart(7L)).willReturn(8L);
-        given(batchJobLaunchService.restart(9L)).willThrow(new BatchLaunchRejectedException("재시작할 수 없는 상태입니다"));
+        given(batchJobLaunchService.restart(9L)).willThrow(new BatchLaunchRejectedException(Reason.NOT_RESTARTABLE, "재시작할 수 없는 상태입니다"));
 
         mockMvc.perform(post("/api/admin/data/batch/executions/7/restart")).andExpect(status().isAccepted());
-        mockMvc.perform(post("/api/admin/data/batch/executions/9/restart")).andExpect(status().isConflict());
+        mockMvc.perform(post("/api/admin/data/batch/executions/9/restart")).andExpect(status().isConflict())
+            .andExpect(content().string(Reason.NOT_RESTARTABLE.getUserMessage()));
     }
 
     @Test
@@ -254,7 +258,7 @@ class DataOpsAdminControllerTest {
     @DisplayName("[가격 재확정은 시작이 거부되면 409이고 예외 메시지를 응답에 싣지 않는다]")
     void resettle_rejected_returns409WithFixedMessage() throws Exception {
         given(batchJobLaunchService.launchPriceResettle(any(), any()))
-            .willThrow(new BatchLaunchRejectedException("이미 실행 중인 배치가 있습니다: running=scoreRebuildJob"));
+            .willThrow(new BatchLaunchRejectedException(Reason.RUNNING, "이미 실행 중인 배치가 있습니다: running=scoreRebuildJob"));
 
         String body = mockMvc.perform(post("/api/admin/data/prices/resettle").param("market", "DOMESTIC")
                 .param("from", "2026-10-01"))
@@ -262,7 +266,7 @@ class DataOpsAdminControllerTest {
             .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
 
         assertThat(body).doesNotContain("scoreRebuildJob")
-            .isEqualTo("이미 실행 중인 배치가 있거나 배치를 시작할 수 없습니다. 배치 실행 이력과 서버 로그를 확인하세요.");
+            .isEqualTo(Reason.RUNNING.getUserMessage());
     }
 
     @Test
@@ -299,7 +303,7 @@ class DataOpsAdminControllerTest {
     @DisplayName("[정규장 종가 소급 확정은 시작이 거부되면 409다]")
     void backfillRegularClose_rejected_returns409() throws Exception {
         given(batchJobLaunchService.launchRegularCloseBackfill(any(), anyInt()))
-            .willThrow(new BatchLaunchRejectedException("이미 실행 중인 배치가 있습니다"));
+            .willThrow(new BatchLaunchRejectedException(Reason.RUNNING, "이미 실행 중인 배치가 있습니다"));
 
         mockMvc.perform(post("/api/admin/data/prices/backfill-regular-close"))
             .andExpect(status().isConflict());
@@ -309,12 +313,13 @@ class DataOpsAdminControllerTest {
     @DisplayName("[갭필은 종목코드가 있으면 단건만 동기로, 전종목은 배치 Job을 시작해 202, 이미 실행 중이면 409]")
     void refresh_singleSync_allLaunchesJob() throws Exception {
         mockMvc.perform(post("/api/admin/data/refresh").param("stockCode", "005930"))
-            .andExpect(status().isOk());
+            .andExpect(status().isOk())
+            .andExpect(content().string("가격/스코어 갱신 완료(단건)"));
         verify(marketDataRefreshService).refreshStock("005930");
         verifyNoInteractions(batchJobLaunchService);
 
         given(batchJobLaunchService.launchMarketRefresh()).willReturn(9L)
-            .willThrow(new BatchLaunchRejectedException("이미 실행 중인 배치가 있습니다"));
+            .willThrow(new BatchLaunchRejectedException(Reason.RUNNING, "이미 실행 중인 배치가 있습니다"));
         assertThat(mockMvc.perform(post("/api/admin/data/refresh")).andExpect(status().isAccepted())
             .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8))
             .isEqualTo("전종목 가격/스코어 갱신 시작: executionId=9");

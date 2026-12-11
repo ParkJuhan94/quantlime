@@ -15,8 +15,11 @@ import com.quantlime.user.repository.UserRepository;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.ResultActions;
 
 @Tag("integration")
 class AdminNotificationControllerTest extends MockedServicesApiTestSupport {
@@ -137,5 +140,34 @@ class AdminNotificationControllerTest extends MockedServicesApiTestSupport {
                 .content("{\"title\":\"" + longTitle + "\",\"content\":\"내용\"}"))
             .andExpect(status().isBadRequest());
         assertThat(notificationRepository.findAll()).isEmpty();
+    }
+
+    // 값은 JSON 문자열 안에 그대로 들어간다 - "/\\\\x"는 역슬래시 하나, "\\t"는 탭이 된다
+    @ParameterizedTest
+    @ValueSource(strings = {"https://evil.example", "//evil.example", "/\\\\evil.example", "/\\t/evil.example", "feed", ""})
+    @DisplayName("[링크가 사이트 안 경로가 아니면 400이고 알림은 저장되지 않는다 - 푸시 클릭이 외부 주소를 열 수 있는 형태]")
+    void broadcast_externalLinkUrl_returns400(String linkUrl) throws Exception {
+        postBroadcast("{\"title\":\"제목\",\"content\":\"내용\",\"linkUrl\":\"" + linkUrl + "\"}")
+            .andExpect(status().isBadRequest());
+
+        assertThat(notificationRepository.findAll()).isEmpty();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"\"/notices/1\"", "\"/stocks/005930?tab=flow\"", "null"})
+    @DisplayName("[사이트 안 경로이거나 링크가 없으면 202다]")
+    void broadcast_internalOrNoLinkUrl_returns202(String linkUrlJson) throws Exception {
+        postBroadcast("{\"title\":\"제목\",\"content\":\"내용\",\"linkUrl\":" + linkUrlJson + "}")
+            .andExpect(status().isAccepted());
+    }
+
+    private ResultActions postBroadcast(String body) throws Exception {
+        User admin = userRepository.save(UserFixture.createUser(OAuthProvider.GOOGLE, "admin"));
+        String adminToken = jwtTokenProvider.createAccessToken(admin.getId(), UserRole.ADMIN);
+
+        return mockMvc.perform(post("/api/admin/notifications/broadcast")
+            .header("Authorization", "Bearer " + adminToken)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(body));
     }
 }
