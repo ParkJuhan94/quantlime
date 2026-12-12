@@ -9,6 +9,7 @@ import com.quantlime.feed.domain.FeedReportReason;
 import com.quantlime.feed.domain.FeedReportTarget;
 import com.quantlime.feed.dto.response.AdminFeedCommentResponse;
 import com.quantlime.feed.dto.response.AdminFeedPostResponse;
+import com.quantlime.feed.dto.response.FeedReportReasonCountResponse;
 import com.quantlime.feed.exception.FeedErrorCode;
 import com.quantlime.feed.implement.FeedCommentAppender;
 import com.quantlime.feed.implement.FeedCommentReader;
@@ -20,6 +21,7 @@ import com.quantlime.feed.implement.FeedReportReader;
 import com.quantlime.user.domain.User;
 import com.quantlime.user.exception.UserErrorCode;
 import com.quantlime.user.implement.UserReader;
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -81,20 +83,27 @@ public class FeedModerationService {
     @Transactional(readOnly = true)
     public Slice<AdminFeedPostResponse> getHiddenPosts(Pageable pageable) {
         Slice<FeedPost> posts = feedPostReader.findHiddenOrderByIdDesc(pageable);
-        Map<Long, Long> counts = reportCounts(FeedReportTarget.POST, posts.getContent().stream().map(FeedPost::getId).toList());
-        return posts.map(post -> new AdminFeedPostResponse(
-            post.getId(), post.getUser().getNickname(), post.getCategory().getLabel(), post.getTitle(),
-            post.getImageUrl(), counts.getOrDefault(post.getId(), 0L), post.getCreatedAt()));
+        Map<Long, List<FeedReportReasonCountResponse>> reasons =
+            reasonCounts(FeedReportTarget.POST, posts.getContent().stream().map(FeedPost::getId).toList());
+        return posts.map(post -> {
+            List<FeedReportReasonCountResponse> postReasons = reasons.getOrDefault(post.getId(), List.of());
+            return new AdminFeedPostResponse(
+                post.getId(), post.getUser().getNickname(), post.getCategory().getLabel(), post.getTitle(),
+                post.getImageUrl(), totalCount(postReasons), postReasons, post.getCreatedAt());
+        });
     }
 
     @Transactional(readOnly = true)
     public Slice<AdminFeedCommentResponse> getHiddenComments(Pageable pageable) {
         Slice<FeedComment> comments = feedCommentReader.findHiddenOrderByIdDesc(pageable);
-        Map<Long, Long> counts =
-            reportCounts(FeedReportTarget.COMMENT, comments.getContent().stream().map(FeedComment::getId).toList());
-        return comments.map(comment -> new AdminFeedCommentResponse(
-            comment.getId(), comment.getFeedPost().getId(), comment.getUser().getNickname(), comment.getContent(),
-            counts.getOrDefault(comment.getId(), 0L), comment.getCreatedAt()));
+        Map<Long, List<FeedReportReasonCountResponse>> reasons =
+            reasonCounts(FeedReportTarget.COMMENT, comments.getContent().stream().map(FeedComment::getId).toList());
+        return comments.map(comment -> {
+            List<FeedReportReasonCountResponse> commentReasons = reasons.getOrDefault(comment.getId(), List.of());
+            return new AdminFeedCommentResponse(
+                comment.getId(), comment.getFeedPost().getId(), comment.getUser().getNickname(), comment.getContent(),
+                totalCount(commentReasons), commentReasons, comment.getCreatedAt());
+        });
     }
 
     @Transactional
@@ -155,14 +164,25 @@ public class FeedModerationService {
         return feedReportReader.countByTargetTypeAndTargetId(target, targetId) >= AUTO_HIDE_THRESHOLD;
     }
 
-    private Map<Long, Long> reportCounts(FeedReportTarget target, List<Long> ids) {
-        Map<Long, Long> map = new HashMap<>();
+    // 사유는 건수가 많은 순, 같으면 enum 선언 순서로 정렬해 화면이 매번 같은 순서로 그리게 한다.
+    private Map<Long, List<FeedReportReasonCountResponse>> reasonCounts(FeedReportTarget target, List<Long> ids) {
         if (ids.isEmpty()) {
-            return map;
+            return Map.of();
         }
-        for (Object[] row : feedReportReader.countByTargetIds(target, ids)) {
-            map.put((Long) row[0], (Long) row[1]);
+        Map<Long, EnumMap<FeedReportReason, Long>> grouped = new HashMap<>();
+        for (Object[] row : feedReportReader.countByTargetIdsGroupByReason(target, ids)) {
+            grouped.computeIfAbsent((Long) row[0], id -> new EnumMap<>(FeedReportReason.class))
+                .put((FeedReportReason) row[1], (Long) row[2]);
         }
-        return map;
+        Map<Long, List<FeedReportReasonCountResponse>> result = new HashMap<>();
+        grouped.forEach((targetId, counts) -> result.put(targetId, counts.entrySet().stream()
+            .sorted(Map.Entry.<FeedReportReason, Long>comparingByValue().reversed())
+            .map(e -> new FeedReportReasonCountResponse(e.getKey().name(), e.getKey().getLabel(), e.getValue()))
+            .toList()));
+        return result;
+    }
+
+    private static long totalCount(List<FeedReportReasonCountResponse> reasons) {
+        return reasons.stream().mapToLong(FeedReportReasonCountResponse::count).sum();
     }
 }

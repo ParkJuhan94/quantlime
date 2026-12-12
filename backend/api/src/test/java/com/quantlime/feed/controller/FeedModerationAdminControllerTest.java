@@ -72,16 +72,21 @@ class FeedModerationAdminControllerTest extends MockedServicesApiTestSupport {
     }
 
     @Test
-    @DisplayName("[숨김 글·댓글 목록은 누적 신고 수와 함께 돌려준다]")
+    @DisplayName("[숨김 글·댓글 목록은 누적 신고 수와 사유별 건수를 함께 돌려준다]")
     void hiddenLists_includeReportCount() throws Exception {
         mockMvc.perform(get("/api/admin/feed-moderation/posts/hidden").header("Authorization", adminAuth))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.content.length()").value(1))
-            .andExpect(jsonPath("$.content[0].reportCount").value(1));
+            .andExpect(jsonPath("$.content[0].reportCount").value(1))
+            .andExpect(jsonPath("$.content[0].reasons[0].reason").value("SPAM"))
+            .andExpect(jsonPath("$.content[0].reasons[0].label").value("도배/스팸"))
+            .andExpect(jsonPath("$.content[0].reasons[0].count").value(1));
         mockMvc.perform(get("/api/admin/feed-moderation/comments/hidden").header("Authorization", adminAuth))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.content.length()").value(1))
-            .andExpect(jsonPath("$.content[0].reportCount").value(1));
+            .andExpect(jsonPath("$.content[0].reportCount").value(1))
+            .andExpect(jsonPath("$.content[0].reasons[0].reason").value("ABUSE"))
+            .andExpect(jsonPath("$.content[0].reasons.length()").value(1));
     }
 
     @Test
