@@ -179,6 +179,19 @@ export async function backfillRegularClose(stockCodes: string[], days?: number):
   return data
 }
 
+// 종목별 투자자 매매동향(수급 점수의 원천). 둘 다 202만 돌려주는 비배치 작업이라 응답에 executionId가 없고 진행은 서버 로그로 본다
+export async function refreshInvestorTrading(): Promise<string> {
+  const { data } = await apiClient.post<string>('/api/admin/data/stock-investor-trading/refresh')
+  return data
+}
+
+export async function backfillInvestorTrading(days?: number): Promise<string> {
+  const { data } = await apiClient.post<string>('/api/admin/data/stock-investor-trading/backfill', null, {
+    params: { days },
+  })
+  return data
+}
+
 export async function rebuildScores(from: string): Promise<string> {
   const { data } = await apiClient.post<string>('/api/admin/data/scores/rebuild', null, {
     params: { from, confirm: true },
