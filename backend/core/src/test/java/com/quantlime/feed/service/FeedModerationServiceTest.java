@@ -22,6 +22,7 @@ import com.quantlime.feed.domain.FeedReportReason;
 import com.quantlime.feed.domain.FeedReportTarget;
 import com.quantlime.feed.dto.response.AdminFeedCommentResponse;
 import com.quantlime.feed.dto.response.AdminFeedPostResponse;
+import com.quantlime.feed.dto.response.FeedReportReasonCountResponse;
 import com.quantlime.feed.implement.FeedCommentAppender;
 import com.quantlime.feed.implement.FeedCommentReader;
 import com.quantlime.feed.implement.FeedPostAppender;
@@ -38,7 +39,6 @@ import com.quantlime.user.domain.OAuthProvider;
 import com.quantlime.user.domain.User;
 import com.quantlime.user.implement.UserReader;
 import com.quantlime.user.repository.UserRepository;
-import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
@@ -247,7 +247,7 @@ class FeedModerationServiceTest {
     }
 
     @Test
-    @DisplayName("[숨김 글 목록은 글마다 신고 수를 붙이고, 신고 기록이 없으면 0으로 둔다]")
+    @DisplayName("[숨김 글 목록은 글마다 사유별 신고 수(많은 순)와 합계를 붙이고, 신고 기록이 없으면 0·빈 목록으로 둔다]")
     void getHiddenPosts_attachesReportCounts() {
         FeedPost reported = postBy(userWithId(1L, "a"));
         ReflectionTestUtils.setField(reported, "id", 10L);
@@ -256,13 +256,19 @@ class FeedModerationServiceTest {
         Pageable pageable = PageRequest.of(0, 20);
         given(feedPostRepository.findHiddenOrderByIdDesc(pageable))
             .willReturn(new SliceImpl<>(List.of(reported, unreported), pageable, false));
-        given(feedReportRepository.countByTargetIds(eq(FeedReportTarget.POST), anyCollection()))
-            .willReturn(Collections.singletonList(new Object[] {10L, 3L}));
+        given(feedReportRepository.countByTargetIdsGroupByReason(eq(FeedReportTarget.POST), anyCollection()))
+            .willReturn(List.of(
+                new Object[] {10L, FeedReportReason.ABUSE, 1L},
+                new Object[] {10L, FeedReportReason.SPAM, 2L}));
 
         Slice<AdminFeedPostResponse> result = service.getHiddenPosts(pageable);
 
         assertThat(result.getContent()).extracting(AdminFeedPostResponse::id, AdminFeedPostResponse::reportCount)
             .containsExactly(tuple(10L, 3L), tuple(11L, 0L));
+        assertThat(result.getContent().get(0).reasons()).containsExactly(
+            new FeedReportReasonCountResponse("SPAM", "도배/스팸", 2L),
+            new FeedReportReasonCountResponse("ABUSE", "욕설/비방", 1L));
+        assertThat(result.getContent().get(1).reasons()).isEmpty();
     }
 
     @Test
@@ -273,11 +279,11 @@ class FeedModerationServiceTest {
             .willReturn(new SliceImpl<>(List.of(), pageable, false));
 
         assertThat(service.getHiddenPosts(pageable).getContent()).isEmpty();
-        verify(feedReportRepository, never()).countByTargetIds(any(), anyCollection());
+        verify(feedReportRepository, never()).countByTargetIdsGroupByReason(any(), anyCollection());
     }
 
     @Test
-    @DisplayName("[숨김 댓글 목록도 신고 수와 원글 id를 담아 돌려준다]")
+    @DisplayName("[숨김 댓글 목록도 사유별 신고 수와 원글 id를 담고, 건수가 같은 사유는 enum 순서로 둔다]")
     void getHiddenComments_attachesReportCounts() {
         FeedPost post = postBy(userWithId(9L, "owner"));
         ReflectionTestUtils.setField(post, "id", 77L);
@@ -286,8 +292,10 @@ class FeedModerationServiceTest {
         Pageable pageable = PageRequest.of(0, 20);
         given(feedCommentRepository.findHiddenOrderByIdDesc(pageable))
             .willReturn(new SliceImpl<>(List.of(comment), pageable, false));
-        given(feedReportRepository.countByTargetIds(eq(FeedReportTarget.COMMENT), anyCollection()))
-            .willReturn(Collections.singletonList(new Object[] {5L, 4L}));
+        given(feedReportRepository.countByTargetIdsGroupByReason(eq(FeedReportTarget.COMMENT), anyCollection()))
+            .willReturn(List.of(
+                new Object[] {5L, FeedReportReason.OTHER, 2L},
+                new Object[] {5L, FeedReportReason.ADVERTISEMENT, 2L}));
 
         Slice<AdminFeedCommentResponse> result = service.getHiddenComments(pageable);
 
@@ -295,6 +303,9 @@ class FeedModerationServiceTest {
             assertThat(r.id()).isEqualTo(5L);
             assertThat(r.postId()).isEqualTo(77L);
             assertThat(r.reportCount()).isEqualTo(4L);
+            // 건수가 같으면 enum 선언 순서(광고/홍보가 기타보다 앞)
+            assertThat(r.reasons()).extracting(FeedReportReasonCountResponse::reason)
+                .containsExactly("ADVERTISEMENT", "OTHER");
         });
     }
 

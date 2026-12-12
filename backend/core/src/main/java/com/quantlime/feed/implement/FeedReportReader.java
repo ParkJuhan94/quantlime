@@ -22,7 +22,7 @@ public class FeedReportReader {
         return feedReportRepository.countByTargetTypeAndTargetId(targetType, targetId);
     }
 
-    public List<Object[]> countByTargetIds(FeedReportTarget targetType, Collection<Long> targetIds) {
-        return feedReportRepository.countByTargetIds(targetType, targetIds);
+    public List<Object[]> countByTargetIdsGroupByReason(FeedReportTarget targetType, Collection<Long> targetIds) {
+        return feedReportRepository.countByTargetIdsGroupByReason(targetType, targetIds);
     }
 }
