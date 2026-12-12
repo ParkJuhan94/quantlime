@@ -63,7 +63,8 @@ class BacktestAdminControllerTest extends MockedServicesApiTestSupport {
         mockMvc.perform(post("/api/admin/backtest/prepare-dataset").header("Authorization", adminAuth))
             .andExpect(status().isAccepted());
         mockMvc.perform(post("/api/admin/backtest/run").param("stockCode", "005930").header("Authorization", adminAuth))
-            .andExpect(status().isOk());
+            .andExpect(status().isOk())
+            .andExpect(content().string("백테스트 완료"));
 
         verify(backtestBatchLauncher).launchDataset();
         verify(backtestService).runBacktest("005930");
