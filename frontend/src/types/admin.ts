@@ -1,3 +1,12 @@
+import type { FeedReportReason } from './feed'
+
+// 대상 하나에 쌓인 신고의 사유별 건수 - 서버가 건수 많은 순으로 정렬해 준다
+export interface AdminReportReasonCount {
+  reason: FeedReportReason
+  label: string
+  count: number
+}
+
 export interface AdminFeedPost {
   id: number
   nickname: string
@@ -5,6 +14,7 @@ export interface AdminFeedPost {
   title: string
   imageUrl: string | null
   reportCount: number
+  reasons: AdminReportReasonCount[]
   createdAt: string
 }
 
@@ -14,6 +24,7 @@ export interface AdminFeedComment {
   nickname: string
   content: string
   reportCount: number
+  reasons: AdminReportReasonCount[]
   createdAt: string
 }
 

@@ -10,8 +10,10 @@ import {
   useRestorePost,
 } from '../../hooks/queries/useAdminModeration'
 import { describeAdminError } from '../../utils/adminError'
+import type { AdminReportReasonCount } from '../../types/admin'
 import { NOTIFICATION_TONE_CLASSES } from '../../utils/notificationType'
 import { formatRelativeTime } from '../../utils/relativeTime'
+import { formatReportReasons } from '../../utils/reportReasons'
 import { resolveUploadUrl } from '../../utils/uploadUrl'
 
 type Tab = 'posts' | 'comments'
@@ -30,6 +32,12 @@ function ReportBadge({ count }: { count: number }) {
       신고 {count}건
     </span>
   )
+}
+
+function ReportReasons({ reasons }: { reasons: AdminReportReasonCount[] }) {
+  const text = formatReportReasons(reasons)
+  if (!text) return null
+  return <p className="mt-1 text-xs text-gray-500">신고 사유 · {text}</p>
 }
 
 function RowActions({ busy, onRestore, onDelete }: { busy: boolean; onRestore: () => void; onDelete: () => void }) {
@@ -137,6 +145,7 @@ export function AdminModerationPage() {
                     </span>
                   </div>
                   <p className="mt-1.5 break-words text-sm font-semibold text-gray-900">{post.title}</p>
+                  <ReportReasons reasons={post.reasons} />
                 </div>
                 <ReportBadge count={post.reportCount} />
               </div>
@@ -171,6 +180,7 @@ export function AdminModerationPage() {
                     </span>
                   </div>
                   <p className="mt-1.5 whitespace-pre-wrap break-words text-sm text-gray-900">{comment.content}</p>
+                  <ReportReasons reasons={comment.reasons} />
                 </div>
                 <ReportBadge count={comment.reportCount} />
               </div>
