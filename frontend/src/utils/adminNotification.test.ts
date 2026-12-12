@@ -28,4 +28,11 @@ describe('validateNotificationForm', () => {
     expect(validateNotificationForm({ ...valid, linkUrl: '//evil.example' })).toContain('사이트 안')
     expect(validateNotificationForm({ ...valid, linkUrl: 'feed' })).toContain('사이트 안')
   })
+
+  it('역슬래시·공백이 든 경로는 URL 파서가 외부 주소로 읽을 수 있어 막는다(백엔드 @Pattern과 같은 규칙)', () => {
+    for (const linkUrl of ['/\\evil.example', '/feed\\x', '/a b', '/feed\tx']) {
+      expect(validateNotificationForm({ ...valid, linkUrl })).toContain('사이트 안')
+    }
+    expect(validateNotificationForm({ ...valid, linkUrl: '/feed/detail?tab=1' })).toBeNull()
+  })
 })

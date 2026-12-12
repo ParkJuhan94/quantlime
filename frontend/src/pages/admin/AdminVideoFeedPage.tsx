@@ -81,10 +81,10 @@ export function AdminVideoFeedPage() {
 
       <AdminActionCard
         title="자막 수집 이벤트 재발행"
-        description="자막 수집 대기 영상(선택됨, 재시도 한도 안의 실패)에 이벤트를 다시 보냅니다. 응답은 처리 결과가 아니라 보낸 건수이고, 실제 처리는 뒤에서 비동기로 진행돼요."
+        description="자막 수집 대기 영상(선택됨, 재시도 한도 안의 실패)에 이벤트를 다시 보냅니다. 응답은 처리 결과가 아니라 보낸 건수이고, 실제 처리는 뒤에서 비동기로 진행돼요. 운영 서버는 자막 자체 수집이 꺼져 있어(유튜브가 서버 IP를 차단) 발행해도 자막이 채워지지 않아요. 운영 자막은 아래 안내대로 로컬에서 올리세요."
         buttonLabel="재발행"
         run={republishTranscribe}
-        renderResult={(count) => <p>{count}건 발행했어요.</p>}
+        renderResult={(count) => <p>{count}건 발행했어요. 운영에서는 자막이 채워지지 않아요.</p>}
       />
 
       <AdminActionCard

@@ -16,7 +16,8 @@ export function validateNotificationForm({ title, content, linkUrl }: Notificati
   if (content.length > NOTIFICATION_LIMITS.content) return `내용은 ${NOTIFICATION_LIMITS.content}자를 넘을 수 없어요.`
   const link = linkUrl.trim()
   if (link) {
-    if (!link.startsWith('/') || link.startsWith('//')) return '링크는 "/feed"처럼 사이트 안의 경로(/로 시작)여야 해요.'
+    // 백엔드 @Pattern과 같은 규칙: /로 시작, 두 번째 글자는 / 나 \\ 가 아님, 역슬래시·공백 문자 없음
+    if (!/^\/(?![/\\])[^\\\s]*$/.test(link)) return '링크는 "/feed"처럼 사이트 안의 경로(/로 시작)여야 해요.'
     if (link.length > NOTIFICATION_LIMITS.linkUrl) return `링크는 ${NOTIFICATION_LIMITS.linkUrl}자를 넘을 수 없어요.`
   }
   return null

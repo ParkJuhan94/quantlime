@@ -56,6 +56,15 @@ export function restartableExecutionIds(
   )
 }
 
+// 목록 자동 갱신 주기. 진행 중인 실행이 있으면 촘촘히, 없어도 완전히 멈추지는 않는다 - 15:36 정기 갱신이나 다른 관리자가
+// 시작한 작업이 화면을 연 채로도 나타나야 해서 느린 주기로 계속 확인한다.
+export const POLL_RUNNING_MS = 5_000
+export const POLL_IDLE_MS = 30_000
+
+export function listPollInterval(executions: { status: string }[]): number {
+  return hasRunning(executions) ? POLL_RUNNING_MS : POLL_IDLE_MS
+}
+
 export function hasRunning(executions: { status: string }[]): boolean {
   return executions.some((execution) => isRunning(execution.status))
 }

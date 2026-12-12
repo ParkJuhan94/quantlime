@@ -7,6 +7,9 @@ import {
   hasRunning,
   isRunning,
   jobLabel,
+  listPollInterval,
+  POLL_IDLE_MS,
+  POLL_RUNNING_MS,
   restartableExecutionIds,
   statusLabel,
 } from './batchExecution'
@@ -111,5 +114,14 @@ describe('restartableExecutionIds', () => {
 
   it('목록이 비어 있으면 빈 집합이다', () => {
     expect(restartableExecutionIds([]).size).toBe(0)
+  })
+})
+
+describe('목록 자동 갱신 주기', () => {
+  it('진행 중인 실행이 있으면 5초, 없으면 멈추지 않고 30초다', () => {
+    expect(listPollInterval([{ status: 'STARTED' }])).toBe(POLL_RUNNING_MS)
+    expect(listPollInterval([{ status: 'COMPLETED' }])).toBe(POLL_IDLE_MS)
+    expect(listPollInterval([])).toBe(POLL_IDLE_MS)
+    expect(POLL_IDLE_MS).toBeGreaterThan(POLL_RUNNING_MS)
   })
 })

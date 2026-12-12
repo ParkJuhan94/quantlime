@@ -9,6 +9,7 @@ import {
   useRestoreComment,
   useRestorePost,
 } from '../../hooks/queries/useAdminModeration'
+import { describeAdminError } from '../../utils/adminError'
 import { NOTIFICATION_TONE_CLASSES } from '../../utils/notificationType'
 import { formatRelativeTime } from '../../utils/relativeTime'
 import { resolveUploadUrl } from '../../utils/uploadUrl'
@@ -75,7 +76,7 @@ export function AdminModerationPage() {
   function run(action: Promise<unknown>, success: string) {
     action.then(
       () => setToast(success),
-      () => setToast('처리에 실패했어요. 잠시 후 다시 시도해 주세요'),
+      (error) => setToast(describeAdminError(error)),
     )
   }
 
