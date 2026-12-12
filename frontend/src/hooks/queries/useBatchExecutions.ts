@@ -1,16 +1,14 @@
 import { useQuery } from '@tanstack/react-query'
 import { fetchBatchExecution, fetchBatchExecutions } from '../../api/admin'
-import { hasRunning, isRunning } from '../../utils/batchExecution'
+import { isRunning, listPollInterval, POLL_RUNNING_MS } from '../../utils/batchExecution'
 import { queryKeys } from '../queryKeys'
 
-const POLL_INTERVAL_MS = 5_000
-
-// 실행 중인 항목이 하나라도 있을 때만 5초마다 다시 불러오고, 모두 끝나면 멈춘다
+// 실행 중인 항목이 있으면 5초, 없으면 30초마다 다시 불러온다(새로 시작된 작업이 화면을 연 채로도 보이게)
 export function useBatchExecutions(limit = 30) {
   return useQuery({
     queryKey: queryKeys.adminBatchExecutions(limit),
     queryFn: () => fetchBatchExecutions(limit),
-    refetchInterval: (query) => (hasRunning(query.state.data ?? []) ? POLL_INTERVAL_MS : false),
+    refetchInterval: (query) => listPollInterval(query.state.data ?? []),
   })
 }
 
@@ -22,7 +20,7 @@ export function useBatchExecutionDetail(executionId: number, enabled: boolean) {
     enabled,
     refetchInterval: (query) => {
       const status = query.state.data?.status
-      return status !== undefined && isRunning(status) ? POLL_INTERVAL_MS : false
+      return status !== undefined && isRunning(status) ? POLL_RUNNING_MS : false
     },
   })
 }

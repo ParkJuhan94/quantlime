@@ -1,8 +1,10 @@
 import { useState } from 'react'
 import {
   backfillFlowScores,
+  backfillInvestorTrading,
   backfillRegularClose,
   rebuildScores,
+  refreshInvestorTrading,
   refreshPricesAndScores,
   repairAdjustedPrices,
   resettlePrices,
@@ -12,6 +14,7 @@ import {
 import { AdminActionCard } from '../../components/admin/AdminActionCard'
 import { BatchStartedResult } from '../../components/admin/BatchStartedResult'
 import type { PriceRepairMarket } from '../../types/admin'
+import { INVESTOR_TRADING_BACKFILL, parseBackfillDays } from '../../utils/adminInvestorTrading'
 
 const INPUT_CLASS =
   'w-full rounded-lg border border-gray-200 px-3 py-2 text-sm text-gray-900 outline-none focus:border-gray-900'
@@ -38,11 +41,13 @@ export function AdminDataOpsPage() {
   const [backfillCodes, setBackfillCodes] = useState('')
   const [backfillDays, setBackfillDays] = useState('')
   const [rebuildFrom, setRebuildFrom] = useState('')
+  const [tradingDays, setTradingDays] = useState('')
   const [flowFrom, setFlowFrom] = useState('')
   const [flowTo, setFlowTo] = useState('')
 
   const days = backfillDays.trim() === '' ? undefined : Number(backfillDays)
   const backfillTargets = splitCodes(backfillCodes)
+  const parsedTradingDays = parseBackfillDays(tradingDays)
 
   return (
     <div className="flex flex-col gap-4">
@@ -261,8 +266,41 @@ export function AdminDataOpsPage() {
       </AdminActionCard>
 
       <AdminActionCard
-        title="8. 수급 점수 백필"
-        description="선택한 기간의 종목별 수급 점수를 계산해 저장합니다. 이미 있는 날짜는 덮어쓰니 다시 실행해도 안전해요. 매일 저녁 수급 갱신이 끝나면 그날치는 자동으로 계산되고, 이 작업은 과거 이력을 채우거나 수급을 다시 수집한 뒤 구간을 다시 계산할 때 써요. 점수 하나에 약 120거래일의 앞선 수급이 필요하니 종목별 수급 이력이 먼저 채워져 있어야 합니다."
+        title="8. 수급 이력 갱신"
+        description="국내 전 종목의 종목별 투자자 매매동향 최근 20거래일을 다시 받아 신규는 저장하고 잠정에서 확정으로 바뀐 행은 덮어씁니다. 약 7분이 걸려요. 배치가 아니라 서버 안에서 비동기로 돌아서 시작 응답에 실행 번호가 없고 진행은 서버 로그로 확인합니다. 이미 수급 작업이 돌고 있으면 시작하지 않습니다."
+        buttonLabel="갱신 실행"
+        run={refreshInvestorTrading}
+      />
+
+      <AdminActionCard
+        title="9. 수급 이력 백필"
+        description="국내 전 종목의 과거 수급 이력을 입력한 거래일 수만큼(최대 1000) 받아 저장합니다. 이미 저장된 행은 건너뛰어 다시 실행해도 안전해요. 수급 점수(10번)를 과거로 채우기 전에 먼저 끝내 두세요. 비배치 작업이라 진행은 서버 로그로 확인하고, 이미 수급 작업이 돌고 있으면 시작하지 않습니다."
+        buttonLabel="백필 실행"
+        disabled={parsedTradingDays === null}
+        confirm={{
+          title: '수급 이력을 과거까지 받을까요?',
+          description: `국내 전 종목을 ${parsedTradingDays ?? INVESTOR_TRADING_BACKFILL.default}거래일치까지 받아요. 400건 기준 약 26분이 걸리고 외부 시세 호출을 많이 써요. 화면을 닫아도 서버에서는 계속 진행돼요.`,
+        }}
+        run={() => backfillInvestorTrading(parsedTradingDays ?? undefined)}
+      >
+        <label className="block text-sm font-semibold text-gray-700" htmlFor="data-trading-days">
+          거래일 수(선택, 1~1000)
+          <input
+            id="data-trading-days"
+            type="number"
+            min={INVESTOR_TRADING_BACKFILL.min}
+            max={INVESTOR_TRADING_BACKFILL.max}
+            value={tradingDays}
+            onChange={(event) => setTradingDays(event.target.value)}
+            placeholder={`비우면 ${INVESTOR_TRADING_BACKFILL.default}일`}
+            className={`mt-1 ${INPUT_CLASS}`}
+          />
+        </label>
+      </AdminActionCard>
+
+      <AdminActionCard
+        title="10. 수급 점수 백필"
+        description="선택한 기간의 종목별 수급 점수를 계산해 저장합니다. 이미 있는 날짜는 덮어쓰니 다시 실행해도 안전해요. 매일 저녁 수급 갱신이 끝나면 그날치는 자동으로 계산되고, 이 작업은 과거 이력을 채우거나 수급을 다시 수집한 뒤 구간을 다시 계산할 때 써요. 점수 하나에 약 120거래일의 앞선 수급이 필요하니 종목별 수급 이력(8·9번)이 먼저 채워져 있어야 합니다."
         buttonLabel="백필 실행"
         disabled={!flowFrom || !flowTo || flowFrom > flowTo}
         run={() => backfillFlowScores(flowFrom, flowTo)}
