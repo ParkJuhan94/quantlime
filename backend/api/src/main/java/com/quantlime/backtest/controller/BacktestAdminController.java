@@ -56,7 +56,8 @@ public class BacktestAdminController {
         log.info("[admin] 종목 백테스트 수동 트리거 시작: stockCode={}", stockCode);
         backtestService.runBacktest(stockCode);
         log.info("[admin] 종목 백테스트 수동 트리거 완료: stockCode={}", stockCode);
-        return ResponseEntity.ok("백테스트 완료: " + stockCode);
+        // 요청값(stockCode)을 응답 본문에 되돌리지 않는다 - 반사 XSS(CodeQL java/xss) 차단. 종목은 로그로 남긴다
+        return ResponseEntity.ok("백테스트 완료");
     }
 
     @PostMapping("/run-universe")
