@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useAuth } from '../../auth/useAuth'
+import { useIsAdmin } from '../../hooks/useIsAdmin'
 import { useRemoveWatchlist, useWatchlistQuery } from '../../hooks/queries/useWatchlist'
 import { useWatchlistGroupsQuery } from '../../hooks/queries/useWatchlistGroups'
 import { useStockPricesQuery } from '../../hooks/queries/useStockPrices'
@@ -20,6 +21,7 @@ interface AppSidePanelProps {
 // 탭이 그대로 유지된다(CLAUDE.md 참고).
 export function AppSidePanel({ onWidthChange }: AppSidePanelProps) {
   const { isAuthenticated } = useAuth()
+  const { isAdmin } = useIsAdmin()
   const watchlistQuery = useWatchlistQuery(isAuthenticated)
   const groupsQuery = useWatchlistGroupsQuery(isAuthenticated)
   const removeWatchlist = useRemoveWatchlist()
@@ -35,8 +37,10 @@ export function AppSidePanel({ onWidthChange }: AppSidePanelProps) {
   // 전부 "-"로만 보이는 문제가 있었다(사용자 리포트, 2026-07-16). REST
   // 폴링을 베이스라인으로 깔고 실시간 푸시가 오면 그걸 우선시하는 이중
   // 소스 패턴으로 수정(StockDetailPage의 livePrice ?? restPrice와 동일).
-  const watchlistSocketPrices = useStockPriceSocket(watchlistCodes)
-  const watchlistRestPrices = useStockPricesQuery(watchlistCodes)
+  // 시세는 관리자만 본다 - 그 외에는 빈 목록을 넘겨 구독·요청을 아예 만들지 않는다(useIsAdmin 참고).
+  const pricedWatchlistCodes = isAdmin ? watchlistCodes : []
+  const watchlistSocketPrices = useStockPriceSocket(pricedWatchlistCodes)
+  const watchlistRestPrices = useStockPricesQuery(pricedWatchlistCodes)
   const watchlistLivePrices: Record<string, PriceBroadcastMessage> = {}
   watchlistCodes.forEach((code) => {
     const price = watchlistSocketPrices[code] ?? watchlistRestPrices[code]
@@ -45,7 +49,7 @@ export function AppSidePanel({ onWidthChange }: AppSidePanelProps) {
   // 최근 본 종목은 관심종목이 아닌 이상 PriceBroadcastScheduler의 폴링
   // 대상에서 애초에 빠져 있어(관심종목 기준으로만 폴링) WebSocket
   // 구독만으로는 시세가 영원히 오지 않는다 - REST 폴링으로 대체한다.
-  const recentlyViewedLivePrices = useStockPricesQuery(recentlyViewed.map((item) => item.stockCode))
+  const recentlyViewedLivePrices = useStockPricesQuery(isAdmin ? recentlyViewed.map((item) => item.stockCode) : [])
 
   useEffect(() => {
     onWidthChange((panelCollapsed ? 0 : PANEL_CONTENT_WIDTH) + PANEL_RAIL_WIDTH)
@@ -74,6 +78,7 @@ export function AppSidePanel({ onWidthChange }: AppSidePanelProps) {
     >
       <HomeSidePanel
         isAuthenticated={isAuthenticated}
+        showPrices={isAdmin}
         watchlist={watchlist}
         watchlistGroups={watchlistGroups}
         watchlistLoading={isAuthenticated && watchlistQuery.isLoading}

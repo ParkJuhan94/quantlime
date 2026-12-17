@@ -27,7 +27,8 @@ export interface AxisBacktestResponse {
 
 export interface DailyScoreResponse {
   tradeDate: string
-  closePrice: number
+  // 시세라서 관리자에게만 값이 오고 그 외에는 null이다
+  closePrice: number | null
   trendScore: number | null
   meanReversionScore: number | null
   quadrant: string | null

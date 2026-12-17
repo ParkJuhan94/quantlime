@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useAuth } from '../auth/useAuth'
+import { useIsAdmin } from '../hooks/useIsAdmin'
 import { useRemoveWatchlist, useWatchlistQuery } from '../hooks/queries/useWatchlist'
 import { useWatchlistGroupsQuery } from '../hooks/queries/useWatchlistGroups'
 import { MarketIndexRow } from '../components/home/MarketIndexRow'
@@ -8,6 +9,7 @@ import { AddToWatchlistGroupPicker } from '../components/home/AddToWatchlistGrou
 
 export function HomePage() {
   const { isAuthenticated } = useAuth()
+  const { isAdmin } = useIsAdmin()
   const watchlistQuery = useWatchlistQuery(isAuthenticated)
   const groupsQuery = useWatchlistGroupsQuery(isAuthenticated)
   const removeWatchlist = useRemoveWatchlist()
@@ -29,7 +31,7 @@ export function HomePage() {
 
   return (
     <div className="space-y-4">
-      <MarketIndexRow />
+      {isAdmin && <MarketIndexRow />}
       <RankingTable watchlistCodes={watchlistCodes} onToggleWatch={toggleWatch} />
       <p className="px-4 py-3 text-center text-xs leading-relaxed text-gray-400">
         퀀트라임에서 제공되는 스코어·코멘트는 투자 판단을 위한 단순 참고용 정보이며, 투자 제안이나 종목 추천이 아닙니다.

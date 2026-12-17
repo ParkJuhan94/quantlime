@@ -9,6 +9,7 @@ import { usePopularStocksQuery } from '../../hooks/queries/usePopularStocks'
 import { useHotSectorsQuery } from '../../hooks/queries/useHotSectors'
 import type { StockDetailResponse } from '../../types/stock'
 import { useAuth } from '../../auth/useAuth'
+import { useIsAdmin } from '../../hooks/useIsAdmin'
 import { useRemoveWatchlist, useWatchlistQuery } from '../../hooks/queries/useWatchlist'
 import { useWatchlistGroupsQuery } from '../../hooks/queries/useWatchlistGroups'
 import { AddToWatchlistGroupPicker } from '../home/AddToWatchlistGroupPicker'
@@ -67,7 +68,8 @@ export function SearchOverlay({ open, onClose }: SearchOverlayProps) {
   const debouncedQuery = useDebouncedValue(query, 300)
   const searchQuery = useStockSearch(debouncedQuery)
   const popularStocksQuery = usePopularStocksQuery(5)
-  const hotSectorsQuery = useHotSectorsQuery(5, open)
+  const { isAdmin } = useIsAdmin()
+  const hotSectorsQuery = useHotSectorsQuery(5, open && isAdmin)
   const resultRefs = useRef<(HTMLLIElement | null)[]>([])
 
   const recentSearchScrollRef = useRef<HTMLDivElement>(null)
@@ -282,7 +284,7 @@ export function SearchOverlay({ open, onClose }: SearchOverlayProps) {
 
             {/* 장중에만 값이 있다(서버 스냅샷 기준) - 마감 후엔 빈 배열이라 섹션 자체를 숨긴다
                 (가짜 등락률을 채우지 않는다, frontend/CLAUDE.md). */}
-            {hotSectorsQuery.data && hotSectorsQuery.data.length > 0 && (
+            {isAdmin && hotSectorsQuery.data && hotSectorsQuery.data.length > 0 && (
               <div className="mb-5">
                 <p className="mb-2 text-xs font-semibold text-gray-400">지금 뜨는 산업</p>
                 <ul className="flex flex-col">
