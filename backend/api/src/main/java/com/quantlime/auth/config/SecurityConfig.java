@@ -33,8 +33,6 @@ public class SecurityConfig {
     private static final String[] PERMIT_ALL_PATTERNS = {
         "/api/auth/**",
         "/api/health",
-        "/api/stocks/**",
-        "/api/market/**",
         // 경로 자체는 열어두되(비로그인도 요청은 도달), 실제 구독 여부
         // 판정은 BacktestController가 401이 아니라 403(SUB_006)으로
         // 응답한다 - 여기서 authenticated()로 올리면 비로그인 요청이
@@ -53,11 +51,23 @@ public class SecurityConfig {
         "/swagger-ui/**",
         "/swagger-ui.html",
         "/v3/api-docs/**",
+        // 연결 요청만 열어 둔다 - SockJS는 Authorization 헤더를 못 실어 여기서는 관리자를 구분할 수 없고,
+        // ADMIN 검사는 STOMP 프레임에서 StompAdminAuthInterceptor가 한다.
         "/ws/**",
         // Prometheus 스크랩 대상(/actuator/prometheus) + health. nginx가
         // /actuator 경로를 프록시하지 않아(frontend/nginx.conf) 외부에서는
         // 애초에 도달 불가하고, docker 내부망의 Prometheus만 호출한다.
         "/actuator/**"
+    };
+
+    private static final String[] PUBLIC_STOCK_PATTERNS = {
+        // 종목 상세(이름·시장·업종). 한 단계만 매칭해 /{code}/price 같은 하위 시세 경로는 포함하지 않는다.
+        // /search·/popular도 이 패턴에 들어간다.
+        "/api/stocks/*",
+        "/api/stocks/*/score",
+        "/api/stocks/*/flow-score",
+        // 시총·PER 등 밸류에이션은 토스가 아니라 네이버 금융에서 받는 값이라 공개로 둔다(2026-12-17 결정).
+        "/api/stocks/*/fundamentals"
     };
 
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
@@ -78,6 +88,12 @@ public class SecurityConfig {
                 session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers(PERMIT_ALL_PATTERNS).permitAll()
+                // 시세는 ADMIN만 본다(2026-12-17 결정) - 토스증권 Open API 약관 제5조 3항이 시세를 제3자에게
+                // 제공하는 것을 비상업 용도까지 금지한다. 소셜 로그인만 하면 USER라 authenticated()로는 부족하다.
+                // 새 경로가 실수로 공개되지 않게 /api/stocks·/api/market은 기본을 ADMIN으로 두고, 시세가 없는 GET만
+                // 앞에서 연다(점수·수급 점수의 구독 판정은 각 컨트롤러가 403으로 한다).
+                .requestMatchers(HttpMethod.GET, PUBLIC_STOCK_PATTERNS).permitAll()
+                .requestMatchers("/api/stocks/**", "/api/market/**").hasRole("ADMIN")
                 // 피드 글쓰기/좋아요/댓글 작성은 로그인이 필요하지만 조회는
                 // 누구나 볼 수 있어야 해서 GET만 따로 permitAll한다(경로
                 // 전체를 열면 글쓰기까지 비로그인으로 뚫림).

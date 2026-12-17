@@ -2,7 +2,6 @@ package com.quantlime.price.controller;
 
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.BDDMockito.given;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -50,7 +49,7 @@ class PriceControllerTest extends MockedMarketApiTestSupport {
     @DisplayName("[분봉 조회 시 before 형식이 UTC Z가 아니면 400을 반환한다]")
     void getMinuteChart_invalidBefore_returns400() throws Exception {
         // when & then: +09:00 오프셋은 토스 쿼리스트링에서 깨지므로 거부한다
-        mockMvc.perform(get("/api/stocks/{stockCode}/minute-chart", stock.getStockCode())
+        mockMvc.perform(getAsAdmin("/api/stocks/{stockCode}/minute-chart", stock.getStockCode())
                 .param("before", "2026-09-01T15:30:00+09:00"))
             .andExpect(status().isBadRequest());
     }
@@ -64,7 +63,7 @@ class PriceControllerTest extends MockedMarketApiTestSupport {
         domesticDailyPriceRepository.save(DomesticDailyPriceFixture.createDailyPrice(stock.getStockCode(), LocalDate.now()));
 
         // when & then
-        mockMvc.perform(get("/api/stocks/{stockCode}/price", stock.getStockCode()))
+        mockMvc.perform(getAsAdmin("/api/stocks/{stockCode}/price", stock.getStockCode()))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.price").value(105))
             .andExpect(jsonPath("$.currency").value("KRW"));
@@ -74,7 +73,7 @@ class PriceControllerTest extends MockedMarketApiTestSupport {
     @DisplayName("[DB에 시세 이력이 없으면 200과 price=null을 반환한다]")
     void getCurrentPrice_noPrice_returnsNullPrice() throws Exception {
         // when & then: DomesticDailyPrice 이력을 저장하지 않은 상태 그대로 조회
-        mockMvc.perform(get("/api/stocks/{stockCode}/price", stock.getStockCode()))
+        mockMvc.perform(getAsAdmin("/api/stocks/{stockCode}/price", stock.getStockCode()))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.price").doesNotExist());
     }
@@ -82,7 +81,7 @@ class PriceControllerTest extends MockedMarketApiTestSupport {
     @Test
     @DisplayName("[존재하지 않는 종목의 현재가를 조회하면 404를 반환한다]")
     void getCurrentPrice_unknownStock_returns404() throws Exception {
-        mockMvc.perform(get("/api/stocks/{stockCode}/price", "999999"))
+        mockMvc.perform(getAsAdmin("/api/stocks/{stockCode}/price", "999999"))
             .andExpect(status().isNotFound());
     }
 
@@ -94,7 +93,7 @@ class PriceControllerTest extends MockedMarketApiTestSupport {
             DomesticDailyPriceFixture.createDailyPrice(stock.getStockCode(), LocalDate.now()));
 
         // when & then
-        mockMvc.perform(get("/api/stocks/{stockCode}/chart", stock.getStockCode())
+        mockMvc.perform(getAsAdmin("/api/stocks/{stockCode}/chart", stock.getStockCode())
                 .param("period", "daily")
                 .param("days", "30"))
             .andExpect(status().isOk())
@@ -104,7 +103,7 @@ class PriceControllerTest extends MockedMarketApiTestSupport {
     @Test
     @DisplayName("[period가 daily가 아니면 400을 반환한다]")
     void getChart_invalidPeriod_returns400() throws Exception {
-        mockMvc.perform(get("/api/stocks/{stockCode}/chart", stock.getStockCode())
+        mockMvc.perform(getAsAdmin("/api/stocks/{stockCode}/chart", stock.getStockCode())
                 .param("period", "weekly"))
             .andExpect(status().isBadRequest());
     }
@@ -112,7 +111,7 @@ class PriceControllerTest extends MockedMarketApiTestSupport {
     @Test
     @DisplayName("[days가 범위를 벗어나면 400을 반환한다]")
     void getChart_daysOutOfRange_returns400() throws Exception {
-        mockMvc.perform(get("/api/stocks/{stockCode}/chart", stock.getStockCode())
+        mockMvc.perform(getAsAdmin("/api/stocks/{stockCode}/chart", stock.getStockCode())
                 .param("days", "1000"))
             .andExpect(status().isBadRequest());
     }

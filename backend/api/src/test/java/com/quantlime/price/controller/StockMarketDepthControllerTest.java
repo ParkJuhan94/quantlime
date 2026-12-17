@@ -1,7 +1,6 @@
 package com.quantlime.price.controller;
 
 import static org.mockito.BDDMockito.given;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -18,7 +17,7 @@ class StockMarketDepthControllerTest extends MockedServicesApiTestSupport {
 
 
     @Test
-    @DisplayName("[호가 조회 시 로그인 없이 200과 호가를 반환한다]")
+    @DisplayName("[ADMIN이 호가를 조회하면 200과 호가를 반환한다]")
     void getOrderbook_success_returns200() throws Exception {
         // given
         given(stockMarketDepthService.getOrderbook("005930")).willReturn(new OrderbookResponse(
@@ -27,7 +26,7 @@ class StockMarketDepthControllerTest extends MockedServicesApiTestSupport {
             List.of(new OrderbookResponse.Level(72000.0, 100.0))));
 
         // when & then
-        mockMvc.perform(get("/api/stocks/{stockCode}/orderbook", "005930"))
+        mockMvc.perform(getAsAdmin("/api/stocks/{stockCode}/orderbook", "005930"))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.asks[0].price").value(72100.0))
             .andExpect(jsonPath("$.bids[0].volume").value(100.0));
@@ -41,7 +40,7 @@ class StockMarketDepthControllerTest extends MockedServicesApiTestSupport {
             new StockWarningResponse("OVERHEATED", "단기과열종목", "KRX", "2026-03-26", null)));
 
         // when & then
-        mockMvc.perform(get("/api/stocks/{stockCode}/warnings", "005930"))
+        mockMvc.perform(getAsAdmin("/api/stocks/{stockCode}/warnings", "005930"))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$[0].label").value("단기과열종목"));
     }

@@ -162,7 +162,7 @@ public class MarketController {
         description = "지정한 시장(scope)의 종목을 정렬 기준(sort)으로 정렬한 상위 N개를 조회한다(장중에만 갱신). "
             + "scope=overseas는 Toss 랭킹 API(최대 100건) 기반이라 watchlistOnly=true여도 top100 밖의 "
             + "관심종목은 gainers/losers일 때만 자체 계산으로 걸러진다(amount/volume은 top100 이내로 제한). "
-            + "watchlistOnly=true면 로그인한 사용자의 관심종목만 걸러 정렬한다(비로그인이면 빈 배열). "
+            + "watchlistOnly=true면 로그인한 사용자의 관심종목만 걸러 정렬한다. "
             + "period(realtime|1d|1w|1mo|3mo|6mo|1y)는 토스 랭킹 duration과 1:1 대응하며, 1w 이상에서 "
             + "관심종목만 보기는 토스 top100을 관심종목으로 거른다"
     )

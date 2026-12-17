@@ -18,6 +18,7 @@ import com.quantlime.market.repository.BenchmarkIndexRepository;
 import com.quantlime.support.MockedMarketApiTestSupport;
 import com.quantlime.user.UserFixture;
 import com.quantlime.user.domain.User;
+import com.quantlime.user.domain.UserRole;
 import com.quantlime.user.repository.UserRepository;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -69,7 +70,7 @@ class MarketControllerTest extends MockedMarketApiTestSupport {
     @DisplayName("[지금 뜨는 산업 조회 시 스냅샷이 비어 있으면(장 마감) 200과 빈 배열을 반환한다]")
     void getHotSectors_emptySnapshot_returnsEmptyArray() throws Exception {
         // when & then
-        mockMvc.perform(get("/api/market/sectors"))
+        mockMvc.perform(getAsAdmin("/api/market/sectors"))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$").isEmpty());
     }
@@ -78,7 +79,7 @@ class MarketControllerTest extends MockedMarketApiTestSupport {
     @DisplayName("[지금 뜨는 산업 조회 시 limit이 범위를 벗어나면 400을 반환한다]")
     void getHotSectors_limitOutOfRange_returns400() throws Exception {
         // when & then
-        mockMvc.perform(get("/api/market/sectors").param("limit", "0"))
+        mockMvc.perform(getAsAdmin("/api/market/sectors").param("limit", "0"))
             .andExpect(status().isBadRequest());
     }
 
@@ -95,7 +96,7 @@ class MarketControllerTest extends MockedMarketApiTestSupport {
                 new MarketIndexResponse.IndexQuote(12600.99, -60.94, -0.48, false, 12500.10, -1.28, "AFTER_MARKET")));
 
         // when & then
-        mockMvc.perform(get("/api/market/indices"))
+        mockMvc.perform(getAsAdmin("/api/market/indices"))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.usdKrwRate").value(1380.5))
             .andExpect(jsonPath("$.usdKrwChangeType").value("UP"))
@@ -124,7 +125,7 @@ class MarketControllerTest extends MockedMarketApiTestSupport {
             BenchmarkIndex.of("KOSPI", LocalDate.of(2026, 7, 15), 7082.91, 7424.18, 7082.91, 7284.41));
 
         // when & then
-        mockMvc.perform(get("/api/market/indices/{code}/chart", "KOSPI"))
+        mockMvc.perform(getAsAdmin("/api/market/indices/{code}/chart", "KOSPI"))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$[0].close").value(7284.41));
     }
@@ -137,7 +138,7 @@ class MarketControllerTest extends MockedMarketApiTestSupport {
             List.of(new IndexChartResponse(LocalDate.of(2026, 7, 15), 26015.49, 26300.00, 25900.00, 26201.58)));
 
         // when & then
-        mockMvc.perform(get("/api/market/indices/{code}/chart", "NASDAQ"))
+        mockMvc.perform(getAsAdmin("/api/market/indices/{code}/chart", "NASDAQ"))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$[0].close").value(26201.58));
     }
@@ -145,14 +146,14 @@ class MarketControllerTest extends MockedMarketApiTestSupport {
     @Test
     @DisplayName("[지수 차트 code가 지원하는 값이 아니면 400을 반환한다]")
     void getIndexChart_invalidCode_returns400() throws Exception {
-        mockMvc.perform(get("/api/market/indices/{code}/chart", "DOWJONES"))
+        mockMvc.perform(getAsAdmin("/api/market/indices/{code}/chart", "DOWJONES"))
             .andExpect(status().isBadRequest());
     }
 
     @Test
     @DisplayName("[투자자별 순매수 조회 성공 시 200과 빈 배열을 반환한다(데이터 없음)]")
     void getInvestorTrading_kospi_returns200() throws Exception {
-        mockMvc.perform(get("/api/market/indices/{code}/investor-trading", "KOSPI"))
+        mockMvc.perform(getAsAdmin("/api/market/indices/{code}/investor-trading", "KOSPI"))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$").isArray())
             .andExpect(jsonPath("$").isEmpty());
@@ -161,14 +162,14 @@ class MarketControllerTest extends MockedMarketApiTestSupport {
     @Test
     @DisplayName("[투자자별 순매수 조회 code가 KOSPI/KOSDAQ가 아니면 400을 반환한다]")
     void getInvestorTrading_invalidCode_returns400() throws Exception {
-        mockMvc.perform(get("/api/market/indices/{code}/investor-trading", "NASDAQ"))
+        mockMvc.perform(getAsAdmin("/api/market/indices/{code}/investor-trading", "NASDAQ"))
             .andExpect(status().isBadRequest());
     }
 
     @Test
     @DisplayName("[투자자별 순매수 조회 interval이 weekly/monthly가 아니면 400을 반환한다]")
     void getInvestorTrading_invalidInterval_returns400() throws Exception {
-        mockMvc.perform(get("/api/market/indices/{code}/investor-trading?interval=daily", "KOSPI"))
+        mockMvc.perform(getAsAdmin("/api/market/indices/{code}/investor-trading?interval=daily", "KOSPI"))
             .andExpect(status().isBadRequest());
     }
 
@@ -180,7 +181,7 @@ class MarketControllerTest extends MockedMarketApiTestSupport {
             List.of(new IndexMinuteChartResponse(LocalDateTime.of(2026, 7, 15, 9, 0, 0), 7095.79)));
 
         // when & then
-        mockMvc.perform(get("/api/market/indices/{code}/minute-chart", "KOSPI"))
+        mockMvc.perform(getAsAdmin("/api/market/indices/{code}/minute-chart", "KOSPI"))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$[0].price").value(7095.79));
     }
@@ -188,7 +189,7 @@ class MarketControllerTest extends MockedMarketApiTestSupport {
     @Test
     @DisplayName("[분봉 차트 code가 KOSPI/KOSDAQ가 아니면 400을 반환한다]")
     void getIndexMinuteChart_invalidCode_returns400() throws Exception {
-        mockMvc.perform(get("/api/market/indices/{code}/minute-chart", "NASDAQ"))
+        mockMvc.perform(getAsAdmin("/api/market/indices/{code}/minute-chart", "NASDAQ"))
             .andExpect(status().isBadRequest());
     }
 
@@ -200,7 +201,7 @@ class MarketControllerTest extends MockedMarketApiTestSupport {
             List.of(new IndexMinuteChartResponse(LocalDateTime.of(2026, 7, 15, 22, 0, 0), 95959000.0)));
 
         // when & then
-        mockMvc.perform(get("/api/market/indices/bitcoin/minute-chart"))
+        mockMvc.perform(getAsAdmin("/api/market/indices/bitcoin/minute-chart"))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$[0].price").value(95959000.0));
     }
@@ -219,7 +220,7 @@ class MarketControllerTest extends MockedMarketApiTestSupport {
                 "2026-10-23T15:29:00+09:00")));
 
         // when & then
-        mockMvc.perform(get("/api/market/indices/KOSPI/minute-candles"))
+        mockMvc.perform(getAsAdmin("/api/market/indices/KOSPI/minute-candles"))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.candles[0].close").value(7280.1))
             .andExpect(jsonPath("$.candles[1].volume").value(1200.0))
@@ -229,7 +230,7 @@ class MarketControllerTest extends MockedMarketApiTestSupport {
     @Test
     @DisplayName("[해외지수는 분봉 캔들을 제공하지 않아 400을 반환한다]")
     void getIndexMinuteCandles_overseasIndex_returns400() throws Exception {
-        mockMvc.perform(get("/api/market/indices/NASDAQ/minute-candles"))
+        mockMvc.perform(getAsAdmin("/api/market/indices/NASDAQ/minute-candles"))
             .andExpect(status().isBadRequest());
     }
 
@@ -242,7 +243,7 @@ class MarketControllerTest extends MockedMarketApiTestSupport {
             new UpbitCandle("2026-10-25T05:00:00", 96000000.0, 96150000.0, 95900000.0, 96100000.0, 2.5)));
 
         // when & then
-        mockMvc.perform(get("/api/market/indices/bitcoin/candles").param("interval", "5m"))
+        mockMvc.perform(getAsAdmin("/api/market/indices/bitcoin/candles").param("interval", "5m"))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.candles[0].open").value(96000000.0))
             .andExpect(jsonPath("$.candles[0].volume").value(2.5))
@@ -253,7 +254,7 @@ class MarketControllerTest extends MockedMarketApiTestSupport {
     @Test
     @DisplayName("[비트코인 캔들 interval이 지원 목록 밖이면 400을 반환한다]")
     void getBitcoinCandles_invalidInterval_returns400() throws Exception {
-        mockMvc.perform(get("/api/market/indices/bitcoin/candles").param("interval", "7m"))
+        mockMvc.perform(getAsAdmin("/api/market/indices/bitcoin/candles").param("interval", "7m"))
             .andExpect(status().isBadRequest());
     }
 
@@ -265,7 +266,7 @@ class MarketControllerTest extends MockedMarketApiTestSupport {
             List.of(new IndexChartResponse(LocalDate.of(2026, 7, 15), 1487.5, 1487.5, 1487.5, 1487.5)));
 
         // when & then
-        mockMvc.perform(get("/api/market/indices/usdkrw/chart"))
+        mockMvc.perform(getAsAdmin("/api/market/indices/usdkrw/chart"))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$[0].close").value(1487.5));
     }
@@ -279,7 +280,7 @@ class MarketControllerTest extends MockedMarketApiTestSupport {
                 71400.0, 2.0, "KRW", 1000000.0, 71400000000.0, null, true, null, null, null)));
 
         // when & then
-        mockMvc.perform(get("/api/market/ranking").param("sort", "gainers"))
+        mockMvc.perform(getAsAdmin("/api/market/ranking").param("sort", "gainers"))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$[0].stockCode").value("005930"))
             .andExpect(jsonPath("$[0].changeRate").value(2.0))
@@ -295,7 +296,7 @@ class MarketControllerTest extends MockedMarketApiTestSupport {
                 100000.0, -4.5, "KRW", 500000.0, 50000000000.0, null, true, null, null, null)));
 
         // when & then
-        mockMvc.perform(get("/api/market/ranking")
+        mockMvc.perform(getAsAdmin("/api/market/ranking")
                 .param("sort", "losers")
                 .param("limit", "5"))
             .andExpect(status().isOk())
@@ -311,7 +312,7 @@ class MarketControllerTest extends MockedMarketApiTestSupport {
                 341.43, 0.4, "USD", 51859042.0, 17631000000.0, null, false, null, null, null)));
 
         // when & then
-        mockMvc.perform(get("/api/market/ranking")
+        mockMvc.perform(getAsAdmin("/api/market/ranking")
                 .param("scope", "overseas")
                 .param("sort", "amount"))
             .andExpect(status().isOk())
@@ -322,21 +323,21 @@ class MarketControllerTest extends MockedMarketApiTestSupport {
     @Test
     @DisplayName("[scope 값이 domestic/overseas가 아니면 400을 반환한다]")
     void getRanking_invalidScope_returns400() throws Exception {
-        mockMvc.perform(get("/api/market/ranking").param("scope", "global"))
+        mockMvc.perform(getAsAdmin("/api/market/ranking").param("scope", "global"))
             .andExpect(status().isBadRequest());
     }
 
     @Test
     @DisplayName("[sort 값이 gainers/losers/amount/volume이 아니면 400을 반환한다]")
     void getRanking_invalidSort_returns400() throws Exception {
-        mockMvc.perform(get("/api/market/ranking").param("sort", "invalid-sort"))
+        mockMvc.perform(getAsAdmin("/api/market/ranking").param("sort", "invalid-sort"))
             .andExpect(status().isBadRequest());
     }
 
     @Test
     @DisplayName("[limit이 범위를 벗어나면 400을 반환한다]")
     void getRanking_limitOutOfRange_returns400() throws Exception {
-        mockMvc.perform(get("/api/market/ranking").param("limit", "100"))
+        mockMvc.perform(getAsAdmin("/api/market/ranking").param("limit", "100"))
             .andExpect(status().isBadRequest());
     }
 
@@ -345,7 +346,7 @@ class MarketControllerTest extends MockedMarketApiTestSupport {
     void getRanking_watchlistOnlyWithAuth_filtersByWatchlistCodes() throws Exception {
         // given
         User user = userRepository.save(UserFixture.createUser());
-        String accessToken = jwtTokenProvider.createAccessToken(user.getId(), user.getRole());
+        String accessToken = jwtTokenProvider.createAccessToken(user.getId(), UserRole.ADMIN);
         given(watchlistService.getWatchlistStockCodes(user.getId())).willReturn(Set.of("005930"));
         given(domesticMarketRankingCache.getGainers(10, Set.of("005930"))).willReturn(
             List.of(new MarketRankingResponse("005930", "삼성전자", "전기전자", 71400.0, 2.0, null, null, null, null, true, null, null, null)));
@@ -356,14 +357,5 @@ class MarketControllerTest extends MockedMarketApiTestSupport {
                 .header("Authorization", "Bearer " + accessToken))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$[0].stockCode").value("005930"));
-    }
-
-    @Test
-    @DisplayName("[watchlistOnly=true인데 비로그인이면 빈 배열을 반환한다]")
-    void getRanking_watchlistOnlyWithoutAuth_returnsEmpty() throws Exception {
-        mockMvc.perform(get("/api/market/ranking").param("watchlistOnly", "true"))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$").isArray())
-            .andExpect(jsonPath("$").isEmpty());
     }
 }
