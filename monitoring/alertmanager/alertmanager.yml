@@ -21,7 +21,9 @@
 # (docs/DEPLOYMENT.md 참고) - 사용자 피드백과 인프라 알람이 같은 채널에
 # 섞이면 노이즈가 커진다.
 # 채널 3분할(2026-10-08): 알림 소음이 한 채널에 몰려 정작 봐야 할 critical이 묻혔다.
-#   - critical -> #quantlime-critical : Down/OOM/5xx/TLS 등 즉시 봐야 하는 것(재전송 4h)
+#   - critical -> #quantlime-critical : Down/OOM/5xx 등 즉시 봐야 하는 것(@channel 멘션, 재전송 30m - 2026-12-18 4h에서 단축.
+#     2026-10-08 운영 502 때 critical이 한 번 울린 뒤 3시간 40분 동안 조치가 없었다 - 4h 간격이라 그동안 다시 울리지 않았다)
+#     단, TLS 만료 임박은 며칠 이어지는 알림이라 멘션 없이 4h로 따로 둔다
 #   - warning  -> #quantlime-warnings : 지켜볼 것(재전송 12h, resolved 알림 생략)
 #   - 그 외(info) -> #quantlime-info : 정보성. 앱이 즉시 보내는 DLT 개별 메시지도 이 채널로 간다
 #     (backend application.yml의 slack.ops-webhook-url = SLACK_INFO_WEBHOOK_URL)
@@ -49,9 +51,13 @@ route:
         - domain="videofeed-transcript"
       receiver: "null"
     - matchers:
+        - alertname="TlsCertExpiringSoon"
+      receiver: slack-critical-quiet
+      repeat_interval: 4h
+    - matchers:
         - severity="critical"
       receiver: slack-critical
-      repeat_interval: 4h
+      repeat_interval: 30m
     - matchers:
         - severity="warning"
       receiver: slack-warning
@@ -63,6 +69,15 @@ receivers:
   # 🔵 info(파랑). Slack 채널 이름에는 이모지를 넣을 수 없어 메시지 쪽에서 구분한다. critical만 해결(resolved)
   # 메시지를 보내므로 그때는 ✅ [해결]로 바꾸고 막대를 초록으로 둔다.
   - name: slack-critical
+    slack_configs:
+      - api_url: "__SLACK_ALERT_WEBHOOK_URL__"
+        send_resolved: true
+        # 발생 때만 채널 전체를 부른다(해결 메시지는 멘션 없음)
+        pretext: '{{ if eq .Status "firing" }}<!channel>{{ end }}'
+        color: '{{ if eq .Status "resolved" }}good{{ else }}#D32F2F{{ end }}'
+        title: '{{ if eq .Status "resolved" }}✅ [해결] {{ else }}🔴 {{ end }}{{ .CommonAnnotations.summary }}'
+        text: "{{ range .Alerts }}{{ .Annotations.description }}\n{{ end }}"
+  - name: slack-critical-quiet
     slack_configs:
       - api_url: "__SLACK_ALERT_WEBHOOK_URL__"
         send_resolved: true
