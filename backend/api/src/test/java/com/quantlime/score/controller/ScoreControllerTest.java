@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.quantlime.auth.jwt.JwtTokenProvider;
+import com.quantlime.market.domain.RankingPeriod;
 import com.quantlime.score.dto.response.ScoreRankingResponse;
 import com.quantlime.subscription.SubscriptionFixture;
 import com.quantlime.subscription.SubscriptionPlanFixture;
@@ -17,6 +18,7 @@ import com.quantlime.support.MockedServicesApiTestSupport;
 import com.quantlime.user.UserFixture;
 import com.quantlime.user.domain.OAuthProvider;
 import com.quantlime.user.domain.User;
+import com.quantlime.user.domain.UserRole;
 import com.quantlime.user.repository.UserRepository;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
@@ -109,5 +111,30 @@ class ScoreControllerTest extends MockedServicesApiTestSupport {
             .andExpect(status().isBadRequest());
         mockMvc.perform(get("/api/dashboard/scores").header("Authorization", subscriberAuth).param("scope", "asia"))
             .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @DisplayName("[평균 거래대금은 시세라서 ADMIN에게만 내려주고 일반 구독자에게는 비운다]")
+    void avgTradingValue_onlyForAdmin() throws Exception {
+        // given
+        ScoreRankingResponse withTradingValue = new ScoreRankingResponse("000001", "종목", "섹터", null, 1.0, 2.0, 70.0,
+            10.0, 20.0, 90.0, "BUY", false, null, false, 5_000_000_000.0, 3.5);
+        given(scoreService.getAllStocksScoreRanking(10, "all")).willReturn(List.of(withTradingValue));
+        given(scoreService.getDashboardScores(subscriber.getId(), "all")).willReturn(List.of(withTradingValue));
+        given(scoreService.getScoreChangeRanking(subscriber.getId(), false, 10, "all", RankingPeriod.of("1w")))
+            .willReturn(List.of(withTradingValue));
+        String adminAuth = "Bearer " + jwtTokenProvider.createAccessToken(subscriber.getId(), UserRole.ADMIN);
+
+        // when & then: 전 종목·관심종목·기간 변화량 세 경로 모두 점수는 남고 거래대금만 빈다
+        for (String query : List.of("?watchlistOnly=false", "", "?watchlistOnly=false&period=1w")) {
+            mockMvc.perform(get("/api/dashboard/scores" + query).header("Authorization", subscriberAuth))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].compositeScore").value(70.0))
+                .andExpect(jsonPath("$[0].scoreChange").value(3.5))
+                .andExpect(jsonPath("$[0].avgTradingValue").isEmpty());
+        }
+        mockMvc.perform(get("/api/dashboard/scores?watchlistOnly=false").header("Authorization", adminAuth))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$[0].avgTradingValue").value(5_000_000_000.0));
     }
 }

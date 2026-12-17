@@ -11,6 +11,7 @@ import com.quantlime.subscription.service.SubscriptionService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Pattern;
@@ -53,7 +54,8 @@ public class ScoreController {
         description = "watchlistOnly=true(기본값)면 로그인 사용자의 관심 종목만, false면 전 상장종목 상위 N개를 "
             + "종합점수 내림차순으로 조회한다. scope=domestic|overseas로 시장을 좁힐 수 있고, 기본값 all은 국내/해외를 "
             + "구분 없이 섞어 정렬한다. period=1w|1mo|3mo|6mo|1y면 기간 시작 대비 종합점수 변화량 내림차순으로 정렬한다"
-            + "(realtime/1d는 기존과 동일). 구독중(status=ACTIVE)이 아니면 403(SUB_006)."
+            + "(realtime/1d는 기존과 동일). 구독중(status=ACTIVE)이 아니면 403(SUB_006). "
+            + "평균 거래대금(avgTradingValue)은 ADMIN에게만 내려주고 그 외에는 null."
     )
     @ApiResponse(useReturnTypeSchema = true)
     public ResponseEntity<List<ScoreRankingResponse>> getDashboardScores(
@@ -66,21 +68,29 @@ public class ScoreController {
         @RequestParam(defaultValue = "realtime")
         @Pattern(regexp = "realtime|1d|1w|1mo|3mo|6mo|1y",
             message = "period는 realtime, 1d, 1w, 1mo, 3mo, 6mo, 1y 중 하나여야 합니다.") String period,
-        @OptionalLoginUser Long userId) {
+        @OptionalLoginUser Long userId,
+        HttpServletRequest request) {
         requirePremium(userId);
+        List<ScoreRankingResponse> ranking = findRanking(userId, watchlistOnly, limit, scope, period);
+        return ResponseEntity.ok(request.isUserInRole("ADMIN")
+            ? ranking
+            : ranking.stream().map(ScoreRankingResponse::withoutMarketData).toList());
+    }
+
+    private List<ScoreRankingResponse> findRanking(
+        Long userId, boolean watchlistOnly, int limit, String scope, String period) {
         // 공개 체험 모드(subscription.access.open)에선 비로그인(userId == null)도 여기 도달한다 -
         // 관심 종목이 없으니 watchlistOnly를 무시하고 전 종목 랭킹을 준다. 잠금 모드에선
         // requirePremium 통과가 곧 로그인이라 이 분기의 결과가 바뀌지 않는다.
         boolean effectiveWatchlistOnly = watchlistOnly && userId != null;
         RankingPeriod rankingPeriod = RankingPeriod.of(period);
         if (!rankingPeriod.isIntraday()) {
-            return ResponseEntity.ok(
-                scoreService.getScoreChangeRanking(userId, effectiveWatchlistOnly, limit, scope, rankingPeriod));
+            return scoreService.getScoreChangeRanking(userId, effectiveWatchlistOnly, limit, scope, rankingPeriod);
         }
         if (effectiveWatchlistOnly) {
-            return ResponseEntity.ok(scoreService.getDashboardScores(userId, scope));
+            return scoreService.getDashboardScores(userId, scope);
         }
-        return ResponseEntity.ok(scoreService.getAllStocksScoreRanking(limit, scope));
+        return scoreService.getAllStocksScoreRanking(limit, scope);
     }
 
     private void requirePremium(Long userId) {
