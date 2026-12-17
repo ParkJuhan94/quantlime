@@ -63,7 +63,7 @@ flowchart LR
 
 ```
 quantlime/
-├── backend/        # Spring Boot 3.3 멀티모듈 (Java 21)
+├── backend/        # Spring Boot 4.1.3 멀티모듈 (Java 21)
 ├── quant-engine/   # Python FastAPI 퀀트 계산 서버 (지표 · 스코어링 · 요약)
 ├── frontend/       # React 19 + TypeScript (Vite)
 └── monitoring/     # Prometheus · Alertmanager · Loki · Alloy · Grafana 설정
@@ -87,8 +87,8 @@ quantlime/
 
 | 영역 | 스택 |
 |---|---|
-| Backend | Java 21, Spring Boot 3.3, Spring Data JPA · QueryDSL, MySQL 8, Redis 7, Kafka(Redpanda), WebSocket(STOMP) |
-| Quant Engine | Python 3.11+, FastAPI, pandas · numpy · pandas-ta |
+| Backend | Java 21, Spring Boot 4.1.3, Spring Data JPA · QueryDSL, MySQL 8, Redis 7, Kafka(Redpanda), WebSocket(STOMP) |
+| Quant Engine | Python 3.11+, FastAPI, pandas · numpy |
 | Frontend | React 19, TypeScript, Vite, Tailwind CSS v4, TradingView Lightweight Charts, React Query |
 | 인프라 · 운영 | Docker Compose(단일 EC2), GitHub Actions CI/CD, Prometheus · Grafana · Alertmanager · Loki |
 | 테스트 | JUnit 5, Testcontainers(MySQL · Redis · Redpanda), pytest — CI에서 백엔드 · 엔진을 검증하고 백엔드 이미지 빌드까지 확인 |
