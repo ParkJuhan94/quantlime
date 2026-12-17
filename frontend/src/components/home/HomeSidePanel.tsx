@@ -18,6 +18,7 @@ export type SidePanelTab = 'watch' | 'recent'
 
 interface HomeSidePanelProps {
   isAuthenticated: boolean
+  showPrices: boolean
   watchlist: WatchlistResponse[]
   watchlistGroups: WatchlistGroupResponse[]
   watchlistLoading: boolean
@@ -40,6 +41,7 @@ function StockRow({
   stockName,
   logoUrl,
   marketType,
+  showPrices,
   live,
   onRemove,
 }: {
@@ -50,6 +52,7 @@ function StockRow({
   // 추가 전 저장분) - 없으면 기존과 동일하게 KRW로 취급한다
   // (currencyForMarketType 기본값).
   marketType?: string
+  showPrices: boolean
   live?: PriceBroadcastMessage
   onRemove?: () => void
 }) {
@@ -65,14 +68,16 @@ function StockRow({
         <span className="truncate text-sm font-medium text-gray-900">{stockName}</span>
       </Link>
       <div className="flex items-center gap-2">
-        <div className="text-right">
-          <p className="text-xs font-semibold text-gray-900">
-            {formatPrice(live?.currentPrice, currencyForMarketType(marketType))}
-          </p>
-          <p className={`text-xs font-light ${changeRateColorClass(live?.changeRate)}`}>
-            {formatChangeRate(live?.changeRate)}
-          </p>
-        </div>
+        {showPrices && (
+          <div className="text-right">
+            <p className="text-xs font-semibold text-gray-900">
+              {formatPrice(live?.currentPrice, currencyForMarketType(marketType))}
+            </p>
+            <p className={`text-xs font-light ${changeRateColorClass(live?.changeRate)}`}>
+              {formatChangeRate(live?.changeRate)}
+            </p>
+          </div>
+        )}
         {onRemove && (
           <button
             type="button"
@@ -125,6 +130,7 @@ function GroupSection({
   title,
   count,
   items,
+  showPrices,
   watchlistLivePrices,
   onRemoveWatch,
   onTitleClick,
@@ -132,6 +138,7 @@ function GroupSection({
   title: string
   count: number
   items: WatchlistResponse[]
+  showPrices: boolean
   watchlistLivePrices: Record<string, PriceBroadcastMessage>
   onRemoveWatch: (stockCode: string) => void
   onTitleClick: () => void
@@ -189,6 +196,7 @@ function GroupSection({
                 stockName={item.stockName}
                 logoUrl={item.logoUrl}
                 marketType={item.marketType}
+                showPrices={showPrices}
                 live={watchlistLivePrices[item.stockCode]}
                 onRemove={() => onRemoveWatch(item.stockCode)}
               />
@@ -202,6 +210,7 @@ function GroupSection({
 
 export function HomeSidePanel({
   isAuthenticated,
+  showPrices,
   watchlist,
   watchlistGroups,
   watchlistLoading,
@@ -251,6 +260,7 @@ export function HomeSidePanel({
                       stockName={item.stockName}
                       logoUrl={item.logoUrl}
                       marketType={item.marketType}
+                      showPrices={showPrices}
                       live={watchlistLivePrices[item.stockCode]}
                       onRemove={() => onRemoveWatch(item.stockCode)}
                     />
@@ -265,6 +275,7 @@ export function HomeSidePanel({
                       title={group.name}
                       count={watchlist.filter((item) => item.groupId === group.id).length}
                       items={watchlist.filter((item) => item.groupId === group.id)}
+                      showPrices={showPrices}
                       watchlistLivePrices={watchlistLivePrices}
                       onRemoveWatch={onRemoveWatch}
                       onTitleClick={() => setQuickActionGroup(group)}
@@ -288,6 +299,7 @@ export function HomeSidePanel({
                       stockName={stock.stockName}
                       logoUrl={stock.logoUrl}
                       marketType={stock.marketType}
+                      showPrices={showPrices}
                       live={recentlyViewedLivePrices[stock.stockCode]}
                     />
                   ))}

@@ -14,6 +14,7 @@ import { useStockPricesQuery } from '../../hooks/queries/useStockPrices'
 import { useFlashOnChange } from '../../hooks/useFlashOnChange'
 import { rankingFilterStorage } from '../../storage/rankingFilterStorage'
 import { useAuth } from '../../auth/useAuth'
+import { useIsAdmin } from '../../hooks/useIsAdmin'
 import { useIsPremium } from '../../hooks/queries/useSubscription'
 import { PremiumGate } from '../common/PremiumGate'
 
@@ -90,11 +91,13 @@ interface DisplayRow {
 function RankingRow({
   row,
   index,
+  showPrices,
   isWatched,
   onToggleWatch,
 }: {
   row: DisplayRow
   index: number
+  showPrices: boolean
   isWatched: boolean
   onToggleWatch: (stockCode: string) => void
 }) {
@@ -173,16 +176,20 @@ function RankingRow({
           </div>
         </div>
       </td>
-      <td className="py-2.5 text-right text-sm font-semibold text-gray-900">
-        {formatPrice(row.price, row.currency ?? 'KRW')}
-      </td>
-      <td className="py-2.5 text-right">
-        <span
-          className={`rounded px-1.5 py-0.5 text-sm font-light transition-colors duration-[1500ms] ${changeRateColorClass(row.changeRate)} ${flashClass}`}
-        >
-          {formatChangeRate(row.changeRate)}
-        </span>
-      </td>
+      {showPrices && (
+        <>
+          <td className="py-2.5 text-right text-sm font-semibold text-gray-900">
+            {formatPrice(row.price, row.currency ?? 'KRW')}
+          </td>
+          <td className="py-2.5 text-right">
+            <span
+              className={`rounded px-1.5 py-0.5 text-sm font-light transition-colors duration-[1500ms] ${changeRateColorClass(row.changeRate)} ${flashClass}`}
+            >
+              {formatChangeRate(row.changeRate)}
+            </span>
+          </td>
+        </>
+      )}
       <td className="py-2.5 text-right">
         {row.compositeScore != null ? (
           <div className="flex flex-col items-end gap-0.5">
@@ -215,13 +222,15 @@ function RankingRow({
           <span className="text-sm text-gray-300">-</span>
         )}
       </td>
-      <td className="py-2.5 text-right text-sm text-gray-900">
-        {row.tradingAmount != null ? (
-          formatTradingAmount(row.tradingAmount, row.currency ?? 'KRW')
-        ) : (
-          <span className="text-gray-300">-</span>
-        )}
-      </td>
+      {showPrices && (
+        <td className="py-2.5 text-right text-sm text-gray-900">
+          {row.tradingAmount != null ? (
+            formatTradingAmount(row.tradingAmount, row.currency ?? 'KRW')
+          ) : (
+            <span className="text-gray-300">-</span>
+          )}
+        </td>
+      )}
       <td className="max-w-[140px] py-2.5 pl-4">
         {/* 업종명이 길면("측정, 시험, 항해, 제어 및 기타 정밀기기 제조업;
             광학기기 제외" 등) 표 전체 너비를 밀어내 레이아웃이 흔들렸다 -
@@ -244,17 +253,17 @@ function RankingRow({
 // 스코어를 전혀 안 받아온 상태(useDashboardScoresQuery가 enabled=false)라
 // 종목명·로고까지 회색 막대로 채운다. 실제 테이블과 헤더/컬럼 폭을
 // 맞춰야 블러 오버레이가 자연스러워 <table> 구조 자체는 그대로 재사용한다.
-function ScoreRankingSkeletonTable() {
+function ScoreRankingSkeletonTable({ showPrices }: { showPrices: boolean }) {
   return (
     <table className="w-full min-w-[640px] text-left">
       <thead className="sticky top-0 z-10 bg-white">
         <tr className="border-b border-gray-100 text-xs font-medium text-gray-400">
           <th className="w-14 pb-2">순위</th>
           <th className="pb-2">종목</th>
-          <th className="pb-2 text-right">현재가</th>
-          <th className="pb-2 text-right">등락률</th>
+          {showPrices && <th className="pb-2 text-right">현재가</th>}
+          {showPrices && <th className="pb-2 text-right">등락률</th>}
           <th className="pb-2 text-right">스코어</th>
-          <th className="pb-2 text-right">거래대금</th>
+          {showPrices && <th className="pb-2 text-right">거래대금</th>}
           <th className="pb-2 pl-4 text-left">산업</th>
         </tr>
       </thead>
@@ -269,18 +278,24 @@ function ScoreRankingSkeletonTable() {
                 <span className="inline-block h-3 w-20 rounded bg-gray-100" />
               </div>
             </td>
-            <td className="py-2.5 text-right">
-              <span className="ml-auto inline-block h-3 w-12 rounded bg-gray-100" />
-            </td>
-            <td className="py-2.5 text-right">
-              <span className="ml-auto inline-block h-3 w-10 rounded bg-gray-100" />
-            </td>
+            {showPrices && (
+              <>
+                <td className="py-2.5 text-right">
+                  <span className="ml-auto inline-block h-3 w-12 rounded bg-gray-100" />
+                </td>
+                <td className="py-2.5 text-right">
+                  <span className="ml-auto inline-block h-3 w-10 rounded bg-gray-100" />
+                </td>
+              </>
+            )}
             <td className="py-2.5 text-right">
               <span className="ml-auto inline-block h-5 w-14 rounded-lg bg-gray-100" />
             </td>
-            <td className="py-2.5 text-right">
-              <span className="ml-auto inline-block h-3 w-14 rounded bg-gray-100" />
-            </td>
+            {showPrices && (
+              <td className="py-2.5 text-right">
+                <span className="ml-auto inline-block h-3 w-14 rounded bg-gray-100" />
+              </td>
+            )}
             <td className="py-2.5 pl-4">
               <span className="inline-block h-5 w-16 rounded-lg bg-gray-100" />
             </td>
@@ -295,15 +310,19 @@ export function RankingTable({ watchlistCodes, onToggleWatch }: RankingTableProp
   // 마지막으로 고른 필터를 기억해뒀다가 다음 방문에도 그대로 유지한다
   // (2026-07-16, 새로고침마다 초기화되는 게 불편하다는 피드백).
   const [scope, setScopeState] = useState<Scope>(() => rankingFilterStorage.read().scope)
-  const [sortKey, setSortKeyState] = useState<SortKey>(() => rankingFilterStorage.read().sortKey)
+  const [storedSortKey, setSortKeyState] = useState<SortKey>(() => rankingFilterStorage.read().sortKey)
   const [period, setPeriodState] = useState<Period>(() => rankingFilterStorage.read().period)
   const [watchlistOnly, setWatchlistOnlyState] = useState<boolean>(() => rankingFilterStorage.read().watchlistOnly)
   const { isAuthenticated } = useAuth()
   const { hasPremiumAccess: isPremium, isResolving } = useIsPremium()
+  // 시세(현재가·등락률·거래대금)와 시세 기준 정렬은 관리자만 본다 - 그 외에는 저장된 필터와 무관하게 스코어 랭킹만 보여주고
+  // 시세 요청도 보내지 않는다(useIsAdmin 참고).
+  const { isAdmin: showPrices, isLoading: isRoleLoading } = useIsAdmin()
+  const sortKey: SortKey = showPrices ? storedSortKey : 'score'
 
   function setScope(next: Scope) {
     setScopeState(next)
-    rankingFilterStorage.write({ scope: next, sortKey, period, watchlistOnly })
+    rankingFilterStorage.write({ scope: next, sortKey: storedSortKey, period, watchlistOnly })
   }
   function setSortKey(next: SortKey) {
     setSortKeyState(next)
@@ -311,11 +330,11 @@ export function RankingTable({ watchlistCodes, onToggleWatch }: RankingTableProp
   }
   function setPeriod(next: Period) {
     setPeriodState(next)
-    rankingFilterStorage.write({ scope, sortKey, period: next, watchlistOnly })
+    rankingFilterStorage.write({ scope, sortKey: storedSortKey, period: next, watchlistOnly })
   }
   function setWatchlistOnly(next: boolean) {
     setWatchlistOnlyState(next)
-    rankingFilterStorage.write({ scope, sortKey, period, watchlistOnly: next })
+    rankingFilterStorage.write({ scope, sortKey: storedSortKey, period, watchlistOnly: next })
   }
 
   const isRealMode = sortKey === 'gainers' || sortKey === 'losers' || sortKey === 'amount'
@@ -345,8 +364,15 @@ export function RankingTable({ watchlistCodes, onToggleWatch }: RankingTableProp
   )
   // 스코어 탭이 아니거나 구독자가 아니면 요청 자체를 보내지 않는다
   // (PremiumGate 참고 - 잠겨 있을 때 network 탭에 값이 안 남아야 한다).
-  const scoreQuery = useDashboardScoresQuery(effectiveWatchlistOnly, 50, scope, isScoreMode && isPremium, periodCode)
-  const scoreStockCodes = isScoreMode && isPremium ? (scoreQuery.data ?? []).map((item) => item.stockCode) : []
+  const scoreQuery = useDashboardScoresQuery(
+    effectiveWatchlistOnly,
+    50,
+    scope,
+    isScoreMode && isPremium && !isRoleLoading,
+    periodCode,
+  )
+  const scoreStockCodes =
+    showPrices && isScoreMode && isPremium ? (scoreQuery.data ?? []).map((item) => item.stockCode) : []
   // WebSocket 실시간 브로드캐스트는 장중에만 오므로 소켓만 쓰면 장마감엔
   // 현재가/등락률이 전부 "-"로 보인다(AppSidePanel에서 이미 한 번 겪은
   // 문제와 동일 - 2026-07-16). REST 폴링을 베이스라인으로 깔고 실시간
@@ -414,15 +440,17 @@ export function RankingTable({ watchlistCodes, onToggleWatch }: RankingTableProp
       : []
 
   const isLoading =
-    (isRealMode && rankingQuery.isLoading) || (isScoreMode && (isResolving || (isPremium && scoreQuery.isLoading)))
+    isRoleLoading ||
+    (isRealMode && rankingQuery.isLoading) ||
+    (isScoreMode && (isResolving || (isPremium && scoreQuery.isLoading)))
   // 스코어 탭이면서 구독 여부 확인이 끝났는데 구독자가 아닌 경우에만
   // 잠금 스켈레톤을 보여준다 - isResolving 동안은 위 isLoading이 이미
   // "불러오는 중..." 행을 보여주므로 잠금 UI가 번쩍이지 않는다.
-  const showScoreGate = isScoreMode && !isResolving && !isPremium
+  const showScoreGate = isScoreMode && !isRoleLoading && !isResolving && !isPremium
 
   return (
     <section className="rounded-2xl border border-gray-100 bg-white p-4">
-      <h2 className="mb-3 text-base font-semibold text-gray-900">실시간 랭킹</h2>
+      <h2 className="mb-3 text-base font-semibold text-gray-900">{showPrices ? '실시간 랭킹' : '스코어 랭킹'}</h2>
 
       {/* 필터를 전부 왼쪽에 붙여 한 흐름으로 배치한다(2026-07-30 요청 -
           예전엔 관심종목 토글·기간 드롭다운이 우측 상단, 범위·정렬 토글이
@@ -444,20 +472,22 @@ export function RankingTable({ watchlistCodes, onToggleWatch }: RankingTableProp
             </button>
           ))}
         </div>
-        <div className="flex rounded-xl bg-gray-100 p-1">
-          {SORT_OPTIONS.map((option) => (
-            <button
-              key={option.key}
-              type="button"
-              onClick={() => setSortKey(option.key)}
-              className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                sortKey === option.key ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500'
-              }`}
-            >
-              {option.label}
-            </button>
-          ))}
-        </div>
+        {showPrices && (
+          <div className="flex rounded-xl bg-gray-100 p-1">
+            {SORT_OPTIONS.map((option) => (
+              <button
+                key={option.key}
+                type="button"
+                onClick={() => setSortKey(option.key)}
+                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                  sortKey === option.key ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500'
+                }`}
+              >
+                {option.label}
+              </button>
+            ))}
+          </div>
+        )}
         {/* 별도 "관심종목 랭킹"/"/dashboard" 페이지를 새로 만드는 대신,
             스코어/급상승/급하락/거래대금 전부에 "관심종목만 보기" 토글을
             공통으로 붙였다(2026-07-18/19 피드백). 텍스트 버튼 대신
@@ -541,7 +571,7 @@ export function RankingTable({ watchlistCodes, onToggleWatch }: RankingTableProp
       {showScoreGate ? (
         <PremiumGate>
           <div className="max-h-[560px] overflow-x-auto overflow-y-auto">
-            <ScoreRankingSkeletonTable />
+            <ScoreRankingSkeletonTable showPrices={showPrices} />
           </div>
         </PremiumGate>
       ) : (
@@ -554,24 +584,24 @@ export function RankingTable({ watchlistCodes, onToggleWatch }: RankingTableProp
               <tr className="border-b border-gray-100 text-xs font-medium text-gray-400">
                 <th className="w-14 pb-2">순위</th>
                 <th className="pb-2">종목</th>
-                <th className="pb-2 text-right">현재가</th>
-                <th className="pb-2 text-right">등락률</th>
+                {showPrices && <th className="pb-2 text-right">현재가</th>}
+                {showPrices && <th className="pb-2 text-right">등락률</th>}
                 <th className="pb-2 text-right">스코어</th>
-                <th className="pb-2 text-right">거래대금</th>
+                {showPrices && <th className="pb-2 text-right">거래대금</th>}
                 <th className="pb-2 pl-4 text-left">산업</th>
               </tr>
             </thead>
             <tbody>
               {isLoading && (
                 <tr>
-                  <td colSpan={7} className="py-6 text-center text-sm text-gray-400">
+                  <td colSpan={showPrices ? 7 : 4} className="py-6 text-center text-sm text-gray-400">
                     불러오는 중...
                   </td>
                 </tr>
               )}
               {!isLoading && displayRows.length === 0 && (
                 <tr>
-                  <td colSpan={7} className="py-6 text-center text-sm text-gray-400">
+                  <td colSpan={showPrices ? 7 : 4} className="py-6 text-center text-sm text-gray-400">
                     {isScoreMode && effectiveWatchlistOnly && '관심 종목이 없거나 아직 계산된 스코어가 없습니다.'}
                     {isScoreMode && !effectiveWatchlistOnly && '아직 계산된 스코어가 없습니다.'}
                     {isRealMode &&
@@ -590,6 +620,7 @@ export function RankingTable({ watchlistCodes, onToggleWatch }: RankingTableProp
                   key={row.stockCode}
                   row={row}
                   index={index}
+                  showPrices={showPrices}
                   isWatched={watchlistCodes.has(row.stockCode)}
                   onToggleWatch={onToggleWatch}
                 />

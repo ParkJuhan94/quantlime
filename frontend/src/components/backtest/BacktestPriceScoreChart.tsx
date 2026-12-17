@@ -13,7 +13,6 @@ const PRICE_HEIGHT = 180
 const SCORE_HEIGHT = 90
 const RIBBON_HEIGHT = 14
 const GAP = 8
-const TOTAL_HEIGHT = PRICE_HEIGHT + GAP + SCORE_HEIGHT + GAP + RIBBON_HEIGHT + 20
 
 function buildSegments(values: (number | null)[], min: number, max: number, height: number): string[] {
   const n = values.length
@@ -38,10 +37,20 @@ function buildSegments(values: (number | null)[], min: number, max: number, heig
 export function BacktestPriceScoreChart({ dailyScores }: { dailyScores: DailyScoreResponse[] }) {
   if (dailyScores.length < 2) return null
 
-  const closes = dailyScores.map((d) => d.closePrice)
+  // 종가는 관리자에게만 내려온다 - 값이 없으면 가격 패널과 범례를 빼고 점수 패널을 위로 당긴다.
+  const closes = dailyScores.map((d) => d.closePrice).filter((close) => close != null)
+  const hasPrice = closes.length > 0
+  const scoreTop = hasPrice ? PRICE_HEIGHT + GAP : 0
+  const ribbonTop = scoreTop + SCORE_HEIGHT + GAP
+  const totalHeight = ribbonTop + RIBBON_HEIGHT + 20
   const priceMin = Math.min(...closes)
   const priceMax = Math.max(...closes)
-  const priceSegments = buildSegments(closes, priceMin, priceMax, PRICE_HEIGHT)
+  const priceSegments = buildSegments(
+    dailyScores.map((d) => d.closePrice),
+    priceMin,
+    priceMax,
+    PRICE_HEIGHT,
+  )
 
   const trendSegments = buildSegments(
     dailyScores.map((d) => d.trendScore),
@@ -64,15 +73,17 @@ export function BacktestPriceScoreChart({ dailyScores }: { dailyScores: DailySco
   return (
     <div className="rounded-xl border border-gray-200 bg-white p-4">
       <div className="mb-2 flex flex-wrap items-center gap-4 text-xs text-gray-500">
-        <LegendDot color="var(--color-gray-900)" label="종가" />
+        {hasPrice && <LegendDot color="var(--color-gray-900)" label="종가" />}
         <LegendDot color="#7c3aed" label="추세추종 점수" />
         <LegendDot color="#0d9488" label="평균회귀 점수" />
-        <span className="text-gray-400">
-          최저 {formatPrice(priceMin)} · 최고 {formatPrice(priceMax)}
-        </span>
+        {hasPrice && (
+          <span className="text-gray-400">
+            최저 {formatPrice(priceMin)} · 최고 {formatPrice(priceMax)}
+          </span>
+        )}
       </div>
 
-      <svg width="100%" viewBox={`0 0 ${WIDTH} ${TOTAL_HEIGHT}`} preserveAspectRatio="none">
+      <svg width="100%" viewBox={`0 0 ${WIDTH} ${totalHeight}`} preserveAspectRatio="none">
         {/* 가격 패널 */}
         {priceSegments.map((points, i) => (
           // oxlint-disable-next-line react/no-array-index-key -- 재계산 시 통째로 교체되는 차트 구간(순서가 곧 정체성)
@@ -80,7 +91,7 @@ export function BacktestPriceScoreChart({ dailyScores }: { dailyScores: DailySco
         ))}
 
         {/* 스코어 패널(0~100) */}
-        <g transform={`translate(0, ${PRICE_HEIGHT + GAP})`}>
+        <g transform={`translate(0, ${scoreTop})`}>
           <line
             x1={0}
             y1={SCORE_HEIGHT / 2}
@@ -100,7 +111,7 @@ export function BacktestPriceScoreChart({ dailyScores }: { dailyScores: DailySco
         </g>
 
         {/* 사분면 리본 - 하루 단위 색 막대. 워밍업 등 사분면 없음(null)은 회색 */}
-        <g transform={`translate(0, ${PRICE_HEIGHT + GAP + SCORE_HEIGHT + GAP})`}>
+        <g transform={`translate(0, ${ribbonTop})`}>
           {dailyScores.map((d, i) => (
             <rect
               // oxlint-disable-next-line react/no-array-index-key -- 재계산 시 통째로 교체되는 차트 구간(순서가 곧 정체성)
@@ -119,13 +130,13 @@ export function BacktestPriceScoreChart({ dailyScores }: { dailyScores: DailySco
         </g>
 
         {/* x축 날짜 라벨 3개(처음/중간/끝) */}
-        <text x={0} y={TOTAL_HEIGHT} fontSize="11" fill="#9ca3af">
+        <text x={0} y={totalHeight} fontSize="11" fill="#9ca3af">
           {firstDate}
         </text>
-        <text x={WIDTH / 2} y={TOTAL_HEIGHT} fontSize="11" fill="#9ca3af" textAnchor="middle">
+        <text x={WIDTH / 2} y={totalHeight} fontSize="11" fill="#9ca3af" textAnchor="middle">
           {midDate}
         </text>
-        <text x={WIDTH} y={TOTAL_HEIGHT} fontSize="11" fill="#9ca3af" textAnchor="end">
+        <text x={WIDTH} y={totalHeight} fontSize="11" fill="#9ca3af" textAnchor="end">
           {lastDate}
         </text>
       </svg>

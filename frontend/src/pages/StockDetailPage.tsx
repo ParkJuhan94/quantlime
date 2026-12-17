@@ -10,6 +10,7 @@ import {
 } from '../hooks/queries/useStockDetail'
 import { useStockPriceSocket } from '../hooks/useStockPriceSocket'
 import { useAuth } from '../auth/useAuth'
+import { useIsAdmin } from '../hooks/useIsAdmin'
 import { useRemoveWatchlist, useWatchlistQuery } from '../hooks/queries/useWatchlist'
 import { useWatchlistGroupsQuery } from '../hooks/queries/useWatchlistGroups'
 import { LoadingSpinner } from '../components/common/LoadingSpinner'
@@ -18,6 +19,7 @@ import { EmptyState } from '../components/common/EmptyState'
 import { ChartIntervalSelector, type ChartIntervalOrMinute } from '../components/chart/ChartIntervalSelector'
 import { MinuteCandleChart } from '../components/chart/MinuteCandleChart'
 import { IndicatorControls } from '../components/chart/IndicatorControls'
+import { StockFlowScoreCard } from '../components/stock/StockFlowScoreCard'
 import { StockInvestorTradingSection } from '../components/stock/StockInvestorTradingSection'
 import { StockMarketDepth } from '../components/stock/StockMarketDepth'
 import { OverlayIndicatorLegend, SubPanelIndicatorLegend } from '../components/chart/IndicatorLegend'
@@ -79,13 +81,15 @@ export function StockDetailPage() {
   }
 
   const detailQuery = useStockDetailQuery(stockCode)
-  const priceQuery = useStockPriceQuery(stockCode)
-  const chartQuery = useStockChartQuery(stockCode, MAX_CHART_DAYS)
+  // 현재가·차트·매매동향·호가는 관리자만 본다 - 그 외에는 요청도 보내지 않는다(useIsAdmin 참고).
+  const { isAdmin } = useIsAdmin()
+  const priceQuery = useStockPriceQuery(stockCode, isAdmin)
+  const chartQuery = useStockChartQuery(stockCode, MAX_CHART_DAYS, isAdmin)
   const minuteUnit = minuteUnitOf(chartInterval)
   // 분봉 모드일 땐 일봉 쿼리/집계를 쓰지 않으므로 일봉으로 고정해 둔다(타입 좁히기 겸용).
   const dailyInterval: ChartInterval = isMinuteInterval(chartInterval) ? 'daily' : chartInterval
   const isMinuteMode = minuteUnit != null
-  const minuteQuery = useStockMinuteChartQuery(stockCode, isMinuteMode)
+  const minuteQuery = useStockMinuteChartQuery(stockCode, isAdmin && isMinuteMode)
   const minuteCandles = useMemo(
     () =>
       aggregateMinuteCandles(
@@ -100,12 +104,12 @@ export function StockDetailPage() {
   const isFillingMinute = useFillPages(minuteQuery, minuteCandles.length, {
     minBars: MIN_BARS.minute,
     maxPages: MAX_AUTO_MINUTE_PAGES,
-    enabled: isMinuteMode,
+    enabled: isAdmin && isMinuteMode,
   })
   const isFillingDaily = useFillPages(chartQuery, chartData.length, {
     minBars: MIN_BARS[dailyInterval],
     maxPages: MAX_AUTO_PAGES,
-    enabled: !isMinuteMode,
+    enabled: isAdmin && !isMinuteMode,
   })
 
   function loadOlderMinute() {
@@ -117,7 +121,7 @@ export function StockDetailPage() {
   const { hasPremiumAccess: isPremium, isResolving } = useIsPremium()
   const scoreQuery = useStockScoreQuery(stockCode, isPremium)
   const fundamentalsQuery = useStockFundamentalsQuery(stockCode)
-  const livePrices = useStockPriceSocket([stockCode])
+  const livePrices = useStockPriceSocket(isAdmin ? [stockCode] : [])
   const livePrice = livePrices[stockCode]
 
   // 종목 상세는 비로그인도 볼 수 있는 공개 페이지라(App.tsx 라우팅
@@ -190,10 +194,14 @@ export function StockDetailPage() {
                 이름 줄로 옮긴다. */}
             <div className="flex items-baseline gap-2">
               <h1 className="text-2xl font-bold text-gray-900">{stock.stockName}</h1>
-              <span className="text-lg font-semibold text-gray-900">{formatPrice(currentPrice, currency)}</span>
-              <span className={`text-sm font-light ${changeRateColorClass(changeRate)}`}>
-                {formatChangeRate(changeRate)}
-              </span>
+              {isAdmin && (
+                <>
+                  <span className="text-lg font-semibold text-gray-900">{formatPrice(currentPrice, currency)}</span>
+                  <span className={`text-sm font-light ${changeRateColorClass(changeRate)}`}>
+                    {formatChangeRate(changeRate)}
+                  </span>
+                </>
+              )}
               <button
                 type="button"
                 aria-label={isWatched ? '관심종목에서 삭제' : '관심종목에 추가'}
@@ -247,79 +255,86 @@ export function StockDetailPage() {
         />
       )}
 
-      <section className="rounded-xl border border-gray-200 bg-white p-4">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          {/* 분봉은 지표 없이 캔들+거래량만 보여준다(MinuteCandleChart 주석 참고) - 지표 UI는 숨긴다. */}
-          {isMinuteMode ? (
-            <span className="text-xs text-gray-500">
-              {minuteUnit === 60 ? '1시간봉' : `${minuteUnit}분봉`} · 최근 거래분
-            </span>
-          ) : (
-            <OverlayIndicatorLegend
-              indicators={indicators}
-              onItemClick={(key) => candleChartRef.current?.highlightSeries(key)}
-            />
-          )}
-          <div className="flex items-center gap-2">
-            {!isMinuteMode && <IndicatorControls value={indicators} onChange={handleIndicatorsChange} />}
-            <ChartIntervalSelector value={chartInterval} onChange={setChartInterval} allowMinute />
-          </div>
-        </div>
-        {isMinuteMode ? (
-          <>
-            {(minuteQuery.isLoading || isFillingMinute) && <LoadingSpinner />}
-            {minuteQuery.isError && (
-              <ErrorState message={getErrorMessage(minuteQuery.error, '분봉 차트를 불러오지 못했습니다.')} />
-            )}
-            {!minuteQuery.isLoading && !minuteQuery.isError && minuteCandles.length === 0 && (
-              <EmptyState message="분봉 데이터가 없습니다." />
-            )}
-            {minuteCandles.length > 0 && !isFillingMinute && (
-              <MinuteCandleChart
-                candles={minuteCandles}
-                pricePrecision={pricePrecision}
-                viewKey={`${stockCode}:${chartInterval}`}
-                onReachStart={loadOlderMinute}
-              />
-            )}
-            {minuteQuery.isFetchingNextPage && !isFillingMinute && (
-              <p className="mt-2 text-center text-xs text-gray-400">이전 분봉을 불러오는 중...</p>
-            )}
-          </>
-        ) : (
-          <>
-            {(chartQuery.isLoading || isFillingDaily) && <LoadingSpinner />}
-            {chartQuery.isError && (
-              <ErrorState message={getErrorMessage(chartQuery.error, '차트를 불러오지 못했습니다.')} />
-            )}
-            {chartData.length === 0 && !chartQuery.isLoading && !chartQuery.isError && (
-              <EmptyState message="차트 데이터가 없습니다." />
-            )}
-            {chartData.length > 0 && !isFillingDaily && (
-              <Suspense fallback={<LoadingSpinner />}>
-                <CandleChart
-                  ref={candleChartRef}
-                  data={chartData}
-                  displayDays={Math.min(chartData.length, DISPLAY_BARS[dailyInterval])}
+      {isAdmin ? (
+        <>
+          <section className="rounded-xl border border-gray-200 bg-white p-4">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              {/* 분봉은 지표 없이 캔들+거래량만 보여준다(MinuteCandleChart 주석 참고) - 지표 UI는 숨긴다. */}
+              {isMinuteMode ? (
+                <span className="text-xs text-gray-500">
+                  {minuteUnit === 60 ? '1시간봉' : `${minuteUnit}분봉`} · 최근 거래분
+                </span>
+              ) : (
+                <OverlayIndicatorLegend
                   indicators={indicators}
-                  livePrice={chartInterval === 'daily' ? livePrice : undefined}
-                  pricePrecision={pricePrecision}
-                  viewKey={`${stockCode}:${chartInterval}`}
-                  onReachStart={loadOlderDaily}
+                  onItemClick={(key) => candleChartRef.current?.highlightSeries(key)}
                 />
-              </Suspense>
+              )}
+              <div className="flex items-center gap-2">
+                {!isMinuteMode && <IndicatorControls value={indicators} onChange={handleIndicatorsChange} />}
+                <ChartIntervalSelector value={chartInterval} onChange={setChartInterval} allowMinute />
+              </div>
+            </div>
+            {isMinuteMode ? (
+              <>
+                {(minuteQuery.isLoading || isFillingMinute) && <LoadingSpinner />}
+                {minuteQuery.isError && (
+                  <ErrorState message={getErrorMessage(minuteQuery.error, '분봉 차트를 불러오지 못했습니다.')} />
+                )}
+                {!minuteQuery.isLoading && !minuteQuery.isError && minuteCandles.length === 0 && (
+                  <EmptyState message="분봉 데이터가 없습니다." />
+                )}
+                {minuteCandles.length > 0 && !isFillingMinute && (
+                  <MinuteCandleChart
+                    candles={minuteCandles}
+                    pricePrecision={pricePrecision}
+                    viewKey={`${stockCode}:${chartInterval}`}
+                    onReachStart={loadOlderMinute}
+                  />
+                )}
+                {minuteQuery.isFetchingNextPage && !isFillingMinute && (
+                  <p className="mt-2 text-center text-xs text-gray-400">이전 분봉을 불러오는 중...</p>
+                )}
+              </>
+            ) : (
+              <>
+                {(chartQuery.isLoading || isFillingDaily) && <LoadingSpinner />}
+                {chartQuery.isError && (
+                  <ErrorState message={getErrorMessage(chartQuery.error, '차트를 불러오지 못했습니다.')} />
+                )}
+                {chartData.length === 0 && !chartQuery.isLoading && !chartQuery.isError && (
+                  <EmptyState message="차트 데이터가 없습니다." />
+                )}
+                {chartData.length > 0 && !isFillingDaily && (
+                  <Suspense fallback={<LoadingSpinner />}>
+                    <CandleChart
+                      ref={candleChartRef}
+                      data={chartData}
+                      displayDays={Math.min(chartData.length, DISPLAY_BARS[dailyInterval])}
+                      indicators={indicators}
+                      livePrice={chartInterval === 'daily' ? livePrice : undefined}
+                      pricePrecision={pricePrecision}
+                      viewKey={`${stockCode}:${chartInterval}`}
+                      onReachStart={loadOlderDaily}
+                    />
+                  </Suspense>
+                )}
+                {chartQuery.isFetchingNextPage && !isFillingDaily && (
+                  <p className="mt-2 text-center text-xs text-gray-400">이전 구간을 불러오는 중...</p>
+                )}
+                <SubPanelIndicatorLegend indicators={indicators} />
+              </>
             )}
-            {chartQuery.isFetchingNextPage && !isFillingDaily && (
-              <p className="mt-2 text-center text-xs text-gray-400">이전 구간을 불러오는 중...</p>
-            )}
-            <SubPanelIndicatorLegend indicators={indicators} />
-          </>
-        )}
-      </section>
+          </section>
 
-      <StockInvestorTradingSection stockCode={stockCode} />
+          <StockInvestorTradingSection stockCode={stockCode} />
 
-      <StockMarketDepth stockCode={stockCode} />
+          <StockMarketDepth stockCode={stockCode} />
+        </>
+      ) : (
+        // 수급 점수는 계산한 값이라 공개한다 - 관리자 화면에서는 매매동향 영역 안에 들어 있다.
+        <StockFlowScoreCard stockCode={stockCode} />
+      )}
 
       {scoreQuery.isLoading && <LoadingSpinner />}
       {scoreQuery.isError && isNotFoundStatus(scoreQuery.error) && (

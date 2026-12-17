@@ -72,7 +72,6 @@ function App() {
               <Route path="/oauth/callback/:provider" element={<OAuthCallbackPage />} />
               <Route path="/stocks/:stockCode" element={<StockDetailPage />} />
               <Route path="/stocks/:stockCode/backtest" element={<BacktestPage />} />
-              <Route path="/indices/:code" element={<IndexDetailPage />} />
               <Route path="/" element={<HomePage />} />
               <Route path="/feed" element={<FeedPage />} />
               <Route path="/videos" element={<VideoFeedPage />} />
@@ -85,6 +84,8 @@ function App() {
                 <Route path="/subscribe/result" element={<PaymentResultPage />} />
               </Route>
               <Route element={<AdminRoute />}>
+                {/* 화면 전체가 시세라 관리자만 연다(주소로 직접 들어오면 홈으로) */}
+                <Route path="/indices/:code" element={<IndexDetailPage />} />
                 <Route path="/admin" element={<AdminLayout />}>
                   <Route index element={<Navigate to="notifications" replace />} />
                   <Route path="notices" element={<AdminNoticePage />} />

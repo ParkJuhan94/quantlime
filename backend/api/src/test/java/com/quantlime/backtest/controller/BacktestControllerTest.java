@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.quantlime.auth.jwt.JwtTokenProvider;
 import com.quantlime.backtest.dto.response.BacktestResponse;
+import com.quantlime.backtest.dto.response.BacktestResponse.DailyScoreResponse;
 import com.quantlime.subscription.SubscriptionFixture;
 import com.quantlime.subscription.SubscriptionPlanFixture;
 import com.quantlime.subscription.domain.SubscriptionPlan;
@@ -17,6 +18,7 @@ import com.quantlime.support.MockedServicesApiTestSupport;
 import com.quantlime.user.UserFixture;
 import com.quantlime.user.domain.OAuthProvider;
 import com.quantlime.user.domain.User;
+import com.quantlime.user.domain.UserRole;
 import com.quantlime.user.repository.UserRepository;
 import java.time.LocalDate;
 import java.util.List;
@@ -42,6 +44,7 @@ class BacktestControllerTest extends MockedServicesApiTestSupport {
     @Autowired
     private JwtTokenProvider jwtTokenProvider;
 
+    private Long subscriberId;
     private String subscriberAuth;
     private String freeAuth;
 
@@ -51,6 +54,7 @@ class BacktestControllerTest extends MockedServicesApiTestSupport {
         User free = userRepository.save(UserFixture.createUser(OAuthProvider.GOOGLE, "free"));
         SubscriptionPlan plan = subscriptionPlanRepository.save(SubscriptionPlanFixture.createPlan());
         subscriptionRepository.save(SubscriptionFixture.createSubscription(subscriber, plan));
+        subscriberId = subscriber.getId();
         subscriberAuth = "Bearer " + jwtTokenProvider.createAccessToken(subscriber.getId(), subscriber.getRole());
         freeAuth = "Bearer " + jwtTokenProvider.createAccessToken(free.getId(), free.getRole());
     }
@@ -76,5 +80,25 @@ class BacktestControllerTest extends MockedServicesApiTestSupport {
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.stockCode").value("005930"))
             .andExpect(jsonPath("$.scoreVersion").value("v3.0"));
+    }
+
+    @Test
+    @DisplayName("[일별 종가는 시세라서 ADMIN에게만 내려주고 일반 구독자에게는 비운다]")
+    void closePrice_onlyForAdmin() throws Exception {
+        // given
+        DailyScoreResponse daily =
+            new DailyScoreResponse(LocalDate.of(2026, 9, 30), 71_400.0, 60.0, 40.0, "추세 강세", "매수");
+        given(backtestService.getBacktestResult("005930"))
+            .willReturn(new BacktestResponse("005930", "v3.0", LocalDate.of(2026, 9, 30), List.of(), List.of(daily)));
+        String adminAuth = "Bearer " + jwtTokenProvider.createAccessToken(subscriberId, UserRole.ADMIN);
+
+        // when & then
+        mockMvc.perform(get("/api/backtest/{code}", "005930").header("Authorization", subscriberAuth))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.dailyScores[0].trendScore").value(60.0))
+            .andExpect(jsonPath("$.dailyScores[0].closePrice").isEmpty());
+        mockMvc.perform(get("/api/backtest/{code}", "005930").header("Authorization", adminAuth))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.dailyScores[0].closePrice").value(71_400.0));
     }
 }

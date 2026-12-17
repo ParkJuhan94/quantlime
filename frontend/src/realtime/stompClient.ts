@@ -1,5 +1,7 @@
 import { Client, type IMessage, type StompSubscription } from '@stomp/stompjs'
 import SockJS from 'sockjs-client'
+import { getMe } from '../api/user'
+import { tokenStorage } from '../auth/tokenStorage'
 import { env } from '../config/env'
 import type { PriceBroadcastMessage } from '../types/realtime'
 
@@ -19,6 +21,21 @@ const topics = new Map<string, TopicEntry>()
 const client = new Client({
   webSocketFactory: () => new SockJS(`${env.apiBaseUrl}/ws/stocks`),
   reconnectDelay: 5000,
+  // 서버가 CONNECT 프레임의 토큰으로 ADMIN인지 검사한다(StompAdminAuthInterceptor). 재연결은 액세스 토큰(30분)이 만료된
+  // 뒤에도 일어나므로, 연결할 때마다 인증이 필요한 API를 한 번 불러 만료됐으면 공용 인터셉터가 재발급하게 한다.
+  beforeConnect: async () => {
+    try {
+      await getMe()
+    } catch {
+      // 서버가 잠깐 응답하지 않는 경우(배포 중 등) - 아래에서 그대로 연결을 시도하고, 실패하면 reconnectDelay 뒤에 다시 온다.
+    }
+    const accessToken = tokenStorage.getAccessToken()
+    if (!accessToken) {
+      await client.deactivate()
+      return
+    }
+    client.connectHeaders = { Authorization: `Bearer ${accessToken}` }
+  },
   onConnect: () => {
     // 최초 연결 + 재연결 시, 현재 리스너가 남아있는 모든 토픽을 다시 구독한다.
     for (const [stockCode, entry] of topics) {
