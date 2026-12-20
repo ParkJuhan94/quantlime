@@ -7,7 +7,11 @@ import {
   useUnreadNotificationCountQuery,
 } from '../../hooks/queries/useNotifications'
 import { requestPushPermissionFromGesture } from '../../notification/firebaseClient'
-import { useNotificationPermission } from '../../notification/useFcmRegistration'
+import {
+  retryPushRegistrationFromGesture,
+  useDevicePushRegistration,
+  useNotificationPermission,
+} from '../../notification/useFcmRegistration'
 import { splitContentByStocks } from '../../utils/notificationContent'
 import { getNotificationTypeStyle, NOTIFICATION_TONE_CLASSES } from '../../utils/notificationType'
 import { formatRelativeTime } from '../../utils/relativeTime'
@@ -24,6 +28,7 @@ export function NotificationBell() {
   const markAsRead = useMarkNotificationAsRead()
   const markAllAsRead = useMarkAllNotificationsAsRead()
   const pushPermission = useNotificationPermission()
+  const pushRegistration = useDevicePushRegistration()
 
   useEffect(() => {
     if (!open) return
@@ -108,6 +113,28 @@ export function NotificationBell() {
               </button>
             </div>
           )}
+
+          {/* 권한은 허용됐는데 이 기기의 토큰 등록이 실패한 경우 - 오류 문구를 그대로 보여 주고
+              탭한 순간 안에서 다시 구독하게 한다(retryPushRegistrationFromGesture 주석 참고) */}
+          {pushPermission === 'granted' &&
+            (pushRegistration.status === 'failed' || pushRegistration.status === 'registering') && (
+              <div className="mb-2 flex flex-col gap-1.5 rounded-lg bg-gray-50 px-3 py-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs text-gray-600">이 기기의 푸시 등록에 실패했어요.</span>
+                  <button
+                    type="button"
+                    onClick={retryPushRegistrationFromGesture}
+                    disabled={pushRegistration.status === 'registering'}
+                    className="shrink-0 rounded-md bg-gray-900 px-2.5 py-1 text-xs font-semibold text-white hover:bg-gray-700 disabled:opacity-50"
+                  >
+                    {pushRegistration.status === 'registering' ? '등록 중…' : '다시 시도'}
+                  </button>
+                </div>
+                {pushRegistration.status === 'failed' && (
+                  <p className="text-[11px] break-all text-gray-400">{pushRegistration.error}</p>
+                )}
+              </div>
+            )}
 
           <div ref={listRef} className="max-h-96 divide-y divide-gray-100 overflow-y-auto border-t border-gray-100">
             {notifications.length === 0 && (

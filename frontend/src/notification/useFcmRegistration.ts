@@ -8,9 +8,67 @@ import {
   listenForForegroundMessages,
   requestFcmToken,
   showPushNotification,
+  subscribePushFromGesture,
   subscribePushPermission,
 } from './firebaseClient'
 import { queryKeys } from '../hooks/queryKeys'
+
+export type DevicePushRegistration =
+  { status: 'idle' | 'registering' | 'registered' } | { status: 'failed'; error: string }
+
+// 이 기기의 토큰 등록 결과 - 권한은 허용됐는데 등록이 실패한 경우를 알림함
+// 배너(NotificationBell)에 오류 문구와 함께 보여 주기 위해 모듈 단위로 둔다.
+let deviceRegistration: DevicePushRegistration = { status: 'idle' }
+let retryVersion = 0
+let lastSubscribeError: string | null = null
+const registrationListeners = new Set<() => void>()
+
+function setDeviceRegistration(next: DevicePushRegistration) {
+  deviceRegistration = next
+  registrationListeners.forEach((listener) => listener())
+}
+
+function subscribeDeviceRegistration(listener: () => void): () => void {
+  registrationListeners.add(listener)
+  return () => registrationListeners.delete(listener)
+}
+
+function describeError(error: unknown): string {
+  if (error instanceof Error) {
+    return error.name && error.name !== 'Error' ? `${error.name}: ${error.message}` : error.message
+  }
+  return String(error)
+}
+
+export function useDevicePushRegistration(): DevicePushRegistration {
+  return useSyncExternalStore(subscribeDeviceRegistration, () => deviceRegistration)
+}
+
+function useRetryVersion(): number {
+  return useSyncExternalStore(subscribeDeviceRegistration, () => retryVersion)
+}
+
+/**
+ * 알림함 배너의 "다시 시도" 클릭 핸들러. 첫 줄에서 바로 Push 구독을 만들고
+ * (subscribePushFromGesture 주석 참고), 끝나면 등록 effect를 다시 돌린다.
+ * 구독이 실패해도 getToken이 기존 구독으로 성공할 수 있어 재시도는 한다.
+ */
+export function retryPushRegistrationFromGesture(): void {
+  const subscription = subscribePushFromGesture()
+  setDeviceRegistration({ status: 'registering' })
+  void (async () => {
+    lastSubscribeError = subscription ? null : '서비스워커가 아직 준비되지 않았습니다'
+    if (subscription) {
+      try {
+        await subscription
+      } catch (error) {
+        lastSubscribeError = describeError(error)
+      }
+    }
+    retryVersion += 1
+    registrationListeners.forEach((listener) => listener())
+  })()
+}
 
 /** 알림 권한 상태를 구독한다 - 알림함 배너(NotificationBell)에서 허용하면 바로 바뀐다. */
 export function useNotificationPermission() {
@@ -31,6 +89,8 @@ export function useFcmRegistration() {
   // 권한이 바뀌면(알림함 배너로 허용) 아래 등록 effect를 다시 돌린다 - iOS는
   // 로그인 시점의 자동 요청이 무시되므로 이 재시도가 유일한 등록 경로다.
   const permission = useNotificationPermission()
+  // 알림함 배너의 "다시 시도"가 올리는 값 - 바뀌면 등록을 처음부터 다시 한다.
+  const retry = useRetryVersion()
   const queryClient = useQueryClient()
   const navigate = useNavigate()
 
@@ -60,9 +120,13 @@ export function useFcmRegistration() {
       try {
         const token = await requestFcmToken()
         if (!token || cancelled) {
+          if (!token) {
+            setDeviceRegistration({ status: 'idle' })
+          }
           return
         }
         await registerFcmToken({ token, deviceInfo: navigator.userAgent })
+        setDeviceRegistration({ status: 'registered' })
         if (cancelled) {
           return
         }
@@ -79,6 +143,11 @@ export function useFcmRegistration() {
         // 권한 거부/미지원 브라우저는 위에서 null로 걸러지므로 여기로 오는
         // 건 예상 밖 실패뿐이다 - 조용히 삼키면 원인 추적이 불가능했다.
         console.warn('[FCM] 푸시 알림 등록 실패:', error)
+        const reason = describeError(error)
+        setDeviceRegistration({
+          status: 'failed',
+          error: lastSubscribeError ? `구독: ${lastSubscribeError} / 토큰: ${reason}` : reason,
+        })
       }
     })()
 
@@ -86,5 +155,5 @@ export function useFcmRegistration() {
       cancelled = true
       unsubscribeForeground?.()
     }
-  }, [isAuthenticated, permission, queryClient])
+  }, [isAuthenticated, permission, retry, queryClient])
 }

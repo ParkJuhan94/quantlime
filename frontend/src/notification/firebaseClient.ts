@@ -27,6 +27,9 @@ function getMessagingInstance(): Promise<Messaging | null> {
 }
 
 let swRegistrationPromise: Promise<ServiceWorkerRegistration | null> | null = null
+// 활성화까지 끝난 등록을 동기적으로 꺼내 쓰기 위해 따로 들고 있는다
+// (subscribePushFromGesture가 클릭 핸들러 안에서 await 없이 써야 한다).
+let activeSwRegistration: ServiceWorkerRegistration | null = null
 
 // getToken()에 맡기면 Firebase가 "/firebase-cloud-messaging-push-scope"
 // 스코프로 SW를 알아서 등록하지만, 포그라운드 알림도 그 SW의
@@ -38,6 +41,7 @@ async function resolveServiceWorkerRegistration(): Promise<ServiceWorkerRegistra
   }
   const registration = await navigator.serviceWorker.register('/firebase-messaging-sw.js')
   await waitUntilActive(registration)
+  activeSwRegistration = registration
   return registration
 }
 
@@ -111,9 +115,14 @@ export async function requestPushPermissionFromGesture(): Promise<PushPermission
  * 동일 토큰을 그대로 반환한다.
  */
 export async function requestFcmToken(): Promise<string | null> {
-  const messaging = await getMessagingInstance()
-  if (!messaging || !env.firebase.vapidKey) {
+  if (!env.firebase.apiKey || !env.firebase.vapidKey) {
     return null
+  }
+  const messaging = await getMessagingInstance()
+  if (!messaging) {
+    // 설정은 있는데 미지원이면 원인을 알 수 있게 던진다 - null로 삼키면
+    // iPhone처럼 콘솔을 보기 어려운 기기에서 왜 등록이 안 됐는지 알 길이 없다.
+    throw new Error('이 브라우저는 FCM을 지원하지 않습니다(isSupported=false)')
   }
   const permission = await Notification.requestPermission()
   if (permission !== 'granted') {
@@ -124,6 +133,34 @@ export async function requestFcmToken(): Promise<string | null> {
     vapidKey: env.firebase.vapidKey,
     serviceWorkerRegistration: swRegistration ?? undefined,
   })
+}
+
+/**
+ * 클릭 핸들러 첫 줄에서 호출할 것 - 탭한 순간 안에서 Push API 구독을 먼저
+ * 만들어 둔다. getToken()은 기존 구독이 있으면 그것을 재사용하므로, 이후
+ * requestFcmToken()이 이 구독으로 토큰을 발급받는다. iPhone 웹앱은 권한을
+ * 허용한 뒤에도 사용자 동작 밖(useEffect)의 구독 시도에서 토큰 등록이 되지
+ * 않았다(2026-12-21) - 구독도 동작 안에서 해야 한다는 가정의 확인용 경로다.
+ * 서비스워커가 아직 준비되지 않았으면 null.
+ */
+export function subscribePushFromGesture(): Promise<PushSubscription> | null {
+  if (!activeSwRegistration || !env.firebase.vapidKey) {
+    return null
+  }
+  return activeSwRegistration.pushManager.subscribe({
+    userVisibleOnly: true,
+    applicationServerKey: base64UrlToBytes(env.firebase.vapidKey),
+  })
+}
+
+function base64UrlToBytes(value: string): Uint8Array<ArrayBuffer> {
+  const base64 = (value + '='.repeat((4 - (value.length % 4)) % 4)).replace(/-/g, '+').replace(/_/g, '/')
+  const binary = atob(base64)
+  const bytes = new Uint8Array(binary.length)
+  for (let i = 0; i < binary.length; i++) {
+    bytes[i] = binary.charCodeAt(i)
+  }
+  return bytes
 }
 
 /**
