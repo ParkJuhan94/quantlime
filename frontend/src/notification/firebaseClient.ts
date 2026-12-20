@@ -67,6 +67,43 @@ function getServiceWorkerRegistration(): Promise<ServiceWorkerRegistration | nul
   return swRegistrationPromise
 }
 
+export type PushPermission = NotificationPermission | 'unsupported'
+
+const permissionListeners = new Set<() => void>()
+
+/**
+ * 이 기기에서 웹 푸시를 받을 수 있는지와 현재 알림 권한. iOS는 Safari 탭에선
+ * Notification 자체가 없고 홈 화면에 추가한 웹앱(16.4+)에서만 생긴다.
+ */
+export function getPushPermission(): PushPermission {
+  if (!('Notification' in window) || !('serviceWorker' in navigator) || !('PushManager' in window)) {
+    return 'unsupported'
+  }
+  return Notification.permission
+}
+
+export function subscribePushPermission(listener: () => void): () => void {
+  permissionListeners.add(listener)
+  return () => permissionListeners.delete(listener)
+}
+
+/**
+ * 버튼 클릭 핸들러에서 곧바로 호출할 것 - iOS 홈 화면 웹앱은 사용자 동작
+ * 안에서 부른 requestPermission만 권한 창을 띄우고, 그 밖(useEffect 등)에서
+ * 부르면 창 없이 무시한다(2026-12-21 iPhone PWA에서 푸시가 안 오고 설정 >
+ * 알림 목록에 앱이 아예 없던 원인으로 본다). 그래서 이 함수는 첫 줄에서 바로 requestPermission을
+ * 부르고, 그 앞에 다른 await를 두지 않는다. 결과가 바뀌면 구독자에게 알려
+ * useFcmRegistration이 토큰 등록을 다시 시도하게 한다.
+ */
+export async function requestPushPermissionFromGesture(): Promise<PushPermission> {
+  if (getPushPermission() === 'unsupported') {
+    return 'unsupported'
+  }
+  const permission = await Notification.requestPermission()
+  permissionListeners.forEach((listener) => listener())
+  return permission
+}
+
 /**
  * 알림 권한을 요청하고(이미 허용/거부된 상태면 재요청 없이 즉시 반환)
  * FCM 토큰을 발급받는다. 미지원 브라우저/설정 누락/권한 거부 시 null.

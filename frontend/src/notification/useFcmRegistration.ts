@@ -1,10 +1,21 @@
-import { useEffect } from 'react'
+import { useEffect, useSyncExternalStore } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { useAuth } from '../auth/useAuth'
 import { registerFcmToken } from '../api/notification'
-import { listenForForegroundMessages, requestFcmToken, showPushNotification } from './firebaseClient'
+import {
+  getPushPermission,
+  listenForForegroundMessages,
+  requestFcmToken,
+  showPushNotification,
+  subscribePushPermission,
+} from './firebaseClient'
 import { queryKeys } from '../hooks/queryKeys'
+
+/** 알림 권한 상태를 구독한다 - 알림함 배너(NotificationBell)에서 허용하면 바로 바뀐다. */
+export function useNotificationPermission() {
+  return useSyncExternalStore(subscribePushPermission, getPushPermission)
+}
 
 /**
  * 로그인 상태가 될 때마다(최초 로그인, 새로고침 후 세션 복원 등) 알림
@@ -17,6 +28,9 @@ import { queryKeys } from '../hooks/queryKeys'
  */
 export function useFcmRegistration() {
   const { isAuthenticated } = useAuth()
+  // 권한이 바뀌면(알림함 배너로 허용) 아래 등록 effect를 다시 돌린다 - iOS는
+  // 로그인 시점의 자동 요청이 무시되므로 이 재시도가 유일한 등록 경로다.
+  const permission = useNotificationPermission()
   const queryClient = useQueryClient()
   const navigate = useNavigate()
 
@@ -72,5 +86,5 @@ export function useFcmRegistration() {
       cancelled = true
       unsubscribeForeground?.()
     }
-  }, [isAuthenticated, queryClient])
+  }, [isAuthenticated, permission, queryClient])
 }
