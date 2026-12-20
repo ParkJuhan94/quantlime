@@ -6,6 +6,8 @@ import {
   useNotificationsInfiniteQuery,
   useUnreadNotificationCountQuery,
 } from '../../hooks/queries/useNotifications'
+import { requestPushPermissionFromGesture } from '../../notification/firebaseClient'
+import { useNotificationPermission } from '../../notification/useFcmRegistration'
 import { splitContentByStocks } from '../../utils/notificationContent'
 import { getNotificationTypeStyle, NOTIFICATION_TONE_CLASSES } from '../../utils/notificationType'
 import { formatRelativeTime } from '../../utils/relativeTime'
@@ -21,6 +23,7 @@ export function NotificationBell() {
   const notificationsQuery = useNotificationsInfiniteQuery(open)
   const markAsRead = useMarkNotificationAsRead()
   const markAllAsRead = useMarkAllNotificationsAsRead()
+  const pushPermission = useNotificationPermission()
 
   useEffect(() => {
     if (!open) return
@@ -90,6 +93,21 @@ export function NotificationBell() {
               </button>
             )}
           </div>
+
+          {/* 아직 권한을 묻지 않은 기기에만 보인다. iOS는 탭 안에서 요청해야 권한 창이 떠서
+              자동 요청(useFcmRegistration)만으로는 등록되지 않는다 - requestPushPermissionFromGesture 주석 참고 */}
+          {pushPermission === 'default' && (
+            <div className="mb-2 flex items-center justify-between gap-2 rounded-lg bg-gray-50 px-3 py-2">
+              <span className="text-xs text-gray-600">이 기기에서도 푸시 알림을 받아 보세요.</span>
+              <button
+                type="button"
+                onClick={() => void requestPushPermissionFromGesture()}
+                className="shrink-0 rounded-md bg-gray-900 px-2.5 py-1 text-xs font-semibold text-white hover:bg-gray-700"
+              >
+                알림 켜기
+              </button>
+            </div>
+          )}
 
           <div ref={listRef} className="max-h-96 divide-y divide-gray-100 overflow-y-auto border-t border-gray-100">
             {notifications.length === 0 && (
