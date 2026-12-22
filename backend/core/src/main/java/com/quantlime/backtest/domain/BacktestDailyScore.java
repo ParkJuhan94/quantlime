@@ -44,6 +44,12 @@ import org.springframework.util.Assert;
 @NoArgsConstructor(access = PROTECTED)
 public class BacktestDailyScore extends TimeBaseEntity {
 
+    /**
+     * 화면에 쓰지 않고 비교용으로만 쌓는 후보 공식의 버전 접두사(quant-engine main.py의 V4_CANDIDATES와 같은 값). 요약 통계
+     * ({@link BacktestResult})는 만들지 않으므로 조회 API에는 나가지 않고, "현재 버전" 조회에서는 이 접두사로 제외한다.
+     */
+    public static final String CANDIDATE_VERSION_PREFIX = "cand-";
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "backtest_daily_score_id")

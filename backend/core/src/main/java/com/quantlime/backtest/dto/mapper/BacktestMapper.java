@@ -14,6 +14,7 @@ import com.quantlime.backtest.dto.response.BacktestResponse.HorizonBacktestRespo
 import com.quantlime.infra.python.dto.BacktestApiResponse;
 import com.quantlime.infra.python.dto.BacktestApiResponse.AxisBacktestApiResponse;
 import com.quantlime.infra.python.dto.BacktestApiResponse.BucketStatApiResponse;
+import com.quantlime.infra.python.dto.BacktestApiResponse.CandidateScoreSeriesApiResponse;
 import com.quantlime.infra.python.dto.BacktestApiResponse.DailyScoreApiResponse;
 import com.quantlime.infra.python.dto.BacktestApiResponse.HorizonStatApiResponse;
 import com.quantlime.score.domain.Grade;
@@ -77,6 +78,19 @@ public final class BacktestMapper {
         return apiResponse.dailyScores().stream()
             .map(daily -> toBacktestDailyScore(apiResponse.stockCode(), apiResponse.scoreVersion(), daily))
             .toList();
+    }
+
+    /** 후보 공식의 일별 점수를 버전별로 변환한다. 응답에 후보가 없으면 빈 맵이다. */
+    public static Map<String, List<BacktestDailyScore>> toCandidateDailyScores(BacktestApiResponse apiResponse) {
+        if (apiResponse.candidates() == null) {
+            return Map.of();
+        }
+        return apiResponse.candidates().stream()
+            .collect(Collectors.toMap(
+                CandidateScoreSeriesApiResponse::scoreVersion,
+                candidate -> candidate.dailyScores().stream()
+                    .map(daily -> toBacktestDailyScore(apiResponse.stockCode(), candidate.scoreVersion(), daily))
+                    .toList()));
     }
 
     private static BacktestDailyScore toBacktestDailyScore(

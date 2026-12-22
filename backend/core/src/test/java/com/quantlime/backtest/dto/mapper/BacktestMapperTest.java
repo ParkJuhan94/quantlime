@@ -10,6 +10,7 @@ import com.quantlime.backtest.dto.response.BacktestResponse.AxisBacktestResponse
 import com.quantlime.infra.python.dto.BacktestApiResponse;
 import com.quantlime.infra.python.dto.BacktestApiResponse.AxisBacktestApiResponse;
 import com.quantlime.infra.python.dto.BacktestApiResponse.BucketStatApiResponse;
+import com.quantlime.infra.python.dto.BacktestApiResponse.CandidateScoreSeriesApiResponse;
 import com.quantlime.infra.python.dto.BacktestApiResponse.DailyScoreApiResponse;
 import com.quantlime.infra.python.dto.BacktestApiResponse.HorizonStatApiResponse;
 import com.quantlime.infra.python.dto.BacktestApiResponse.StabilityStatApiResponse;
@@ -17,6 +18,7 @@ import com.quantlime.score.domain.Grade;
 import com.quantlime.score.domain.Quadrant;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -43,7 +45,8 @@ class BacktestMapperTest {
                     List.of(new HorizonStatApiResponse(5, -0.05, -0.2, 0.1, 300, List.of())),
                     new StabilityStatApiResponse(0.25, 0.3))
             ),
-            List.of()
+            List.of(),
+            null
         );
 
         // when
@@ -98,7 +101,8 @@ class BacktestMapperTest {
             List.of(),
             List.of(
                 new DailyScoreApiResponse("2026-01-01", 70000.0, null, null, null, null),
-                new DailyScoreApiResponse("2026-01-02", 71000.0, 62.5, 58.0, "trend_up_oversold", "BUY"))
+                new DailyScoreApiResponse("2026-01-02", 71000.0, 62.5, 58.0, "trend_up_oversold", "BUY")),
+            null
         );
 
         // when
@@ -111,6 +115,29 @@ class BacktestMapperTest {
         assertThat(dailyScores.get(1).getTrendScore()).isEqualTo(62.5);
         assertThat(dailyScores.get(1).getQuadrant()).isEqualTo(Quadrant.TREND_UP_OVERSOLD);
         assertThat(dailyScores.get(1).getGrade()).isEqualTo(Grade.BUY);
+    }
+
+    @Test
+    @DisplayName("[후보 공식은 자기 버전으로 변환하고, 후보가 없는 응답이면 빈 맵이다]")
+    void toCandidateDailyScores_usesCandidateVersion() {
+        // given
+        List<DailyScoreApiResponse> rows = List.of(
+            new DailyScoreApiResponse("2026-01-02", 71000.0, 40.0, 58.0, "trend_down_oversold", null));
+        BacktestApiResponse withCandidate = new BacktestApiResponse("005930", "v3.1", 1, List.of(), List.of(),
+            List.of(new CandidateScoreSeriesApiResponse("cand-v4.0-ma", rows)));
+        BacktestApiResponse withoutCandidate =
+            new BacktestApiResponse("005930", "v3.1", 1, List.of(), List.of(), null);
+
+        // when
+        Map<String, List<BacktestDailyScore>> scores = BacktestMapper.toCandidateDailyScores(withCandidate);
+
+        // then
+        assertThat(scores).containsOnlyKeys("cand-v4.0-ma");
+        BacktestDailyScore row = scores.get("cand-v4.0-ma").get(0);
+        assertThat(row.getScoreVersion()).isEqualTo("cand-v4.0-ma");
+        assertThat(row.getQuadrant()).isEqualTo(Quadrant.TREND_DOWN_OVERSOLD);
+        assertThat(row.getGrade()).isNull();
+        assertThat(BacktestMapper.toCandidateDailyScores(withoutCandidate)).isEmpty();
     }
 
     @Test

@@ -24,12 +24,14 @@ from calculator.cross_sectional import run_cross_sectional_backtest
 from calculator.flow_score import FLOW_CANDIDATES, compute_flow_scores
 from calculator.indicators import compute_all_indicators
 from calculator.normalization import StockAxisScores, normalize_cross_section
-from calculator.scorer import SCORE_VERSION, compute_scores
+from calculator.scorer import SCORE_VERSION, _classify_quadrant, compute_scores
+from calculator.scorer_v4 import SCORE_VERSION_V4, compute_scores_v4
 from schemas import (
     AxisBacktestResponse,
     BacktestRequest,
     BacktestResponse,
     BucketStatResponse,
+    CandidateScoreSeriesResponse,
     CrossSectionalBacktestRequest,
     CrossSectionalBacktestResponse,
     CrossSectionNormalizedItem,
@@ -163,6 +165,39 @@ def calculate_flow_score_series(request: FlowScoreBatchRequest) -> FlowScoreSeri
     return FlowScoreSeriesBatchResponse(scores=results)
 
 
+# v4 추세 축 후보별 저장 버전 - 채택되면 접두사 없는 버전으로 다시 쌓는다(calculator/scorer_v4.py 참고).
+V4_CANDIDATES = {
+    f"cand-{SCORE_VERSION_V4}-ma": "trend_ma",
+    f"cand-{SCORE_VERSION_V4}-mix": "trend_mix",
+}
+
+
+def _v4_candidate_series(indicator_df: pd.DataFrame) -> list[CandidateScoreSeriesResponse]:
+    """두 축이 모두 있는 날만 담는다 - 이력이 짧은 앞쪽 120거래일은 비교에 쓰지 않는다."""
+    scores = compute_scores_v4(indicator_df)
+    series = []
+    for version, trend_column in V4_CANDIDATES.items():
+        rows = scores.dropna(subset=[trend_column, "mean_reversion_score"])
+        series.append(
+            CandidateScoreSeriesResponse(
+                score_version=version,
+                daily_scores=[
+                    _to_daily_score_response(
+                        {
+                            "date": row["date"],
+                            "close": row["close"],
+                            "trend_score": row[trend_column],
+                            "mean_reversion_score": row["mean_reversion_score"],
+                            "quadrant": _classify_quadrant(row[trend_column], row["mean_reversion_score"]),
+                        }
+                    )
+                    for row in rows.to_dict("records")
+                ],
+            )
+        )
+    return series
+
+
 @app.post("/backtest/score", response_model=BacktestResponse)
 def backtest_score(request: BacktestRequest) -> BacktestResponse:
     stock_df = pd.DataFrame([item.model_dump() for item in request.ohlcv]).sort_values("date").reset_index(drop=True)
@@ -170,7 +205,8 @@ def backtest_score(request: BacktestRequest) -> BacktestResponse:
         pd.DataFrame([item.model_dump() for item in request.benchmark_ohlcv]).sort_values("date").reset_index(drop=True)
     )
 
-    scores_df = compute_scores(compute_all_indicators(stock_df))
+    indicator_df = compute_all_indicators(stock_df)
+    scores_df = compute_scores(indicator_df)
     axis_results = run_backtest(scores_df, benchmark_df)
 
     return BacktestResponse(
@@ -178,6 +214,7 @@ def backtest_score(request: BacktestRequest) -> BacktestResponse:
         score_version=SCORE_VERSION,
         sample_days=len(scores_df),
         daily_scores=[_to_daily_score_response(row) for row in scores_df.to_dict("records")],
+        candidates=_v4_candidate_series(indicator_df),
         axes=[
             AxisBacktestResponse(
                 axis=axis_result.axis,

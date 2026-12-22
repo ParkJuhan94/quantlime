@@ -1,11 +1,15 @@
 package com.quantlime.backtest.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.BDDMockito.willDoNothing;
+import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
 import com.quantlime.backtest.domain.BacktestAxis;
@@ -98,6 +102,26 @@ class BacktestServiceTest {
         verify(pythonEngineClient).runBacktest(any());
         verify(backtestAppender).saveAll(any());
         verify(backtestAppender).replaceDailyScores(eq(STOCK_CODE), eq("v2.1"), any());
+    }
+
+    @Test
+    @DisplayName("[후보 공식은 일별 점수만 따로 저장하고, 그 저장이 실패해도 백테스트는 성공한다]")
+    void runBacktest_savesCandidatesSeparately_andToleratesFailure() {
+        // given
+        given(stockMasterService.getStockByCode(STOCK_CODE)).willReturn(stock(STOCK_CODE, MarketType.KOSPI));
+        given(domesticDailyPriceService.getDailyPrices(eq(STOCK_CODE), any(), any()))
+            .willReturn(List.of(domesticDailyPrice()));
+        given(benchmarkIndexReader.findBetween(
+            eq("KOSPI"), any(), any())).willReturn(List.of(benchmarkIndex()));
+        given(pythonEngineClient.runBacktest(any())).willReturn(apiResponse());
+        willDoNothing().given(backtestAppender).replaceDailyScores(eq(STOCK_CODE), eq("v2.1"), any());
+        willThrow(new IllegalStateException("db")).given(backtestAppender)
+            .replaceDailyScores(eq(STOCK_CODE), eq("cand-v4.0-ma"), any());
+
+        // when & then
+        assertThatCode(() -> backtestService.runBacktest(STOCK_CODE)).doesNotThrowAnyException();
+        verify(backtestAppender, times(1)).saveAll(any());
+        verify(backtestAppender).replaceDailyScores(eq(STOCK_CODE), eq("cand-v4.0-ma"), any());
     }
 
     @Test
@@ -229,7 +253,8 @@ class BacktestServiceTest {
                 new StabilityStatApiResponse(0.05, 0.1)
             )),
             List.of(new BacktestApiResponse.DailyScoreApiResponse(
-                LocalDate.now().toString(), 70000.0, 60.0, 55.0, "trend_up_oversold", "BUY"))
+                LocalDate.now().toString(), 70000.0, 60.0, 55.0, "trend_up_oversold", "BUY")),
+            List.of(new BacktestApiResponse.CandidateScoreSeriesApiResponse("cand-v4.0-ma", List.of()))
         );
     }
 }

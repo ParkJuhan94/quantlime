@@ -177,6 +177,14 @@ class CrossSectionalBacktestResponse(BaseModel):
     null_p97_5: float | None = None
 
 
+class CandidateScoreSeriesResponse(BaseModel):
+    """화면에 쓰지 않는 후보 공식의 일별 점수. score_version은 `cand-`로 시작한다 -
+    Spring이 이 접두사로 "현재 버전" 조회에서 후보를 걸러낸다."""
+
+    score_version: str
+    daily_scores: list[DailyScoreResponse]
+
+
 class BacktestResponse(BaseModel):
     stock_code: str
     score_version: str
@@ -188,6 +196,7 @@ class BacktestResponse(BaseModel):
     # 과거 400일치를 재현하지 못하므로, 백테스트가 이미 계산해둔
     # compute_scores(df) 결과를 그대로 함께 내려준다.
     daily_scores: list[DailyScoreResponse]
+    candidates: list[CandidateScoreSeriesResponse] = []
 
 
 class CrossSectionAxisScoreInput(BaseModel):

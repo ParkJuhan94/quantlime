@@ -41,6 +41,7 @@ public class BacktestEngineProcessor {
     public record StockBacktestOutput(
         List<BacktestResult> results,
         List<BacktestDailyScore> dailyScores,
+        Map<String, List<BacktestDailyScore>> candidateDailyScores,
         String scoreVersion,
         int sampleDays) {
     }
@@ -76,6 +77,7 @@ public class BacktestEngineProcessor {
         return new StockBacktestOutput(
             BacktestMapper.toBacktestResults(response, end),
             BacktestMapper.toBacktestDailyScores(response),
+            BacktestMapper.toCandidateDailyScores(response),
             response.scoreVersion(),
             response.sampleDays());
     }

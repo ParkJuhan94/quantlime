@@ -76,6 +76,22 @@ class BacktestDailyScoreRepositoryTest extends DataJpaTestSupport {
             .findByStockCodeAndScoreVersionOrderByTradeDateAsc(STOCK_CODE, "v2.2")).hasSize(1);
     }
 
+    @Test
+    @DisplayName("[후보 공식이 더 나중에 저장돼도 최신 버전 조회는 현재 버전을 돌려준다]")
+    void findLatest_excludesCandidateVersions() {
+        // given
+        backtestDailyScoreRepository.save(dailyScore(LocalDate.of(2026, 1, 1), 100.0));
+        backtestDailyScoreRepository.save(BacktestDailyScore.of(
+            STOCK_CODE, BacktestDailyScore.CANDIDATE_VERSION_PREFIX + "v4.0-ma", LocalDate.of(2026, 1, 1),
+            100.0, null, null, null, null));
+        entityManager.flush();
+
+        // when & then
+        assertThat(backtestDailyScoreRepository.findTopByScoreVersionNotLikeOrderByIdDesc(
+            BacktestDailyScore.CANDIDATE_VERSION_PREFIX + "%"))
+            .get().extracting(BacktestDailyScore::getScoreVersion).isEqualTo(SCORE_VERSION);
+    }
+
     private BacktestDailyScore dailyScore(LocalDate tradeDate, Double closePrice) {
         return BacktestDailyScore.of(
             STOCK_CODE, SCORE_VERSION, tradeDate, closePrice, null, null, null, null);
