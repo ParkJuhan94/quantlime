@@ -77,6 +77,16 @@ public class RedisLockService {
         }
     }
 
+    /**
+     * 소유자를 확인하지 않고 락을 지운다. 소유자 프로세스가 이미 죽어 아무도 풀 수 없는 락(고아 락)을 치울 때만 쓴다 - 실행 중인
+     * 작업의 락에 쓰면 중복 실행을 막지 못한다.
+     *
+     * @return 락이 남아 있어 실제로 지웠으면 true
+     */
+    public boolean forceRelease(String key) {
+        return Boolean.TRUE.equals(redisTemplate.delete(key));
+    }
+
     private boolean tryLock(String key, Duration ttl, String token) {
         Boolean acquired = redisTemplate.opsForValue().setIfAbsent(key, token, ttl);
         return Boolean.TRUE.equals(acquired);

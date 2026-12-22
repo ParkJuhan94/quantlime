@@ -69,6 +69,23 @@ class RedisLockServiceTest extends DataJpaTestSupport {
     }
 
     @Test
+    @DisplayName("[소유자가 죽어 남은 락을 강제로 지우면 다시 획득할 수 있고, 락이 없으면 false를 반환한다]")
+    void forceRelease_removesOrphanLock() {
+        // given
+        String key = "lock:test:" + System.nanoTime();
+        redisTemplate.opsForValue().setIfAbsent(key, "dead-owner", Duration.ofHours(2));
+
+        // when
+        boolean released = redisLockService.forceRelease(key);
+        Optional<String> next = redisLockService.runExclusively(key, Duration.ofSeconds(30), () -> "done");
+
+        // then
+        assertThat(released).isTrue();
+        assertThat(next).contains("done");
+        assertThat(redisLockService.forceRelease(key)).isFalse();
+    }
+
+    @Test
     @DisplayName("[task가 예외를 던져도 락은 해제된다]")
     void runExclusively_releasesLock_evenWhenTaskThrows() {
         // given

@@ -1,5 +1,7 @@
 package com.quantlime.batch.common;
 
+import com.quantlime.common.util.SafeExecutor;
+import com.quantlime.market.service.MarketDataRefreshService;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -17,12 +19,14 @@ import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
 /**
- * 기동 직후 두 가지를 한다.
+ * 기동 직후 세 가지를 한다.
  *
  * <ol>
  *   <li>메타 테이블 누락을 ERROR 로그와 게이지로 드러낸다. 앱은 계속 띄운다 - 배치 하나 때문에 사이트를 내리지 않는다.
  *   <li>서버가 죽어 STARTED로 남은 실행을 FAILED로 정리한다. 안 하면 restart가 "이미 실행 중"으로 막힌다. 백엔드가
  *       단일 인스턴스라는 전제다 - 인스턴스를 늘리면 다른 인스턴스에서 정상 실행 중인 Job을 실패로 만들 수 있다.
+ *   <li>갱신 도중 서버가 죽어 남은 전종목 갱신 락을 지운다(같은 전제). 안 하면 바로 뒤에 도는 기동 캐치업이 락에 막혀 실패한다.
+ *       중단된 실행이 없어도 지운다 - 종료 중에 Job은 FAILED로 끝났지만 Redis 연결이 먼저 닫혀 락만 남을 수 있다.
  * </ol>
  */
 @Slf4j
@@ -34,6 +38,7 @@ public class BatchMetadataStartupChecker {
     private final JobRepository jobRepository;
     private final Clock clock;
     private final BatchFailureNotifier failureNotifier;
+    private final MarketDataRefreshService marketDataRefreshService;
 
     // 가장 먼저 돈다 - 기동 캐치업(MarketDataStartupCatchUp)이 Ready 때 시작하는 Job을 "중단된 실행"으로 잘못 정리하지 않게 한다
     @EventListener(ApplicationReadyEvent.class)
@@ -50,6 +55,8 @@ public class BatchMetadataStartupChecker {
                 markFailed(execution);
             }
         }
+        // Redis 장애가 기동을 막지 않게 한다 - 이 리스너에서 예외가 나가면 앱이 뜨지 못한다
+        SafeExecutor.runSafely("고아 갱신 락 해제", marketDataRefreshService::releaseOrphanLock);
     }
 
     private void markFailed(JobExecution execution) {

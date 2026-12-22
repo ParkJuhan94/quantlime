@@ -31,7 +31,7 @@ import org.springframework.transaction.interceptor.DefaultTransactionAttribute;
  *   <li>fan-in 대기 시간 초과: 일부 종목이 이번 실행에서 빠졌다. 이어서 실행하면 갭필이 "이미 최신이면 스킵"이라 남은 종목만
  *       외부 API를 부른다.
  *   <li>락 점유: 다른 실행이 {@code lock:market-data-refresh}를 쥐고 있다. Job끼리는 이미 시작 전에 배제되므로, 이 경우는 사실상
- *       갱신 도중 서버가 죽어 남은 고아 락이다(TTL 2시간).
+ *       갱신 도중 서버가 죽어 남은 고아 락이다. 고아 락은 다음 기동이 지우므로({@code BatchMetadataStartupChecker}) 드물다.
  * </ul>
  *
  * <p>종목별로 삼킨 가격 조회 실패는 Job을 실패시키지 않고 종료 설명에 건수만 남긴다 - 규모는
@@ -77,7 +77,7 @@ public class MarketRefreshJobConfig {
             RefreshResult result = marketDataRefreshService.refreshAllExclusively()
                 .orElseThrow(() -> new IllegalStateException(
                     "다른 실행이 전종목 갱신 락(lock:market-data-refresh)을 쥐고 있어 시작하지 못했습니다 - "
-                        + "갱신 도중 서버가 재기동됐다면 고아 락이며 최대 2시간 뒤 만료됩니다"));
+                        + "고아 락이라면 백엔드를 재기동하면 풀리고, 아니면 최대 2시간 뒤 만료됩니다"));
             if (!result.finished()) {
                 // 정규화·캐시 무효화 등 후속 작업은 서비스가 이미 마쳤다 - 빠진 종목이 있다는 사실만 실패로 드러낸다
                 throw new IllegalStateException("fan-in 대기 시간 초과로 일부 종목이 빠졌습니다: " + result.summary());
