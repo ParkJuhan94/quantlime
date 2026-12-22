@@ -60,6 +60,15 @@ public interface VideoRepository extends JpaRepository<Video, Long> {
         @Param("statuses") List<VideoStatus> statuses, @Param("maxRetryCount") int maxRetryCount,
         Pageable pageable);
 
+    // TranscriptBacklogMonitor - (after, before) 사이에 수집됐는데 아직 자막이 없는 선별 영상 수. FAILED는 요약 단계 실패와
+    // 공유하는 상태라 위 findTranscribeCandidates와 같은 이유로 "자막이 없는" 조건을 함께 건다.
+    @Query("select count(v) from Video v where v.status in :statuses "
+        + "and v.createdAt > :after and v.createdAt < :before "
+        + "and not exists (select 1 from Transcript t where t.video = v)")
+    long countWithoutTranscriptCreatedBetween(
+        @Param("statuses") List<VideoStatus> statuses, @Param("after") LocalDateTime after,
+        @Param("before") LocalDateTime before);
+
     // 자막(Transcript)은 이미 있고 요약(Summary)은 아직 없는 영상만 후보로 잡는다 -
     // 위 findTranscribeCandidates와 동일한 이유로, "이미 자막이 있다"는 존재
     // 조건이 없으면 아직 SELECTED 단계인 영상이나 자막 조회 실패로 FAILED된

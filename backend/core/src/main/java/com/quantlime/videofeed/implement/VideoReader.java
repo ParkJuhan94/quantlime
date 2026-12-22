@@ -56,6 +56,10 @@ public class VideoReader {
         return videoRepository.findTranscribeCandidates(statuses, maxRetryCount, pageable);
     }
 
+    public long countWithoutTranscriptCreatedBetween(List<VideoStatus> statuses, LocalDateTime after, LocalDateTime before) {
+        return videoRepository.countWithoutTranscriptCreatedBetween(statuses, after, before);
+    }
+
     public Slice<Video> findSummarizeCandidates(List<VideoStatus> statuses, int maxRetryCount, Pageable pageable) {
         return videoRepository.findSummarizeCandidates(statuses, maxRetryCount, pageable);
     }
