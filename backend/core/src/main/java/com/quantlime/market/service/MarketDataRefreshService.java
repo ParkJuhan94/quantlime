@@ -71,8 +71,7 @@ public class MarketDataRefreshService {
     // 속도가 분당 약 120종목이라(docs/CHANGELOG.md 2026-09-29/30) 해외도 비슷하다면
     // 전체가 약 68분 - 기존 60분 TTL은 매일 구조적으로 부족했다(해외 속도는 미측정).
     // TTL이 소요시간보다 짧으면 락이 만료돼 다른 트리거가 끼어들어 이 락의 목적(동시 실행
-    // 방지)이 무의미해진다. 크래시 시 락이 TTL만큼 남아 재기동 캐치업이 그동안 스킵되는
-    // 비용과의 절충으로 120분.
+    // 방지)이 무의미해진다. 크래시로 남은 락은 다음 기동이 지운다(releaseOrphanLock).
     private static final Duration LOCK_TTL = Duration.ofHours(2);
     // fan-out 완료 대기 상한(국내+해외가 하나의 데드라인을 공유) - 대기가 끝난 뒤에도
     // 유동성/정규화/지수 갭필이 이어지므로 LOCK_TTL보다 충분히 짧게 둔다.
@@ -119,6 +118,16 @@ public class MarketDataRefreshService {
      */
     public Optional<RefreshResult> refreshAllExclusively() {
         return redisLockService.runExclusively(LOCK_KEY, LOCK_TTL, this::refreshAll);
+    }
+
+    /**
+     * 갱신 도중 서버가 죽어 남은 락을 지운다. 남겨 두면 TTL(2시간) 동안 기동 캐치업과 정기 갱신이 모두 실패한다. 이 서비스를
+     * 부르는 갱신이 하나도 없다고 확신할 수 있는 기동 직후에만 부를 것(batch 모듈의 BatchMetadataStartupChecker).
+     */
+    public void releaseOrphanLock() {
+        if (redisLockService.forceRelease(LOCK_KEY)) {
+            log.warn("이전 실행이 남긴 전종목 갱신 락을 해제했습니다: key={}", LOCK_KEY);
+        }
     }
 
     public RefreshResult refreshAll() {
