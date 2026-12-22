@@ -33,6 +33,14 @@ export const QUADRANT_DOT_STYLES: Record<string, string> = {
   '하락추세 반등실패': 'bg-blue-600',
 }
 
+// canvas는 클래스를 못 쓰므로 QUADRANT_DOT_STYLES와 같은 색을 CSS 변수로 읽는다(다크 모드 값이 함께 따라온다).
+export const QUADRANT_COLOR_VARS: Record<string, string> = {
+  '상승추세 눌림목': '--color-red-600',
+  '추세 연장·과열': '--color-orange-400',
+  '낙폭과대·위험': '--color-blue-300',
+  '하락추세 반등실패': '--color-blue-600',
+}
+
 // 랭킹 응답에는 사분면이 없어 두 점수로 가른다 - 퀀트 엔진(scorer.py _classify_quadrant)과 같은 기준(각각 50 초과)을
 // 유지해야 종목 상세·알림의 상태 이름과 어긋나지 않는다.
 export function quadrantOf(trendScore: number | null, meanReversionScore: number | null): string | null {
