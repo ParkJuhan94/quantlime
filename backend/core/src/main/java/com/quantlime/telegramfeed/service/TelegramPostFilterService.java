@@ -1,5 +1,6 @@
 package com.quantlime.telegramfeed.service;
 
+import com.quantlime.telegramfeed.domain.PostLinks;
 import com.quantlime.telegramfeed.domain.TelegramPost;
 import com.quantlime.telegramfeed.domain.TelegramPostStatus;
 import com.quantlime.telegramfeed.implement.TelegramPostReader;
@@ -66,8 +67,10 @@ public class TelegramPostFilterService {
         if (post.getPublishedAt().isBefore(retentionCutoff)) {
             return "TOO_OLD_FOR_RETENTION(publishedAt=%s)".formatted(post.getPublishedAt());
         }
-        if (post.getCharCount() < config.minCharCount()) {
-            return "MIN_CHAR_COUNT(charCount=%d < %d)".formatted(post.getCharCount(), config.minCharCount());
+        int charCount = config.linkNews()
+            ? PostLinks.removeFrom(post.getContent()).length() : post.getCharCount();
+        if (charCount < config.minCharCount()) {
+            return "MIN_CHAR_COUNT(charCount=%d < %d)".formatted(charCount, config.minCharCount());
         }
         String content = post.getContent().toLowerCase(Locale.KOREAN);
         String excludedKeyword = config.contentExclude().stream()

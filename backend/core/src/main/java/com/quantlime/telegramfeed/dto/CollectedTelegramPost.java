@@ -11,4 +11,8 @@ public record CollectedTelegramPost(
     @Nullable Long viewCount,
     boolean hasMedia
 ) {
+
+    public CollectedTelegramPost withContent(String newContent) {
+        return new CollectedTelegramPost(externalPostId, messageId, newContent, publishedAt, viewCount, hasMedia);
+    }
 }

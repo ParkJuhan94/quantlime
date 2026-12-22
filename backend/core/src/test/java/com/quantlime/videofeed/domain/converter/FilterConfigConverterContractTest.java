@@ -70,11 +70,14 @@ class FilterConfigConverterContractTest {
     }
 
     @Test
-    @DisplayName("[텔레그램 필터 설정의 JSON 형태가 고정돼 있고, content_exclude가 없던 값은 빈 목록으로 읽힌다]")
+    @DisplayName("[텔레그램 필터 설정의 JSON 형태가 고정돼 있고, content_exclude·link_news가 없던 값도 읽힌다]")
     void telegramFilterConfigGolden() throws Exception {
         // given
-        TelegramFilterConfig sample = new TelegramFilterConfig(200, List.of("광고"));
+        TelegramFilterConfig sample = new TelegramFilterConfig(200, List.of("광고"), true);
         String golden = """
+            {"min_char_count":200,"content_exclude":["광고"],"link_news":true}""";
+        // link_news 추가(2026-12-22) 전에 저장된 형태 - 운영의 기존 채널이 이 값을 갖고 있다
+        String beforeLinkNews = """
             {"min_char_count":200,"content_exclude":["광고"]}""";
         String legacy = """
             {"min_char_count":200}""";
@@ -82,6 +85,8 @@ class FilterConfigConverterContractTest {
         // when & then
         JSONAssert.assertEquals(golden, telegramConverter.convertToDatabaseColumn(sample), JSONCompareMode.STRICT);
         assertThat(telegramConverter.convertToEntityAttribute(golden)).isEqualTo(sample);
+        assertThat(telegramConverter.convertToEntityAttribute(beforeLinkNews))
+            .isEqualTo(new TelegramFilterConfig(200, List.of("광고"), false));
         assertThat(telegramConverter.convertToEntityAttribute(legacy))
             .isEqualTo(new TelegramFilterConfig(200, List.of()));
     }

@@ -2,10 +2,12 @@ package com.quantlime.telegramfeed.service;
 
 import com.quantlime.common.exception.NotFoundException;
 import com.quantlime.common.lock.RedisLockService;
+import com.quantlime.telegramfeed.dto.CollectedTelegramPost;
 import com.quantlime.telegramfeed.dto.TelegramChannelMeta;
 import com.quantlime.telegramfeed.dto.TelegramCollectResult;
 import com.quantlime.telegramfeed.dto.TelegramCollectionOutcome;
 import com.quantlime.telegramfeed.exception.TelegramFeedErrorCode;
+import com.quantlime.telegramfeed.implement.TelegramLinkTitleEnricher;
 import com.quantlime.telegramfeed.implement.TelegramPostAppender;
 import com.quantlime.telegramfeed.implement.TelegramPostCollector;
 import com.quantlime.videofeed.domain.Channel;
@@ -41,6 +43,7 @@ public class TelegramCollectionFacade {
     private final ChannelReader channelReader;
     private final ChannelAppender channelAppender;
     private final TelegramPostCollector telegramPostCollector;
+    private final TelegramLinkTitleEnricher telegramLinkTitleEnricher;
     private final TelegramPostAppender telegramPostAppender;
     private final TelegramPostFilterService telegramPostFilterService;
     private final Clock clock;
@@ -68,7 +71,8 @@ public class TelegramCollectionFacade {
 
     private TelegramCollectResult collectChannel(Channel channel) {
         TelegramCollectionOutcome outcome = telegramPostCollector.collect(channel);
-        int insertedCount = telegramPostAppender.upsertAll(channel, outcome.posts());
+        List<CollectedTelegramPost> posts = telegramLinkTitleEnricher.enrich(channel, outcome.posts());
+        int insertedCount = telegramPostAppender.upsertAll(channel, posts);
         telegramPostFilterService.applyFilters(channel);
         updateChannelMeta(channel.getId(), outcome.channelMeta());
         return TelegramCollectResult.success(channel.getName(), insertedCount);
