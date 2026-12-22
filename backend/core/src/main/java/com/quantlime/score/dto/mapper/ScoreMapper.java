@@ -8,10 +8,13 @@ import com.quantlime.score.domain.Divergence;
 import com.quantlime.score.domain.Grade;
 import com.quantlime.score.domain.Quadrant;
 import com.quantlime.score.domain.Score;
+import com.quantlime.score.dto.response.ScoreHistoryResponse;
+import com.quantlime.score.dto.response.ScoreHistoryResponse.ScorePointResponse;
 import com.quantlime.score.dto.response.ScoreRankingResponse;
 import com.quantlime.score.dto.response.ScoreResponse;
 import com.quantlime.score.dto.response.WatchlistStateResponse;
 import java.time.LocalDate;
+import java.util.List;
 import lombok.NoArgsConstructor;
 import org.jspecify.annotations.Nullable;
 
@@ -61,6 +64,16 @@ public final class ScoreMapper {
             divergenceMessage(score.getDivergence()),
             score.isInsufficientData()
         );
+    }
+
+    public static ScoreHistoryResponse toScoreHistoryResponse(String stockCode, List<Score> scores) {
+        return new ScoreHistoryResponse(stockCode, scores.stream()
+            .map(score -> new ScorePointResponse(
+                score.getScoreDate(),
+                score.getTrendScore(),
+                score.getMeanReversionScore(),
+                quadrantLabel(score.getQuadrant())))
+            .toList());
     }
 
     public static ScoreRankingResponse toScoreRankingResponse(

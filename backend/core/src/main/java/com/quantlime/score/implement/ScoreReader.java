@@ -6,11 +6,13 @@ import com.quantlime.score.domain.Score;
 import com.quantlime.score.repository.ScoreRepository;
 import com.quantlime.stock.domain.MarketType;
 import java.time.LocalDate;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
+import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Component;
 
 /**
@@ -38,6 +40,13 @@ public class ScoreReader {
 
     public Optional<Score> findTopByStockCodeOrderByScoreDateDesc(String stockCode) {
         return scoreRepository.findTopByStockCodeOrderByScoreDateDesc(stockCode);
+    }
+
+    /** 최신 산출일부터 거슬러 최대 {@code count}개의 스코어를 산출일 오름차순으로 돌려준다. */
+    public List<Score> findRecentScores(String stockCode, int count) {
+        return scoreRepository.findByStockCodeOrderByScoreDateDesc(stockCode, Limit.of(count)).stream()
+            .sorted(Comparator.comparing(Score::getScoreDate))
+            .toList();
     }
 
     public List<Score> findLatestScoresForNormalization(@Nullable List<MarketType> marketTypes) {

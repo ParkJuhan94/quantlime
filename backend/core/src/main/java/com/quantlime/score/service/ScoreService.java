@@ -15,6 +15,7 @@ import com.quantlime.score.domain.PeerGroup;
 import com.quantlime.score.domain.Quadrant;
 import com.quantlime.score.domain.Score;
 import com.quantlime.score.dto.mapper.ScoreMapper;
+import com.quantlime.score.dto.response.ScoreHistoryResponse;
 import com.quantlime.score.dto.response.ScoreRankingResponse;
 import com.quantlime.score.dto.response.ScoreResponse;
 import com.quantlime.score.dto.response.WatchlistStateResponse;
@@ -224,6 +225,12 @@ public class ScoreService {
         Score score = scoreReader.findTopByStockCodeOrderByScoreDateDesc(stockCode)
             .orElseThrow(() -> new NotFoundException(ScoreErrorCode.NOT_FOUND_SCORE));
         return ScoreMapper.toScoreResponse(score);
+    }
+
+    /** {@code days}는 달력일이 아니라 산출일(거래일) 수다. 이력이 없으면 빈 목록을 준다. */
+    @Transactional(readOnly = true)
+    public ScoreHistoryResponse getScoreHistory(String stockCode, int days) {
+        return ScoreMapper.toScoreHistoryResponse(stockCode, scoreReader.findRecentScores(stockCode, days));
     }
 
     @Transactional(readOnly = true)

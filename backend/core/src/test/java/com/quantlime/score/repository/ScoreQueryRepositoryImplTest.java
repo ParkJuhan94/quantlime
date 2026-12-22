@@ -20,6 +20,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Limit;
 
 @Tag("integration")
 class ScoreQueryRepositoryImplTest extends DataJpaTestSupport {
@@ -72,6 +73,24 @@ class ScoreQueryRepositoryImplTest extends DataJpaTestSupport {
         // then
         assertThat(domestic).isEqualTo(2);
         assertThat(overseasCount).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("[종목 하나의 스코어를 최신 산출일부터 지정한 개수만 반환한다]")
+    void findByStockCodeOrderByScoreDateDesc_returnsRecentRowsOfStock() {
+        // given: 저장 순서를 섞고 다른 종목의 더 최신 행을 둔다
+        LocalDate day = LocalDate.of(2026, 7, 18);
+        scoreRepository.save(score("005930", day.minusDays(1), 70.0));
+        scoreRepository.save(score("005930", day, 90.0));
+        scoreRepository.save(score("005930", day.minusDays(4), 60.0));
+        scoreRepository.save(score("000660", day.plusDays(1), 80.0));
+
+        // when
+        List<Score> result = scoreRepository.findByStockCodeOrderByScoreDateDesc("005930", Limit.of(2));
+
+        // then
+        assertThat(result).extracting(Score::getStockCode).containsOnly("005930");
+        assertThat(result).extracting(Score::getScoreDate).containsExactly(day, day.minusDays(1));
     }
 
     @Test

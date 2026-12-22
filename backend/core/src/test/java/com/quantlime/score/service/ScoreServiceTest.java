@@ -36,6 +36,8 @@ import com.quantlime.score.domain.Divergence;
 import com.quantlime.score.domain.PeerGroup;
 import com.quantlime.score.domain.Quadrant;
 import com.quantlime.score.domain.Score;
+import com.quantlime.score.dto.response.ScoreHistoryResponse;
+import com.quantlime.score.dto.response.ScoreHistoryResponse.ScorePointResponse;
 import com.quantlime.score.dto.response.ScoreRankingResponse;
 import com.quantlime.score.dto.response.ScoreResponse;
 import com.quantlime.score.dto.response.WatchlistStateResponse;
@@ -298,6 +300,25 @@ class ScoreServiceTest {
         // when & then
         assertThatThrownBy(() -> scoreService.getScore(STOCK_CODE))
             .isInstanceOf(NotFoundException.class);
+    }
+
+    @Test
+    @DisplayName("[점수 이력은 사분면을 표시명으로 바꾸고, 한 축이 없는 날은 null로 둔다]")
+    void getScoreHistory_mapsPoints() {
+        // given
+        LocalDate day = LocalDate.of(2026, 7, 18);
+        given(scoreReader.findRecentScores(STOCK_CODE, 60)).willReturn(List.of(
+            Score.of(STOCK_CODE, day.minusDays(1), null, 40.0, 40.0, null, null, null, false),
+            Score.of(STOCK_CODE, day, 63.5, 49.5, 56.5, null, Quadrant.TREND_UP_OVERBOUGHT, null, false)));
+
+        // when
+        ScoreHistoryResponse response = scoreService.getScoreHistory(STOCK_CODE, 60);
+
+        // then
+        assertThat(response.stockCode()).isEqualTo(STOCK_CODE);
+        assertThat(response.points()).containsExactly(
+            new ScorePointResponse(day.minusDays(1), null, 40.0, null),
+            new ScorePointResponse(day, 63.5, 49.5, Quadrant.TREND_UP_OVERBOUGHT.getLabel()));
     }
 
     @Test

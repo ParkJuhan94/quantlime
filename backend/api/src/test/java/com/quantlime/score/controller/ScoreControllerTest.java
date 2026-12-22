@@ -9,6 +9,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.quantlime.auth.jwt.JwtTokenProvider;
 import com.quantlime.market.domain.RankingPeriod;
 import com.quantlime.score.domain.Quadrant;
+import com.quantlime.score.dto.response.ScoreHistoryResponse;
+import com.quantlime.score.dto.response.ScoreHistoryResponse.ScorePointResponse;
 import com.quantlime.score.dto.response.ScoreRankingResponse;
 import com.quantlime.score.dto.response.WatchlistStateResponse;
 import com.quantlime.subscription.SubscriptionFixture;
@@ -22,6 +24,7 @@ import com.quantlime.user.domain.OAuthProvider;
 import com.quantlime.user.domain.User;
 import com.quantlime.user.domain.UserRole;
 import com.quantlime.user.repository.UserRepository;
+import java.time.LocalDate;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -78,6 +81,9 @@ class ScoreControllerTest extends MockedServicesApiTestSupport {
             .andExpect(status().isForbidden());
         mockMvc.perform(get("/api/stocks/{code}/score", "005930").header("Authorization", freeAuth))
             .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/stocks/{code}/score/history", "005930"))
+            .andExpect(status().isForbidden())
+            .andExpect(jsonPath("$.code").value("SUB_006"));
 
         org.mockito.Mockito.verifyNoInteractions(scoreService);
     }
@@ -128,6 +134,34 @@ class ScoreControllerTest extends MockedServicesApiTestSupport {
             .andExpect(status().isBadRequest());
         mockMvc.perform(get("/api/dashboard/scores").header("Authorization", subscriberAuth).param("quadrant", "up"))
             .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @DisplayName("[점수 이력은 기본 60거래일을 요청하고 날짜·두 점수·사분면만 내려준다]")
+    void scoreHistory_defaultDays() throws Exception {
+        // given
+        given(scoreService.getScoreHistory("005930", 60)).willReturn(new ScoreHistoryResponse("005930",
+            List.of(new ScorePointResponse(LocalDate.of(2026, 12, 21), 63.5, 49.5, "추세 연장·과열"))));
+
+        // when & then
+        mockMvc.perform(get("/api/stocks/{code}/score/history", "005930").header("Authorization", subscriberAuth))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.stockCode").value("005930"))
+            .andExpect(jsonPath("$.points[0].scoreDate").value("2026-12-21"))
+            .andExpect(jsonPath("$.points[0].trendScore").value(63.5))
+            .andExpect(jsonPath("$.points[0].meanReversionScore").value(49.5))
+            .andExpect(jsonPath("$.points[0].quadrant").value("추세 연장·과열"))
+            .andExpect(jsonPath("$.points[0].length()").value(4));
+    }
+
+    @Test
+    @DisplayName("[점수 이력의 days는 1~120만 허용한다(400)]")
+    void scoreHistory_invalidDays_return400() throws Exception {
+        for (String days : List.of("0", "121")) {
+            mockMvc.perform(get("/api/stocks/{code}/score/history", "005930")
+                    .header("Authorization", subscriberAuth).param("days", days))
+                .andExpect(status().isBadRequest());
+        }
     }
 
     @Test
