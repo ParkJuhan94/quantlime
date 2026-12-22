@@ -52,20 +52,15 @@ public class ScoreQueryRepositoryImpl implements ScoreQueryRepository {
         int limit, @Nullable List<MarketType> marketTypes, @Nullable Quadrant quadrant) {
         QScore score = QScore.score;
 
-        List<String> eligibleStockCodes = eligibleStockCodes(marketTypes);
-        if (eligibleStockCodes.isEmpty()) {
-            return List.of();
-        }
-        LocalDate latestBatchDate = latestBatchScoreDate();
-        if (latestBatchDate == null) {
+        BooleanExpression onLatestBatch = eligibleOnLatestBatch(marketTypes);
+        if (onLatestBatch == null) {
             return List.of();
         }
 
         return queryFactory
             .selectFrom(score)
             .where(
-                score.stockCode.in(eligibleStockCodes),
-                score.scoreDate.eq(latestBatchDate),
+                onLatestBatch,
                 quadrant == null ? null : score.quadrant.eq(quadrant))
             .orderBy(score.compositePercentile.desc().nullsLast())
             .limit(limit)
@@ -76,20 +71,14 @@ public class ScoreQueryRepositoryImpl implements ScoreQueryRepository {
     public List<Score> findLatestScoresForNormalization(@Nullable List<MarketType> marketTypes) {
         QScore score = QScore.score;
 
-        List<String> eligibleStockCodes = eligibleStockCodes(marketTypes);
-        if (eligibleStockCodes.isEmpty()) {
-            return List.of();
-        }
-        LocalDate latestBatchDate = latestBatchScoreDate();
-        if (latestBatchDate == null) {
+        BooleanExpression onLatestBatch = eligibleOnLatestBatch(marketTypes);
+        if (onLatestBatch == null) {
             return List.of();
         }
 
         return queryFactory
             .selectFrom(score)
-            .where(
-                score.stockCode.in(eligibleStockCodes),
-                score.scoreDate.eq(latestBatchDate))
+            .where(onLatestBatch)
             .fetch();
     }
 
@@ -131,8 +120,8 @@ public class ScoreQueryRepositoryImpl implements ScoreQueryRepository {
      *
      * <p>{@link #findLatestScoresByStockCodesOrderByCompositeScoreDesc}(관심종목
      * 경로, 종목 수가 작음)에서만 쓴다. 전체 랭킹/정규화 경로는 {@link
-     * #latestBatchScoreDate()}로 대체했다(2026-09 성능 감사) - 배치가 전
-     * 종목을 같은 날짜로 갱신하므로 종목별로 따로 구할 이유가 없었고, 이
+     * #eligibleOnLatestBatch}로 대체했다(2026-09 성능 감사) - 배치가 같은
+     * 시장의 종목을 같은 날짜로 갱신하므로 종목별로 따로 구할 이유가 없었고, 이
      * 튜플 IN도 요청마다 9,156개 종목-날짜 그룹을 다시 materialize하는
      * 비용이 있었다.
      */
@@ -199,16 +188,42 @@ public class ScoreQueryRepositoryImpl implements ScoreQueryRepository {
     }
 
     /**
-     * 전 종목 배치의 최신 산출일 하나(스코어 배치가 종목마다 다른 날짜로
-     * 끝나는 경우는 없다 - {@link
-     * com.quantlime.score.service.ScoreService#recalculateDomesticScores}가
-     * 같은 실행 안에서 국내/해외 전체를 같은 {@code LocalDate.now()} 기준으로
-     * 저장). 스코어 행이 하나도 없으면(최초 기동 등) {@code null}.
+     * 랭킹·정규화 대상 종목의 최신 배치 행만 남기는 조건. 최신 산출일은 국내와 해외를 따로 구한다 - 산출일은 시세
+     * 거래일이라 해외는 보통 국내보다 하루 늦고, 한쪽만 쉬는 날에도 어긋난다. 날짜 하나로 묶으면 뒤처진 시장이 통째로
+     * 빠진다. 대상이 없으면(스코어가 아직 없는 최초 기동 등) {@code null}.
      */
-    private LocalDate latestBatchScoreDate() {
+    @Nullable
+    private BooleanExpression eligibleOnLatestBatch(@Nullable List<MarketType> marketTypes) {
+        QScore score = QScore.score;
+        BooleanExpression condition = null;
+        for (List<MarketType> group : List.of(MarketType.domesticValues(), MarketType.overseasValues())) {
+            List<MarketType> targets = marketTypes == null || marketTypes.isEmpty()
+                ? group : group.stream().filter(marketTypes::contains).toList();
+            if (targets.isEmpty()) {
+                continue;
+            }
+            LocalDate latestDate = latestScoreDate(targets);
+            List<String> stockCodes = eligibleStockCodes(targets);
+            if (latestDate == null || stockCodes.isEmpty()) {
+                continue;
+            }
+            BooleanExpression groupCondition = score.stockCode.in(stockCodes).and(score.scoreDate.eq(latestDate));
+            condition = condition == null ? groupCondition : condition.or(groupCondition);
+        }
+        return condition;
+    }
+
+    /** MAX 집계 대신 산출일 인덱스를 최신순으로 훑어 첫 행만 읽는다(운영 실측 1.1초 → 1ms 미만). */
+    @Nullable
+    private LocalDate latestScoreDate(List<MarketType> marketTypes) {
+        QScore score = QScore.score;
+        QStock stock = QStock.stock;
         return queryFactory
-            .select(QScore.score.scoreDate.max())
-            .from(QScore.score)
-            .fetchOne();
+            .select(score.scoreDate)
+            .from(score)
+            .innerJoin(stock).on(stock.stockCode.eq(score.stockCode))
+            .where(stock.marketType.in(marketTypes))
+            .orderBy(score.scoreDate.desc())
+            .fetchFirst();
     }
 }
