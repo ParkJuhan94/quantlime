@@ -305,4 +305,44 @@ class ScoreQueryRepositoryImplTest extends DataJpaTestSupport {
         assertThat(result).containsOnly(
             Map.entry("A", today.minusDays(2)), Map.entry("B", today.minusDays(7)));
     }
+
+    @Test
+    @DisplayName("[시장별 최신 산출일을 주고, 기준 날짜를 주면 그보다 앞선 산출일만 본다]")
+    void findLatestScoreDate_perMarketAndBefore() {
+        // given
+        LocalDate day = LocalDate.of(2026, 7, 17);
+        seedEligibleStock("005930", MarketType.KOSPI);
+        seedEligibleStock("AAPL", MarketType.NASDAQ);
+        scoreRepository.save(score("005930", day, 60.0));
+        scoreRepository.save(score("005930", day.minusDays(3), 60.0));
+        scoreRepository.save(score("AAPL", day.minusDays(1), 60.0));
+
+        // when & then
+        assertThat(scoreRepository.findLatestScoreDate(MarketType.domesticValues(), null)).isEqualTo(day);
+        assertThat(scoreRepository.findLatestScoreDate(MarketType.domesticValues(), day)).isEqualTo(day.minusDays(3));
+        assertThat(scoreRepository.findLatestScoreDate(MarketType.overseasValues(), null)).isEqualTo(day.minusDays(1));
+        assertThat(scoreRepository.findLatestScoreDate(MarketType.overseasValues(), day.minusDays(1))).isNull();
+    }
+
+    @Test
+    @DisplayName("[지정한 산출일의 스코어 중 랭킹 대상 종목 것만 준다]")
+    void findRankingTargetScoresOn_onlyEligibleStocksOfDate() {
+        // given: 저유동성·해외 종목과 다른 날짜의 행은 빠져야 한다
+        LocalDate day = LocalDate.of(2026, 7, 17);
+        seedEligibleStock("005930", MarketType.KOSPI);
+        seedEligibleStock("AAPL", MarketType.NASDAQ);
+        stockRepository.save(Stock.of("000001", "저유동성", MarketType.KOSDAQ, ListingStatus.LISTED, "업종"));
+        stockLiquidityRepository.save(StockLiquidity.of("000001", LocalDate.now(), 1_000.0, 0, false));
+        scoreRepository.save(score("005930", day, 60.0));
+        scoreRepository.save(score("005930", day.minusDays(1), 60.0));
+        scoreRepository.save(score("000001", day, 60.0));
+        scoreRepository.save(score("AAPL", day, 60.0));
+
+        // when
+        List<Score> result = scoreRepository.findRankingTargetScoresOn(MarketType.domesticValues(), day);
+
+        // then
+        assertThat(result).extracting(Score::getStockCode).containsExactly("005930");
+        assertThat(result).extracting(Score::getScoreDate).containsExactly(day);
+    }
 }

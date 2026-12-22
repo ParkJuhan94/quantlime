@@ -57,6 +57,14 @@ public class ScoreReader {
         return scoreRepository.findLatestScoresOnOrBefore(stockCodes, date);
     }
 
+    public Optional<LocalDate> findLatestScoreDate(List<MarketType> marketTypes, @Nullable LocalDate before) {
+        return Optional.ofNullable(scoreRepository.findLatestScoreDate(marketTypes, before));
+    }
+
+    public List<Score> findRankingTargetScoresOn(List<MarketType> marketTypes, LocalDate scoreDate) {
+        return scoreRepository.findRankingTargetScoresOn(marketTypes, scoreDate);
+    }
+
     public List<Score> findTopScoresOrderByCompositeScoreDesc(
         int limit, @Nullable List<MarketType> marketTypes, @Nullable Quadrant quadrant) {
         return scoreRepository.findTopScoresOrderByCompositeScoreDesc(limit, marketTypes, quadrant);

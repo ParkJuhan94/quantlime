@@ -11,6 +11,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.quantlime.score.dto.response.ScoreHistoryResponse;
+import com.quantlime.score.dto.response.ScoreMapResponse;
 import com.quantlime.score.dto.response.ScoreRankingResponse;
 import com.quantlime.support.MockedServicesApiTestSupport;
 import java.util.List;
@@ -55,5 +56,17 @@ class ScoreControllerOpenAccessTest extends MockedServicesApiTestSupport {
         mockMvc.perform(get("/api/stocks/{code}/score/history", "005930").param("days", "20"))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.points").isEmpty());
+    }
+
+    @Test
+    @DisplayName("[공개 체험 모드면 비로그인도 신호 지도 좌표를 조회한다]")
+    void anonymous_getsScoreMap() throws Exception {
+        // given
+        given(scoreMapService.getScoreMap("domestic")).willReturn(new ScoreMapResponse(null, null, List.of()));
+
+        // when & then
+        mockMvc.perform(get("/api/dashboard/score-map").param("scope", "domestic"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.quadrants").isEmpty());
     }
 }

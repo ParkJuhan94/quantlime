@@ -64,4 +64,11 @@ public interface ScoreQueryRepository {
      * "스코어는 갱신됐는데 정규화 단계가 통째로 빠진 날"을 잡는 데 쓴다({@code idx_score_date_composite_percentile}).
      */
     long countNormalizedOn(LocalDate scoreDate, PeerGroup peerGroup);
+
+    /** 그 시장들의 최신 산출일. {@code before}를 주면 그 날짜보다 앞선 산출일 중 최신이고, 없으면 null. */
+    @Nullable
+    LocalDate findLatestScoreDate(List<MarketType> marketTypes, @Nullable LocalDate before);
+
+    /** 랭킹 대상(상장·가격지원·유동성) 종목의 {@code scoreDate} 스코어 행 전부. 대상은 조회 시점 기준이다. */
+    List<Score> findRankingTargetScoresOn(List<MarketType> marketTypes, LocalDate scoreDate);
 }

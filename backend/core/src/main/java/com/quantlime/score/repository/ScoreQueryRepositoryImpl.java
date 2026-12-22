@@ -187,6 +187,19 @@ public class ScoreQueryRepositoryImpl implements ScoreQueryRepository {
         return count == null ? 0 : count;
     }
 
+    @Override
+    public List<Score> findRankingTargetScoresOn(List<MarketType> marketTypes, LocalDate scoreDate) {
+        List<String> stockCodes = eligibleStockCodes(marketTypes);
+        if (stockCodes.isEmpty()) {
+            return List.of();
+        }
+        QScore score = QScore.score;
+        return queryFactory
+            .selectFrom(score)
+            .where(score.stockCode.in(stockCodes), score.scoreDate.eq(scoreDate))
+            .fetch();
+    }
+
     /**
      * 랭킹·정규화 대상 종목의 최신 배치 행만 남기는 조건. 최신 산출일은 국내와 해외를 따로 구한다 - 산출일은 시세
      * 거래일이라 해외는 보통 국내보다 하루 늦고, 한쪽만 쉬는 날에도 어긋난다. 날짜 하나로 묶으면 뒤처진 시장이 통째로
@@ -202,7 +215,7 @@ public class ScoreQueryRepositoryImpl implements ScoreQueryRepository {
             if (targets.isEmpty()) {
                 continue;
             }
-            LocalDate latestDate = latestScoreDate(targets);
+            LocalDate latestDate = findLatestScoreDate(targets, null);
             List<String> stockCodes = eligibleStockCodes(targets);
             if (latestDate == null || stockCodes.isEmpty()) {
                 continue;
@@ -214,15 +227,18 @@ public class ScoreQueryRepositoryImpl implements ScoreQueryRepository {
     }
 
     /** MAX 집계 대신 산출일 인덱스를 최신순으로 훑어 첫 행만 읽는다(운영 실측 1.1초 → 1ms 미만). */
+    @Override
     @Nullable
-    private LocalDate latestScoreDate(List<MarketType> marketTypes) {
+    public LocalDate findLatestScoreDate(List<MarketType> marketTypes, @Nullable LocalDate before) {
         QScore score = QScore.score;
         QStock stock = QStock.stock;
         return queryFactory
             .select(score.scoreDate)
             .from(score)
             .innerJoin(stock).on(stock.stockCode.eq(score.stockCode))
-            .where(stock.marketType.in(marketTypes))
+            .where(
+                stock.marketType.in(marketTypes),
+                before == null ? null : score.scoreDate.lt(before))
             .orderBy(score.scoreDate.desc())
             .fetchFirst();
     }
