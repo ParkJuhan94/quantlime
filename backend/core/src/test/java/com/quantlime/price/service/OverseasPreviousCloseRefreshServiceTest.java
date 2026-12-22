@@ -18,6 +18,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
@@ -64,6 +65,21 @@ class OverseasPreviousCloseRefreshServiceTest {
         order.verify(overseasDailyPriceBackfillService).refreshRecent(eq("NVDA"), anyInt());
         order.verify(overseasDailyPriceBackfillService).refreshRecent(eq("AAPL"), anyInt());
         order.verify(overseasPreviousCloseCache).invalidate();
+    }
+
+    @Test
+    @DisplayName("[거래대금 상위 500종목까지만 받고 나머지는 전종목 갱신에 맡긴다]")
+    void refreshAll_limitsToTopTradingValue() {
+        // given
+        List<String> codes = IntStream.rangeClosed(1, 501).mapToObj(i -> "S" + i).toList();
+        given(dailyPriceReader.findOverseasCodesByTradingValueDesc(any())).willReturn(codes);
+
+        // when
+        service.refreshAll();
+
+        // then
+        verify(overseasDailyPriceBackfillService, times(500)).refreshRecent(anyString(), anyInt());
+        verify(overseasDailyPriceBackfillService, never()).refreshRecent(eq("S501"), anyInt());
     }
 
     @Test
