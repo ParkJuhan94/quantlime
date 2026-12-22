@@ -43,6 +43,12 @@ public class BatchFailureNotifier implements JobExecutionListener {
         send(buildMessage("[배치 중단]", jobExecution));
     }
 
+    /** COMPLETED로 끝났지만 결과가 비어 사람이 봐야 하는 실행을 알린다. 이어서 실행할 것이 없으므로 restart 안내는 붙이지 않는다. */
+    public void notifyEmptyResult(JobExecution jobExecution, String detail) {
+        send("[배치 경고] " + jobExecution.getJobInstance().getJobName()
+            + " (executionId=" + jobExecution.getId() + ")\n- " + detail);
+    }
+
     private String buildMessage(String title, JobExecution execution) {
         long executionId = execution.getId();
         StringBuilder message = new StringBuilder()

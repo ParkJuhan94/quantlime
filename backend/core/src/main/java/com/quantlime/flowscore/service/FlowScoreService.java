@@ -78,6 +78,11 @@ public class FlowScoreService {
             .map(FlowScoreMapper::toStockFlowScoreResponse);
     }
 
+    /** 전 종목을 통틀어 {@code [from, to]} 거래일에 저장된 점수 행 수 - 배치가 실제로 값을 남겼는지 확인할 때 쓴다. */
+    public long countCalculatedBetween(LocalDate from, LocalDate to) {
+        return stockFlowScoreReader.countBetween(from, to);
+    }
+
     /** 전 종목을 통틀어 계산된 가장 최근 거래일 - 일 배치 Job의 시작일을 정할 때 쓴다. */
     public Optional<LocalDate> findLatestCalculatedTradeDate() {
         return stockFlowScoreReader.findLatestTradeDate();

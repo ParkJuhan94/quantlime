@@ -49,11 +49,13 @@ public class FlowScoreJobConfig {
     private final StockMasterService stockMasterService;
     private final FlowScoreService flowScoreService;
     private final BatchFailureNotifier failureNotifier;
+    private final FlowScoreResultListener resultListener;
 
     @Bean
     public Job flowScoreJob(Step flowScoreStep) {
         return new JobBuilder(JOB_NAME, jobRepository)
             .listener(failureNotifier)
+            .listener(resultListener)
             .start(flowScoreStep)
             .build();
     }

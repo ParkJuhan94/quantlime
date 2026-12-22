@@ -13,6 +13,8 @@ public interface StockFlowScoreRepository extends JpaRepository<StockFlowScore, 
 
     List<StockFlowScore> findByStockCodeAndTradeDateBetween(String stockCode, LocalDate from, LocalDate to);
 
+    long countByTradeDateBetween(LocalDate from, LocalDate to);
+
     @Query("select max(s.tradeDate) from StockFlowScore s")
     Optional<LocalDate> findLatestTradeDate();
 }
