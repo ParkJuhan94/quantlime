@@ -1,6 +1,7 @@
 package com.quantlime.score.cache;
 
 import com.quantlime.market.domain.RankingPeriod;
+import com.quantlime.score.domain.Quadrant;
 import com.quantlime.score.dto.response.ScoreRankingResponse;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Duration;
@@ -9,6 +10,7 @@ import java.util.List;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.jspecify.annotations.Nullable;
 import org.springframework.dao.DataAccessException;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Component;
@@ -97,10 +99,10 @@ public class ScoreRankingCacheStore {
         try {
             List<String> keys = new ArrayList<>();
             for (String scope : List.of("all", "domestic", "overseas")) {
-                keys.add(key(scope));
+                addWithQuadrants(keys, scope);
                 // 기간별(1w/1mo 등) 스코어 변화량 랭킹 키도 같은 배치 결과에 의존한다.
                 for (RankingPeriod period : RankingPeriod.values()) {
-                    keys.add(key(changeScope(scope, period)));
+                    addWithQuadrants(keys, changeScope(scope, period));
                 }
             }
             redisTemplate.delete(keys);
@@ -112,6 +114,18 @@ public class ScoreRankingCacheStore {
     /** 기간별 변화량 랭킹의 캐시 scope 문자열("domestic:1w" 등). */
     public static String changeScope(String scope, RankingPeriod period) {
         return scope + ":" + period.getCode();
+    }
+
+    /** 사분면 필터 랭킹의 캐시 scope 문자열("domestic:TREND_UP_OVERSOLD" 등). 필터가 없으면 그대로다. */
+    public static String quadrantScope(String scope, @Nullable Quadrant quadrant) {
+        return quadrant == null ? scope : scope + ":" + quadrant.name();
+    }
+
+    private void addWithQuadrants(List<String> keys, String scope) {
+        keys.add(key(scope));
+        for (Quadrant quadrant : Quadrant.values()) {
+            keys.add(key(quadrantScope(scope, quadrant)));
+        }
     }
 
     private String key(String scope) {

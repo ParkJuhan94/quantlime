@@ -10,6 +10,7 @@ import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.verify;
 
 import com.quantlime.market.domain.RankingPeriod;
+import com.quantlime.score.domain.Quadrant;
 import com.quantlime.score.dto.response.ScoreRankingResponse;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.time.Duration;
@@ -127,7 +128,7 @@ class ScoreRankingCacheStoreTest {
     }
 
     @Test
-    @DisplayName("[evictAll은 all/domestic/overseas 각각의 기본 키와 기간별 키를 한 번에 지운다 - 애매한 부분 갱신 창을 만들지 않는다]")
+    @DisplayName("[evictAll은 all/domestic/overseas 각각의 기본 키와 기간별·사분면별 키를 한 번에 지운다 - 애매한 부분 갱신 창을 만들지 않는다]")
     @SuppressWarnings("unchecked")
     void evictAll_deletesBaseAndPeriodKeysOfAllScopes() {
         store.evictAll();
@@ -136,9 +137,15 @@ class ScoreRankingCacheStoreTest {
         verify(redisTemplate).delete(captor.capture());
         List<String> expected = new ArrayList<>();
         for (String scope : List.of("all", "domestic", "overseas")) {
-            expected.add("score:ranking:" + scope);
+            List<String> bases = new ArrayList<>(List.of(scope));
             for (RankingPeriod period : RankingPeriod.values()) {
-                expected.add("score:ranking:" + ScoreRankingCacheStore.changeScope(scope, period));
+                bases.add(ScoreRankingCacheStore.changeScope(scope, period));
+            }
+            for (String base : bases) {
+                expected.add("score:ranking:" + base);
+                for (Quadrant quadrant : Quadrant.values()) {
+                    expected.add("score:ranking:" + ScoreRankingCacheStore.quadrantScope(base, quadrant));
+                }
             }
         }
         assertThat(captor.getValue()).containsExactlyInAnyOrderElementsOf(expected);
