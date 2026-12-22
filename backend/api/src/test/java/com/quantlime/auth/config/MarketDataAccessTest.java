@@ -26,6 +26,7 @@ class MarketDataAccessTest extends MockedServicesApiTestSupport {
         "/api/stocks/search",
         "/api/stocks/popular",
         "/api/stocks/{stockCode}/score",
+        "/api/stocks/{stockCode}/score/history",
         "/api/stocks/{stockCode}/flow-score",
         "/api/stocks/{stockCode}/fundamentals");
 
@@ -55,7 +56,7 @@ class MarketDataAccessTest extends MockedServicesApiTestSupport {
     void stockInfo_isPublic() throws Exception {
         assertThat(stockAndMarketPaths()).containsAll(PUBLIC_PATHS);
         for (String path : PUBLIC_PATHS) {
-            // 점수 두 경로는 구독 판정(SUB_006)으로 403이 날 수 있어 401만 아니면 된다
+            // 점수 경로들은 구독 판정(SUB_006)으로 403이 날 수 있어 401만 아니면 된다
             assertThat(statusOf(path, null)).as("비로그인 %s", path).isNotEqualTo(401);
         }
     }

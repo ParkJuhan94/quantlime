@@ -65,6 +65,7 @@ public class SecurityConfig {
         // /search·/popular도 이 패턴에 들어간다.
         "/api/stocks/*",
         "/api/stocks/*/score",
+        "/api/stocks/*/score/history",
         "/api/stocks/*/flow-score",
         // 시총·PER 등 밸류에이션은 토스가 아니라 네이버 금융에서 받는 값이라 공개로 둔다(2026-12-17 결정).
         "/api/stocks/*/fundamentals"

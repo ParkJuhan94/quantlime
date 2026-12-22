@@ -5,6 +5,7 @@ import com.quantlime.auth.resolver.OptionalLoginUser;
 import com.quantlime.common.exception.ForbiddenException;
 import com.quantlime.market.domain.RankingPeriod;
 import com.quantlime.score.domain.Quadrant;
+import com.quantlime.score.dto.response.ScoreHistoryResponse;
 import com.quantlime.score.dto.response.ScoreRankingResponse;
 import com.quantlime.score.dto.response.ScoreResponse;
 import com.quantlime.score.dto.response.WatchlistStateResponse;
@@ -50,6 +51,23 @@ public class ScoreController {
         @PathVariable String stockCode, @OptionalLoginUser Long userId) {
         requirePremium(userId);
         return ResponseEntity.ok(scoreService.getScore(stockCode));
+    }
+
+    @GetMapping("/stocks/{stockCode}/score/history")
+    @Operation(
+        summary = "종목 스코어 이력 조회(구독자 전용)",
+        description = "최근 days 거래일의 추세추종/평균회귀 스코어와 사분면을 산출일 오름차순으로 조회한다. "
+            + "이력이 없으면 points가 빈 배열이고, 시세는 포함하지 않는다. 구독중(status=ACTIVE)이 아니면 403(SUB_006)."
+    )
+    @ApiResponse(useReturnTypeSchema = true)
+    public ResponseEntity<ScoreHistoryResponse> getScoreHistory(
+        @PathVariable String stockCode,
+        @RequestParam(defaultValue = "60")
+        @Min(value = 1, message = "days는 1 이상이어야 합니다.")
+        @Max(value = 120, message = "days는 120 이하여야 합니다.") int days,
+        @OptionalLoginUser Long userId) {
+        requirePremium(userId);
+        return ResponseEntity.ok(scoreService.getScoreHistory(stockCode, days));
     }
 
     @GetMapping("/dashboard/scores")
