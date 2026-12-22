@@ -13,6 +13,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
+import com.quantlime.common.config.ClockConfig;
 import com.quantlime.common.exception.ExternalApiException;
 import com.quantlime.common.exception.NotFoundException;
 import com.quantlime.infra.python.PythonEngineClient;
@@ -78,6 +79,8 @@ import org.mockito.junit.jupiter.MockitoExtension;
 class ScoreServiceTest {
 
     private static final String STOCK_CODE = "005930";
+    private static final Clock CLOCK =
+        Clock.fixed(LocalDate.of(2026, 10, 1).atStartOfDay(ClockConfig.KST).toInstant(), ClockConfig.KST);
 
     @Mock
     private DomesticDailyPriceService domesticDailyPriceService;
@@ -115,7 +118,7 @@ class ScoreServiceTest {
     void setUp() {
         scoreService = new ScoreService(domesticDailyPriceService, dailyPriceReader,
             new ScoreEngineProcessor(pythonEngineClient, meterRegistry, Clock.systemDefaultZone()), scoreAppender, scoreReader,
-            stockLiquidityReader, watchlistReader, stockMasterService, scoreRankingCacheStore, Clock.systemDefaultZone());
+            stockLiquidityReader, watchlistReader, stockMasterService, scoreRankingCacheStore, CLOCK);
     }
 
     @Test
@@ -621,6 +624,31 @@ class ScoreServiceTest {
         assertThat(states).extracting(WatchlistStateResponse::previousQuadrant)
             .containsExactly("추세 연장·과열", null, null);
         assertThat(states.get(2).trendScore()).isNull();
+    }
+
+    @Test
+    @DisplayName("[최신 산출일이 4일보다 오래된 관심종목은 상태만 주고 직전과 비교하지 않는다]")
+    void getWatchlistStates_staleScore_hasNoPreviousQuadrant() {
+        // given: 오늘은 10/1 - 9/27은 4일 전이라 비교하고, 9/26은 거래정지 등으로 갱신이 멈춘 것으로 본다
+        Stock active = StockFixture.createStock(STOCK_CODE, "삼성전자");
+        Stock halted = StockFixture.createStock("000001", "거래정지");
+        given(watchlistReader.findAllWithStockByUserId(1L))
+            .willReturn(List.of(watchlistOf(active), watchlistOf(halted)));
+        given(scoreReader.findLatestScores(List.of(STOCK_CODE, "000001"))).willReturn(List.of(
+            scoreOf(STOCK_CODE, LocalDate.of(2026, 9, 27), Quadrant.TREND_UP_OVERSOLD),
+            scoreOf("000001", LocalDate.of(2026, 9, 26), Quadrant.TREND_DOWN_OVERSOLD)));
+        given(scoreReader.findLatestScoresOnOrBefore(List.of(STOCK_CODE), LocalDate.of(2026, 9, 26)))
+            .willReturn(List.of(scoreOf(STOCK_CODE, LocalDate.of(2026, 9, 25), Quadrant.TREND_UP_OVERBOUGHT)));
+
+        // when
+        List<WatchlistStateResponse> states = scoreService.getWatchlistStates(1L, "all");
+
+        // then
+        assertThat(states).extracting(WatchlistStateResponse::quadrant)
+            .containsExactly("상승추세 눌림목", "낙폭과대·위험");
+        assertThat(states).extracting(WatchlistStateResponse::previousQuadrant)
+            .containsExactly("추세 연장·과열", null);
+        verify(scoreReader, never()).findLatestScoresOnOrBefore(eq(List.of("000001")), any());
     }
 
     @Test

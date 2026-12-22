@@ -73,6 +73,9 @@ public class ScoreService {
     // 순차 호출하고, 한 청크가 실패해도 나머지 청크는 계속 진행한다
     // (OhlcvCollectorScheduler의 종목별 try-catch와 동일한 격리 원칙).
     private static final int SCORE_BATCH_CHUNK_SIZE = 100;
+    // 최신 산출일이 이보다 오래된 종목(거래정지·상장폐지 등)은 직전 상태와 비교하지 않는다 - 묵은 변화가 홈 카드
+    // 맨 앞에 계속 남는다. QuadrantChangeAlertService.MAX_STALENESS_DAYS와 같은 값으로 유지할 것.
+    private static final int STATE_CHANGE_MAX_STALENESS_DAYS = 4;
 
     private final DomesticDailyPriceService domesticDailyPriceService;
     private final DailyPriceReader dailyPriceReader;
@@ -268,9 +271,11 @@ public class ScoreService {
     }
 
     // 종목군마다 최신 산출일이 다를 수 있어(국내는 당일, 해외는 전 미국 거래일) 산출일별로 묶어 그 전날 이전의
-    // 최신 행을 찾는다 - 사분면 변화 알림(QuadrantChangeAlertService)과 같은 "직전" 기준이다.
+    // 최신 행을 찾는다 - 산출일이 오래된 종목을 빼는 것까지 사분면 변화 알림(QuadrantChangeAlertService)과 같은 기준이다.
     private Map<String, Score> findPreviousScores(List<Score> latestScores) {
+        LocalDate oldestAllowed = LocalDate.now(clock).minusDays(STATE_CHANGE_MAX_STALENESS_DAYS);
         return latestScores.stream()
+            .filter(score -> !score.getScoreDate().isBefore(oldestAllowed))
             .collect(Collectors.groupingBy(Score::getScoreDate,
                 Collectors.mapping(Score::getStockCode, Collectors.toList())))
             .entrySet().stream()

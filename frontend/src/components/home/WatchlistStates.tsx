@@ -25,7 +25,7 @@ function StateCell({ state, className }: { state: WatchlistStateResponse; classN
         {state.quadrant && (
           <span className={`block text-xs ${isQuadrantChanged(state) ? 'font-medium text-gray-700' : 'text-gray-400'}`}>
             {state.previousQuadrant == null
-              ? '직전 기록 없음'
+              ? '직전 비교 없음'
               : isQuadrantChanged(state)
                 ? `직전 ${state.previousQuadrant}`
                 : '직전 거래일과 같음'}
