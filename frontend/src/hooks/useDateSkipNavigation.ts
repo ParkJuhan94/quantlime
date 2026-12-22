@@ -6,6 +6,14 @@ import {
   todayDateString,
 } from '../utils/dateFilter'
 
+// 요약 화면이 마지막으로 보던 날짜를 기억하는 sessionStorage 키. 다른 화면에서 특정 날짜의 요약으로 보낼 때는
+// 이동하기 전에 rememberFeedDate로 같은 키에 날짜를 적어 둔다.
+export const FEED_DATE_STORAGE_KEYS = { video: 'videoFeedDate', telegram: 'telegramFeedDate' } as const
+
+export function rememberFeedDate(kind: keyof typeof FEED_DATE_STORAGE_KEYS, date: string): void {
+  writeStoredDate(FEED_DATE_STORAGE_KEYS[kind], date)
+}
+
 interface UseDateSkipNavigationOptions {
   storageKey: string
 }

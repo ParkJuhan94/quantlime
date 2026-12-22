@@ -9,6 +9,7 @@ import {
   getOrderbook,
   getPriceLimit,
   getScore,
+  getScoreHistory,
   getStock,
   getStockWarnings,
   getTrades,
@@ -63,6 +64,17 @@ export function useStockScoreQuery(stockCode: string, enabled = true) {
     queryFn: () => getScore(stockCode),
     staleTime: 60 * 1000,
     // 스코어 미계산(SC_000)은 404로 오는 정상 상태라 재시도가 무의미하다.
+    retry: false,
+    enabled,
+  })
+}
+
+// 하루 한 번 계산되는 값이라 5분 캐시. 부가 정보라 실패하면 재시도하지 않고 화면이 영역을 숨긴다.
+export function useStockScoreHistoryQuery(stockCode: string, days: number, enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.stockScoreHistory(stockCode, days),
+    queryFn: () => getScoreHistory(stockCode, days),
+    staleTime: 5 * 60 * 1000,
     retry: false,
     enabled,
   })

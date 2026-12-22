@@ -13,7 +13,7 @@ import type {
   StockWarningResponse,
   TradeResponse,
 } from '../types/stock'
-import type { ScoreResponse } from '../types/score'
+import type { ScoreHistoryResponse, ScoreResponse } from '../types/score'
 
 export async function searchStocks(q: string, page = 0, size = 20): Promise<PageResponse<StockDetailResponse>> {
   const { data } = await apiClient.get<PageResponse<StockDetailResponse>>('/api/stocks/search', {
@@ -54,6 +54,14 @@ export async function getPopularStocks(limit = 5): Promise<StockDetailResponse[]
  * 호출 측에서 이를 에러가 아니라 정상적인 빈 상태로 다뤄야 한다. */
 export async function getScore(stockCode: string): Promise<ScoreResponse> {
   const { data } = await apiClient.get<ScoreResponse>(`/api/stocks/${stockCode}/score`)
+  return data
+}
+
+// days는 달력일이 아니라 거래일 수(서버 상한 120)
+export async function getScoreHistory(stockCode: string, days: number): Promise<ScoreHistoryResponse> {
+  const { data } = await apiClient.get<ScoreHistoryResponse>(`/api/stocks/${stockCode}/score/history`, {
+    params: { days },
+  })
   return data
 }
 

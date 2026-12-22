@@ -6,6 +6,7 @@ import {
   useStockDetailQuery,
   useStockFundamentalsQuery,
   useStockPriceQuery,
+  useStockScoreHistoryQuery,
   useStockScoreQuery,
 } from '../hooks/queries/useStockDetail'
 import { useStockPriceSocket } from '../hooks/useStockPriceSocket'
@@ -24,7 +25,11 @@ import { StockInvestorTradingSection } from '../components/stock/StockInvestorTr
 import { StockMarketDepth } from '../components/stock/StockMarketDepth'
 import { OverlayIndicatorLegend, SubPanelIndicatorLegend } from '../components/chart/IndicatorLegend'
 import type { CandleChartHandle } from '../components/chart/CandleChart'
+import { QuadrantTrail } from '../components/score/QuadrantTrail'
+import { ScoreHistoryChart } from '../components/score/ScoreHistoryChart'
 import { ScoreSummaryRow } from '../components/score/ScoreSummaryRow'
+import { BacktestSummaryCard } from '../components/stock/BacktestSummaryCard'
+import { StockContentCard } from '../components/stock/StockContentCard'
 import { FundamentalsRow } from '../components/stock/FundamentalsRow'
 import { StockLogo } from '../components/common/StockLogo'
 import { AddToWatchlistGroupPicker } from '../components/home/AddToWatchlistGroupPicker'
@@ -43,6 +48,7 @@ import {
   type ChartInterval,
 } from '../utils/candleAggregation'
 import { pricePrecisionFor } from '../utils/chartFormat'
+import { SCORE_HISTORY_DAYS, describeStateDuration, recentTrail } from '../utils/scoreHistory'
 import { useFillPages } from '../hooks/useFillPages'
 import { recentlyViewedStorage } from '../storage/recentlyViewedStorage'
 import { indicatorSettingsStorage } from '../storage/indicatorSettingsStorage'
@@ -67,6 +73,7 @@ const MAX_AUTO_PAGES = 6
 // 나머지는 왼쪽으로 밀면 나온다. 일목균형표 선행스팬이나 MA120 워밍업에는 전체 이력이 계속 쓰인다.
 const DISPLAY_BARS = { daily: 250, weekly: 104, monthly: 36 } as const
 const MAX_AUTO_MINUTE_PAGES = 8
+const STORY_ROW = 'grid gap-4 empty:hidden @3xl:grid-cols-2 @3xl:[&>*:only-child]:col-span-2'
 
 export function StockDetailPage() {
   const { stockCode = '' } = useParams<{ stockCode: string }>()
@@ -120,6 +127,9 @@ export function StockDetailPage() {
   }
   const { hasPremiumAccess: isPremium, isResolving } = useIsPremium()
   const scoreQuery = useStockScoreQuery(stockCode, isPremium)
+  const historyQuery = useStockScoreHistoryQuery(stockCode, SCORE_HISTORY_DAYS, isPremium)
+  const historyPoints = historyQuery.data?.points ?? []
+  const trail = recentTrail(historyPoints)
   const fundamentalsQuery = useStockFundamentalsQuery(stockCode)
   const livePrices = useStockPriceSocket(isAdmin ? [stockCode] : [])
   const livePrice = livePrices[stockCode]
@@ -174,6 +184,23 @@ export function StockDetailPage() {
   const currency = priceQuery.data?.currency === 'USD' ? 'USD' : 'KRW'
   const pricePrecision = pricePrecisionFor(currency)
 
+  // 점수로 이어지는 설명(어디서 왔나 / 얼마나 믿을 수 있나). 좁고 넓음은 화면이 아니라 이 영역의 폭으로 가른다 -
+  // 사이드패널을 편 작은 데스크톱도 한 줄로 쌓인다. 한쪽 카드가 없으면 남은 카드가 전체 폭을 쓴다.
+  const scoreStory = isPremium && scoreQuery.data && (
+    <div className="@container space-y-4">
+      {historyPoints.length >= 2 && (
+        <div className={STORY_ROW}>
+          <ScoreHistoryChart points={historyPoints} />
+          {trail.length >= 2 && <QuadrantTrail trail={trail} />}
+        </div>
+      )}
+      <div className={`${STORY_ROW} items-start`}>
+        <StockContentCard stockCode={stockCode} />
+        <BacktestSummaryCard stockCode={stockCode} />
+      </div>
+    </div>
+  )
+
   return (
     <div className="space-y-6">
       <section className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between md:gap-6">
@@ -227,19 +254,24 @@ export function StockDetailPage() {
             <div className="mt-1.5">
               <FundamentalsRow fundamentals={fundamentalsQuery.data} />
             </div>
-            <Link
-              to={`/stocks/${stockCode}/backtest`}
-              className="mt-1 inline-block text-xs text-gray-500 hover:underline"
-            >
-              백테스트 보기 →
-            </Link>
+            {/* 볼 수 있는 사람에게는 아래 백테스트 요약 카드가 링크를 맡는다(결과가 있을 때만). */}
+            {!isResolving && !isPremium && (
+              <Link
+                to={`/stocks/${stockCode}/backtest`}
+                className="mt-1 inline-block text-xs text-gray-500 hover:underline"
+              >
+                백테스트 보기 →
+              </Link>
+            )}
           </div>
         </div>
 
         {isResolving ? (
           <LoadingSpinner />
         ) : isPremium ? (
-          scoreQuery.data && <ScoreSummaryRow score={scoreQuery.data} />
+          scoreQuery.data && (
+            <ScoreSummaryRow score={scoreQuery.data} stateDuration={describeStateDuration(historyPoints)} />
+          )
         ) : (
           <PremiumGate>
             <ScoreSummaryRow locked />
@@ -327,13 +359,18 @@ export function StockDetailPage() {
             )}
           </section>
 
+          {scoreStory}
+
           <StockInvestorTradingSection stockCode={stockCode} />
 
           <StockMarketDepth stockCode={stockCode} />
         </>
       ) : (
-        // 수급 점수는 계산한 값이라 공개한다 - 관리자 화면에서는 매매동향 영역 안에 들어 있다.
-        <StockFlowScoreCard stockCode={stockCode} />
+        <>
+          {scoreStory}
+          {/* 수급 점수는 계산한 값이라 공개한다 - 관리자 화면에서는 매매동향 영역 안에 들어 있다. */}
+          <StockFlowScoreCard stockCode={stockCode} />
+        </>
       )}
 
       {scoreQuery.isLoading && <LoadingSpinner />}

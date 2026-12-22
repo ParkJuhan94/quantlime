@@ -18,6 +18,19 @@ export interface ScoreResponse {
   insufficientData: boolean
 }
 
+// 종목 상세의 점수 흐름·이동 경로용 이력. 산출일 오름차순이고 이력이 없으면 빈 배열이다.
+export interface ScorePointResponse {
+  scoreDate: string
+  trendScore: number | null
+  meanReversionScore: number | null
+  quadrant: string | null
+}
+
+export interface ScoreHistoryResponse {
+  stockCode: string
+  points: ScorePointResponse[]
+}
+
 // 홈 "내 관심종목" 카드 - 최신 스코어의 사분면과 직전 산출일의 사분면. 스코어가 없으면 점수·사분면이 모두 null이다.
 export interface WatchlistStateResponse {
   stockCode: string

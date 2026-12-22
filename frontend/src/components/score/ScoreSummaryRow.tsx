@@ -12,7 +12,8 @@ const QUADRANT_GUIDES: Record<string, string> = {
   '하락추세 반등실패': '내리는 흐름인데 단기로는 눌리지 않은 상태',
 }
 
-type ScoreSummaryRowProps = { locked: true; score?: undefined } | { locked?: false; score: ScoreResponse }
+type ScoreSummaryRowProps =
+  { locked: true; score?: undefined } | { locked?: false; score: ScoreResponse; stateDuration?: string | null }
 
 // locked=true(비구독)면 실제 값을 아예 안 받고 회색 스켈레톤만 그린다 - 어느 상태인지도 스코어의 결론이라
 // 노출하면 안 되므로 네 칸 전부 비활성 스타일로 그리고, PremiumGate가 블러+CTA로 덮는다.
@@ -45,7 +46,7 @@ export function ScoreSummaryRow(props: ScoreSummaryRowProps) {
     )
   }
 
-  const { score } = props
+  const { score, stateDuration } = props
   return (
     <div className="max-w-xl flex-1 rounded-2xl border border-gray-100 bg-gradient-to-br from-white to-gray-50 p-4">
       <div className="mb-1.5 flex items-center justify-between">
@@ -77,6 +78,7 @@ export function ScoreSummaryRow(props: ScoreSummaryRowProps) {
       <p className="mt-2 text-xs text-gray-600">
         {score.quadrant ? QUADRANT_GUIDES[score.quadrant] : '데이터가 부족해 아직 상태를 정하지 못했어요'}
       </p>
+      {stateDuration && <p className="mt-0.5 text-xs font-medium text-gray-900">{stateDuration}</p>}
 
       <div className="mt-3 flex items-center gap-3 border-t border-gray-100 pt-3">
         <ScoreStat label="종합" value={score.compositeScore} percentile={score.compositePercentile} />
