@@ -94,6 +94,22 @@ jobs:
             docker compose -f docker-compose.prod.yml -f docker-compose.monitoring.yml --env-file .env.prod up -d
             docker image prune -f
 
+  # 알림 규칙은 볼륨 마운트라 up -d만으로는 실행 중인 Prometheus에 적용되지 않는다(scripts/apply-alerting-config.sh 주석 참고).
+  # deploy와 잡을 나눠, 여기서 실패해도 이미 끝난 배포의 기록(record-deploy)은 남고 실행은 빨간색으로 드러난다.
+  apply-alerting-config:
+    needs: deploy
+    runs-on: ubuntu-latest
+    steps:
+      - name: Prometheus·Alertmanager에 바뀐 설정 적용
+        uses: appleboy/ssh-action@v1
+        with:
+          host: ${{ secrets.EC2_HOST }}
+          username: ${{ secrets.EC2_USER }}
+          key: ${{ secrets.EC2_SSH_KEY }}
+          script: |
+            set -euo pipefail
+            bash ~/quantlime/scripts/apply-alerting-config.sh
+
   # 운영에 나간 커밋을 git에 남긴다 - 배포 대부분이 workflow_dispatch라 v* 태그가
   # 2026-09-26 v1.1.1에서 멈춰, 운영 커밋을 알려면 Actions 기록을 뒤져야 했다.
   # - deploy-YYYYMMDD-HHMM(KST) 태그: 불변 배포 이력. 강제로 옮기는 단일 태그(prod)는
