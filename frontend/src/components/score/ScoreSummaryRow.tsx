@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react'
 import type { ScoreResponse } from '../../types/score'
 import { QUADRANT_BADGE_STYLES, QUADRANT_LINE_COLORS, QUADRANT_ORDER } from '../../utils/quadrantStyle'
+import { InfoPopover } from '../common/InfoPopover'
 import { formatScore, formatScoreDate, formatTopPercent } from '../../utils/scoreFormat'
 
 // 종목이 네 상태(추세추종 x 평균회귀 사분면) 중 어디인지 보여준다. 예전의 매도~매수 5단계 등급은 이후 수익률과의
@@ -12,7 +13,8 @@ const QUADRANT_GUIDES: Record<string, string> = {
   '하락추세 반등실패': '내리는 흐름인데 단기로는 눌리지 않은 상태',
 }
 
-type ScoreSummaryRowProps = { locked: true; score?: undefined } | { locked?: false; score: ScoreResponse }
+type ScoreSummaryRowProps =
+  { locked: true; score?: undefined } | { locked?: false; score: ScoreResponse; stateDuration?: string | null }
 
 // locked=true(비구독)면 실제 값을 아예 안 받고 회색 스켈레톤만 그린다 - 어느 상태인지도 스코어의 결론이라
 // 노출하면 안 되므로 네 칸 전부 비활성 스타일로 그리고, PremiumGate가 블러+CTA로 덮는다.
@@ -45,7 +47,7 @@ export function ScoreSummaryRow(props: ScoreSummaryRowProps) {
     )
   }
 
-  const { score } = props
+  const { score, stateDuration } = props
   return (
     <div className="max-w-xl flex-1 rounded-2xl border border-gray-100 bg-gradient-to-br from-white to-gray-50 p-4">
       <div className="mb-1.5 flex items-center justify-between">
@@ -77,6 +79,7 @@ export function ScoreSummaryRow(props: ScoreSummaryRowProps) {
       <p className="mt-2 text-xs text-gray-600">
         {score.quadrant ? QUADRANT_GUIDES[score.quadrant] : '데이터가 부족해 아직 상태를 정하지 못했어요'}
       </p>
+      {stateDuration && <p className="mt-0.5 text-xs font-medium text-gray-900">{stateDuration}</p>}
       {score.shortHistoryDays != null && (
         <p className="mt-1 break-keep text-xs font-medium text-gray-900">
           이력 짧음 · 시세 이력이 {score.shortHistoryDays}거래일뿐이라 점수가 0점이나 100점으로 쉽게 치우쳐요
@@ -93,31 +96,16 @@ export function ScoreSummaryRow(props: ScoreSummaryRowProps) {
         <ScoreStat label="추세추종" value={score.trendScore} percentile={score.trendPercentile} />
         <span className="h-6 w-px bg-gray-200" />
         <ScoreStat label="평균회귀" value={score.meanReversionScore} percentile={score.meanReversionPercentile} />
-        <div className="group relative">
-          <svg
-            width="15"
-            height="15"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.8"
-            className="cursor-help text-gray-300 transition hover:text-gray-400"
-          >
-            <circle cx="12" cy="12" r="9" />
-            <path d="M12 11v5.5" strokeLinecap="round" />
-            <circle cx="12" cy="8" r="0.75" fill="currentColor" stroke="none" />
-          </svg>
-          <div className="invisible absolute left-0 top-6 z-20 w-56 rounded-xl border border-gray-100 bg-white p-3 text-xs leading-relaxed text-gray-600 opacity-0 shadow-lg transition group-hover:visible group-hover:opacity-100">
-            퀀트라임의 자체 로직·백테스팅을 통해 산출한 100점 만점 기준의 점수예요. 세부 산출 방식은 외부에 공개하지
-            않아요.
-            <p className="mt-2">
-              종합 순위는 두 점수가 같은 시장에서 각각 몇 등인지 구해 평균 낸 순위라, 종합점수 순서와 달라요.
-            </p>
-            {score.insufficientData && (
-              <p className="mt-2 text-[11px] text-gray-400">데이터가 충분하지 않아 신뢰도가 낮아요.</p>
-            )}
-          </div>
-        </div>
+        <InfoPopover label="점수">
+          퀀트라임의 자체 로직·백테스팅을 통해 산출한 100점 만점 기준의 점수예요. 세부 산출 방식은 외부에 공개하지
+          않아요.
+          <span className="mt-2 block">
+            종합 순위는 두 점수가 같은 시장에서 각각 몇 등인지 구해 평균 낸 순위라, 종합점수 순서와 달라요.
+          </span>
+          {score.insufficientData && (
+            <span className="mt-2 block text-[11px] text-gray-400">데이터가 충분하지 않아 신뢰도가 낮아요.</span>
+          )}
+        </InfoPopover>
       </div>
     </div>
   )

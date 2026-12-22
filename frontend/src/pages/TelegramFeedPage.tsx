@@ -7,10 +7,8 @@ import { DateStepper } from '../components/common/DateStepper'
 import { FilterChipGroup } from '../components/common/FilterChipGroup'
 import { PlatformLogo } from '../components/common/PlatformLogo'
 import { useTelegramDigestsQuery, useTelegramFeedChannelsQuery } from '../hooks/queries/useTelegramFeed'
-import { useDateSkipNavigation } from '../hooks/useDateSkipNavigation'
+import { FEED_DATE_STORAGE_KEYS, useDateSkipNavigation } from '../hooks/useDateSkipNavigation'
 import { getErrorMessage } from '../api/errors'
-
-const DATE_STORAGE_KEY = 'telegramFeedDate'
 
 // 텔레그램 투자 채널의 하루치 글을 AI가 채널×날짜 단위 다이제스트로 종합
 // 요약한 결과를 최신순으로 보여준다(Phase 8 P7-F2, 2026-08-15 다이제스트
@@ -20,7 +18,7 @@ const DATE_STORAGE_KEY = 'telegramFeedDate'
 // FilterChipGroup)를 그대로 쓴다.
 export function TelegramFeedPage() {
   const [selectedChannelId, setSelectedChannelId] = useState<number | undefined>(undefined)
-  const dateNav = useDateSkipNavigation({ storageKey: DATE_STORAGE_KEY })
+  const dateNav = useDateSkipNavigation({ storageKey: FEED_DATE_STORAGE_KEYS.telegram })
   const channelsQuery = useTelegramFeedChannelsQuery()
   const channels = channelsQuery.data ?? []
   const telegramDigestsQuery = useTelegramDigestsQuery(undefined, selectedChannelId, dateNav.selectedDate)
