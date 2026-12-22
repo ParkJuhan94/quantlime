@@ -15,6 +15,7 @@ import com.quantlime.score.domain.Score;
 import com.quantlime.score.dto.mapper.ScoreMapper;
 import com.quantlime.score.dto.response.ScoreRankingResponse;
 import com.quantlime.score.dto.response.ScoreResponse;
+import com.quantlime.score.dto.response.WatchlistStateResponse;
 import com.quantlime.score.exception.ScoreErrorCode;
 import com.quantlime.score.implement.ScoreAppender;
 import com.quantlime.score.implement.ScoreEngineProcessor;
@@ -72,6 +73,9 @@ public class ScoreService {
     // 순차 호출하고, 한 청크가 실패해도 나머지 청크는 계속 진행한다
     // (OhlcvCollectorScheduler의 종목별 try-catch와 동일한 격리 원칙).
     private static final int SCORE_BATCH_CHUNK_SIZE = 100;
+    // 최신 산출일이 이보다 오래된 종목(거래정지·상장폐지 등)은 직전 상태와 비교하지 않는다 - 묵은 변화가 홈 카드
+    // 맨 앞에 계속 남는다. QuadrantChangeAlertService.MAX_STALENESS_DAYS와 같은 값으로 유지할 것.
+    private static final int STATE_CHANGE_MAX_STALENESS_DAYS = 4;
 
     private final DomesticDailyPriceService domesticDailyPriceService;
     private final DailyPriceReader dailyPriceReader;
@@ -242,6 +246,42 @@ public class ScoreService {
                     avgTradingValueByCode.get(score.getStockCode()));
             })
             .toList();
+    }
+
+    /**
+     * 홈 "내 관심종목" 카드용 - 관심종목마다 최신 스코어의 사분면과 직전 산출일의 사분면을 돌려준다.
+     * 랭킹과 달리 스코어가 아직 없는 종목도 목록에 남긴다. 순서는 관심종목 조회 순서 그대로다.
+     */
+    @Transactional(readOnly = true)
+    public List<WatchlistStateResponse> getWatchlistStates(Long userId, String scope) {
+        List<Stock> stocks = watchlistReader.findAllWithStockByUserId(userId).stream()
+            .map(Watchlist::getStock)
+            .filter(stock -> matchesScope(stock.getMarketType(), scope))
+            .toList();
+        List<Score> latestScores = scoreReader.findLatestScores(stocks.stream().map(Stock::getStockCode).toList());
+        Map<String, Score> latestByCode = latestScores.stream()
+            .collect(Collectors.toMap(Score::getStockCode, Function.identity(), (a, b) -> a));
+        Map<String, Score> previousByCode = findPreviousScores(latestScores);
+
+        return stocks.stream()
+            .map(stock -> ScoreMapper.toWatchlistStateResponse(
+                stock.getStockCode(), stock.getDisplayName(),
+                latestByCode.get(stock.getStockCode()), previousByCode.get(stock.getStockCode())))
+            .toList();
+    }
+
+    // 종목군마다 최신 산출일이 다를 수 있어(국내는 당일, 해외는 전 미국 거래일) 산출일별로 묶어 그 전날 이전의
+    // 최신 행을 찾는다 - 산출일이 오래된 종목을 빼는 것까지 사분면 변화 알림(QuadrantChangeAlertService)과 같은 기준이다.
+    private Map<String, Score> findPreviousScores(List<Score> latestScores) {
+        LocalDate oldestAllowed = LocalDate.now(clock).minusDays(STATE_CHANGE_MAX_STALENESS_DAYS);
+        return latestScores.stream()
+            .filter(score -> !score.getScoreDate().isBefore(oldestAllowed))
+            .collect(Collectors.groupingBy(Score::getScoreDate,
+                Collectors.mapping(Score::getStockCode, Collectors.toList())))
+            .entrySet().stream()
+            .flatMap(entry -> scoreReader
+                .findLatestScoresOnOrBefore(entry.getValue(), entry.getKey().minusDays(1)).stream())
+            .collect(Collectors.toMap(Score::getStockCode, Function.identity(), (a, b) -> a));
     }
 
     // "실시간 랭킹" 스코어 탭의 "전체" 토글 - 관심종목 여부와 무관하게 전
