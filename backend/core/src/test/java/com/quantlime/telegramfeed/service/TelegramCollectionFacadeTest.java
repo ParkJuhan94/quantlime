@@ -8,6 +8,7 @@ import com.quantlime.telegramfeed.dto.CollectedTelegramPost;
 import com.quantlime.telegramfeed.dto.TelegramChannelMeta;
 import com.quantlime.telegramfeed.dto.TelegramCollectResult;
 import com.quantlime.telegramfeed.dto.TelegramCollectionOutcome;
+import com.quantlime.telegramfeed.implement.TelegramLinkTitleEnricher;
 import com.quantlime.telegramfeed.implement.TelegramPostAppender;
 import com.quantlime.telegramfeed.implement.TelegramPostCollector;
 import com.quantlime.videofeed.domain.Channel;
@@ -45,6 +46,9 @@ class TelegramCollectionFacadeTest {
     private TelegramPostCollector telegramPostCollector;
 
     @Mock
+    private TelegramLinkTitleEnricher telegramLinkTitleEnricher;
+
+    @Mock
     private TelegramPostAppender telegramPostAppender;
 
     @Mock
@@ -72,6 +76,7 @@ class TelegramCollectionFacadeTest {
             .willReturn(List.of(channel));
         TelegramCollectionOutcome outcome = new TelegramCollectionOutcome(List.of(), null);
         given(telegramPostCollector.collect(channel)).willReturn(outcome);
+        given(telegramLinkTitleEnricher.enrich(channel, outcome.posts())).willReturn(outcome.posts());
         given(telegramPostAppender.upsertAll(channel, outcome.posts())).willReturn(0);
         given(channelReader.findById(1L)).willReturn(java.util.Optional.of(channel));
 
@@ -97,7 +102,9 @@ class TelegramCollectionFacadeTest {
             List.of(new CollectedTelegramPost("ok/1", 1L, "본문", LocalDateTime.now(), 10L, false)),
             new TelegramChannelMeta("OK 채널", "https://cdn/photo.jpg"));
         given(telegramPostCollector.collect(okChannel)).willReturn(okOutcome);
-        given(telegramPostAppender.upsertAll(okChannel, okOutcome.posts())).willReturn(1);
+        List<CollectedTelegramPost> enriched = List.of(okOutcome.posts().get(0).withContent("제목\n본문"));
+        given(telegramLinkTitleEnricher.enrich(okChannel, okOutcome.posts())).willReturn(enriched);
+        given(telegramPostAppender.upsertAll(okChannel, enriched)).willReturn(1);
         given(channelReader.findById(2L)).willReturn(java.util.Optional.of(okChannel));
 
         // when
