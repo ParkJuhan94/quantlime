@@ -2,6 +2,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from calculator import cross_sectional
 from calculator.cross_sectional import (
     MIN_STOCKS_PER_DATE,
     NULL_SHIFT_BUFFER_DAYS,
@@ -122,6 +123,20 @@ class TestBootstrapDailyIc:
         low, high = _bootstrap_daily_ic(daily_ic, block_size=20, rng=np.random.default_rng(1))
         assert low is not None and high is not None
         assert low <= daily_ic.mean() <= high
+
+    @pytest.mark.parametrize(("horizon", "expected_block"), [(5, 20), (10, 20), (20, 40), (60, 120)])
+    def test_block_size_grows_with_horizon(self, monkeypatch, horizon, expected_block):
+        used: list[int] = []
+
+        def _capture(daily_ic, block_size, rng):
+            used.append(block_size)
+            return None, None
+
+        monkeypatch.setattr(cross_sectional, "_bootstrap_daily_ic", _capture)
+        stocks = [(f"s{i}", _stock_scores_df(seed=i, n=130)) for i in range(20)]
+        run_cross_sectional_backtest(stocks, _benchmark_df(130), "mean_reversion", horizon)
+
+        assert used == [expected_block]
 
 
 class TestCrossSectionalBuckets:

@@ -30,9 +30,10 @@ import pandas as pd
 
 from calculator.cross_sectional import MIN_STOCKS_PER_DATE
 
-# 종합 백분위 산출 시 두 축의 가중치. TODO: 초기값(균등) - Phase 4
-# 백테스트로 신호가 있는 축(2026-09 감사 세션 기준 평균회귀 축이 순환이동
-# 널 테스트를 통과, 추세추종 축은 미통과) 쪽으로 조정할 수 있다.
+# 종합 백분위 산출 시 두 축의 가중치. TODO: 초기값(균등) - 백테스트로
+# 조정할 수 있다. 단 2026-09 감사의 널 테스트 판정(평균회귀 통과, 추세추종
+# 미통과)은 널이 편향된 채 나온 것이라 근거로 쓰지 말 것(cross_sectional.py
+# 모듈 docstring 참고).
 TREND_WEIGHT = 0.5
 MEAN_REVERSION_WEIGHT = 0.5
 
@@ -72,7 +73,7 @@ def _none_if_nan(value: float) -> float | None:
 
 def normalize_cross_section(scores: list[StockAxisScores]) -> CrossSectionalNormalizationResult:
     """스코어 리스트 하나(이미 같은 날짜·같은 모집단으로 걸러진 것)를 받아
-    종목별 백분위 + 등급을 계산한다.
+    종목별 백분위를 계산한다(등급은 다루지 않는다 - 모듈 docstring 참고).
 
     표본이 MIN_STOCKS_PER_DATE 미만이면 그 날짜의 횡단면 순위 자체가
     불안정하므로(cross_sectional.py와 동일 기준 재사용) 백분위를 채우지
