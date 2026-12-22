@@ -8,6 +8,7 @@ import com.quantlime.market.implement.PriceRefreshFailureHandler;
 import com.quantlime.price.implement.DailyPriceReader;
 import com.quantlime.price.service.PriceGapFillService;
 import com.quantlime.price.service.StockLiquidityService;
+import com.quantlime.score.cache.ScoreMapCacheStore;
 import com.quantlime.score.cache.ScoreRankingCacheStore;
 import com.quantlime.score.domain.PeerGroup;
 import com.quantlime.score.implement.ScoreReader;
@@ -94,6 +95,7 @@ public class MarketDataRefreshService {
     private final StockLiquidityService stockLiquidityService;
     private final ScoreService scoreService;
     private final ScoreRankingCacheStore scoreRankingCacheStore;
+    private final ScoreMapCacheStore scoreMapCacheStore;
     private final BenchmarkIndexBackfillService benchmarkIndexBackfillService;
     private final InvestorTradingBackfillService investorTradingBackfillService;
     private final RedisLockService redisLockService;
@@ -194,6 +196,7 @@ public class MarketDataRefreshService {
             SafeExecutor.runSafely("마감 후 재계산 마커 기록", postCloseRescorePolicy::markDoneIfPostClose);
         }
         SafeExecutor.runSafely("스코어 랭킹 캐시 무효화", scoreRankingCacheStore::evictAll);
+        SafeExecutor.runSafely("신호 지도 캐시 무효화", scoreMapCacheStore::evictAll);
         // 스코어가 확정된 이 시점에 후속 작업(사분면 변화 알림 등)을 깨운다 -
         // 구독자(notification)를 market이 직접 알지 않도록 도메인 이벤트로만 알린다.
         SafeExecutor.runSafely("스코어 배치 완료 이벤트 발행",

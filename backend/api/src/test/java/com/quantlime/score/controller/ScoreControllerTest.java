@@ -3,6 +3,7 @@ package com.quantlime.score.controller;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -11,6 +12,9 @@ import com.quantlime.market.domain.RankingPeriod;
 import com.quantlime.score.domain.Quadrant;
 import com.quantlime.score.dto.response.ScoreHistoryResponse;
 import com.quantlime.score.dto.response.ScoreHistoryResponse.ScorePointResponse;
+import com.quantlime.score.dto.response.ScoreMapResponse;
+import com.quantlime.score.dto.response.ScoreMapResponse.PointResponse;
+import com.quantlime.score.dto.response.ScoreMapResponse.QuadrantStocksResponse;
 import com.quantlime.score.dto.response.ScoreRankingResponse;
 import com.quantlime.score.dto.response.WatchlistStateResponse;
 import com.quantlime.subscription.SubscriptionFixture;
@@ -31,6 +35,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.test.json.JsonCompareMode;
 
 /**
  * 스코어/백테스트는 구독자 전용이다(CLAUDE.md §6) - 경로 자체는 permitAll이고 컨트롤러가
@@ -85,7 +90,39 @@ class ScoreControllerTest extends MockedServicesApiTestSupport {
             .andExpect(status().isForbidden())
             .andExpect(jsonPath("$.code").value("SUB_006"));
 
-        org.mockito.Mockito.verifyNoInteractions(scoreService);
+        mockMvc.perform(get("/api/dashboard/score-map").param("scope", "domestic"))
+            .andExpect(status().isForbidden())
+            .andExpect(jsonPath("$.code").value("SUB_006"));
+
+        org.mockito.Mockito.verifyNoInteractions(scoreService, scoreMapService);
+    }
+
+    @Test
+    @DisplayName("[신호 지도는 종목을 [코드, 이름, 추세추종, 평균회귀] 배열로 내려준다]")
+    void subscriber_scoreMap() throws Exception {
+        // given
+        given(scoreMapService.getScoreMap("domestic")).willReturn(new ScoreMapResponse(
+            LocalDate.of(2026, 11, 27), LocalDate.of(2026, 11, 26),
+            List.of(new QuadrantStocksResponse("상승추세 눌림목", 1, -3,
+                List.of(new PointResponse("005380", "현대차", 68.1, 53.6))))));
+
+        // when & then
+        mockMvc.perform(get("/api/dashboard/score-map").header("Authorization", subscriberAuth)
+                .param("scope", "domestic"))
+            .andExpect(status().isOk())
+            .andExpect(content().json("""
+                {"scoreDate":"2026-11-27","previousScoreDate":"2026-11-26","quadrants":[
+                  {"quadrant":"상승추세 눌림목","count":1,"change":-3,"points":[["005380","현대차",68.1,53.6]]}]}
+                """, JsonCompareMode.STRICT));
+    }
+
+    @Test
+    @DisplayName("[신호 지도의 scope는 필수이고 domestic·overseas만 허용한다(400)]")
+    void scoreMap_invalidScope_returns400() throws Exception {
+        mockMvc.perform(get("/api/dashboard/score-map").header("Authorization", subscriberAuth))
+            .andExpect(status().isBadRequest());
+        mockMvc.perform(get("/api/dashboard/score-map").header("Authorization", subscriberAuth).param("scope", "all"))
+            .andExpect(status().isBadRequest());
     }
 
     @Test

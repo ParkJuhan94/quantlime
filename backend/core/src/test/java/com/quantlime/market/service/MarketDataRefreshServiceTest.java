@@ -17,6 +17,7 @@ import com.quantlime.market.service.MarketDataRefreshService.RefreshResult;
 import com.quantlime.price.implement.DailyPriceReader;
 import com.quantlime.price.service.PriceGapFillService;
 import com.quantlime.price.service.StockLiquidityService;
+import com.quantlime.score.cache.ScoreMapCacheStore;
 import com.quantlime.score.cache.ScoreRankingCacheStore;
 import com.quantlime.score.domain.PeerGroup;
 import com.quantlime.score.implement.ScoreReader;
@@ -82,6 +83,9 @@ class MarketDataRefreshServiceTest {
     private ScoreRankingCacheStore scoreRankingCacheStore;
 
     @Mock
+    private ScoreMapCacheStore scoreMapCacheStore;
+
+    @Mock
     private BenchmarkIndexBackfillService benchmarkIndexBackfillService;
 
     @Mock
@@ -107,7 +111,7 @@ class MarketDataRefreshServiceTest {
             stockMasterService, domesticStockMasterSyncService, overseasStockMasterSyncService,
             dailyPriceReader, scoreReader, priceRefreshFailureHandler,
             priceGapFillService, stockLiquidityService, scoreService,
-            scoreRankingCacheStore, benchmarkIndexBackfillService, investorTradingBackfillService,
+            scoreRankingCacheStore, scoreMapCacheStore, benchmarkIndexBackfillService, investorTradingBackfillService,
             redisLockService, priceRefreshBatchGate, eventPublisher, postCloseRescorePolicy, Clock.systemDefaultZone());
     }
 
@@ -181,6 +185,7 @@ class MarketDataRefreshServiceTest {
         verify(scoreService).normalizeCrossSection(PeerGroup.DOMESTIC);
         verify(scoreService).normalizeCrossSection(PeerGroup.OVERSEAS);
         verify(scoreRankingCacheStore).evictAll();
+        verify(scoreMapCacheStore).evictAll();
         verify(benchmarkIndexBackfillService).refreshRecentIfNeeded();
         verify(investorTradingBackfillService).refreshAllIfNeeded();
         // 국내가 전부 끝났으니 마감 후 재계산 마커를 남긴다(정책이 장중이면 스스로 무시).

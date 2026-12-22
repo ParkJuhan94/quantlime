@@ -5,6 +5,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.quantlime.market.dto.response.MarketRankingResponse;
 import com.quantlime.price.dto.response.MinuteChartResponse;
 import com.quantlime.price.dto.response.PriceSnapshot;
+import com.quantlime.score.dto.response.ScoreMapResponse;
+import com.quantlime.score.dto.response.ScoreMapResponse.PointResponse;
+import com.quantlime.score.dto.response.ScoreMapResponse.QuadrantStocksResponse;
 import com.quantlime.score.dto.response.ScoreRankingResponse;
 import com.quantlime.subscription.event.SubscriptionRenewalDueEvent;
 import com.quantlime.support.ApiTestSupport;
@@ -161,6 +164,20 @@ class StoredJsonContractTest extends ApiTestSupport {
             "logoUrl":null,"overseas":false,"avgTradingValue":1.5E12,"scoreChange":-2.5}]""";
 
         assertWritesAndReads(sample, golden, new TypeReference<List<ScoreRankingResponse>>() { });
+    }
+
+    @Test
+    @DisplayName("[신호 지도 캐시의 JSON 형태가 고정돼 있다(종목은 [코드, 이름, 추세추종, 평균회귀] 배열)]")
+    void scoreMapCache() throws Exception {
+        ScoreMapResponse sample = new ScoreMapResponse(
+            LocalDate.of(2026, 11, 27), null,
+            List.of(new QuadrantStocksResponse("상승추세 눌림목", 1, null,
+                List.of(new PointResponse("005380", "현대차", 68.1, 53.6)))));
+        String golden = """
+            {"scoreDate":"2026-11-27","previousScoreDate":null,"quadrants":[{"quadrant":"상승추세 눌림목",\
+            "count":1,"change":null,"points":[["005380","현대차",68.1,53.6]]}]}""";
+
+        assertWritesAndReads(sample, golden, ScoreMapResponse.class);
     }
 
     private <T> void assertWritesAndReads(T sample, String golden, Class<T> type) throws Exception {
