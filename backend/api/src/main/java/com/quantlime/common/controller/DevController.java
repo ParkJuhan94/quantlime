@@ -175,8 +175,8 @@ public class DevController {
     }
 
     @PostMapping("/scores/rebuild")
-    @Operation(summary = "[개발용/복구] 가격 소급 복구 후 오염된 과거 스코어 재구성 - from 이후 스코어를 "
-        + "전부 지우고 전 상장종목을 다시 계산한다. 외부 API(Toss) 호출은 없고 퀀트 엔진 호출만 발생한다.")
+    @Operation(summary = "[개발용/복구] 과거 스코어 재구성 - 전 상장종목을 다시 계산해 from 이후 "
+        + "스코어를 덮어쓴다. 외부 API(Toss) 호출은 없고 퀀트 엔진 호출만 발생한다.")
     public ResponseEntity<String> triggerScoreRebuild(@RequestParam String from) {
         LocalDate fromDate = LocalDate.parse(from);
         log.info("[dev] 스코어 재구성 수동 트리거 시작: from={}", fromDate);

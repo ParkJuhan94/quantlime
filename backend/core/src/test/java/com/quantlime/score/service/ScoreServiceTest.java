@@ -8,7 +8,6 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.willAnswer;
-import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -72,7 +71,6 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
-import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -549,24 +547,28 @@ class ScoreServiceTest {
     }
 
     @Test
-    @DisplayName("[스코어 재구성은 먼저 from 이후를 지운 뒤 국내/해외로 나눠 각자의 가격 소스로 다시 계산한다]")
-    void rebuildScoresFrom_deletesFirst_thenRecalculatesDomesticAndOverseasSeparately() {
+    @DisplayName("[스코어 재구성은 국내/해외로 나눠 각자의 가격 소스로 다시 계산하고, 일반 저장이 아니라 from 이후 덮어쓰기로 저장한다]")
+    void rebuildScoresFrom_recalculatesSeparately_andOverwrites() {
         // given
         LocalDate from = LocalDate.of(2026, 1, 1);
         given(stockMasterService.getAllListedStocks()).willReturn(List.of(
             StockFixture.createStock(STOCK_CODE, "삼성전자"), StockFixture.createOverseasStock("AAPL", "Apple")));
-        given(domesticDailyPriceService.getDailyPrices(anyList(), any(), any())).willReturn(List.of());
+        given(domesticDailyPriceService.getDailyPrices(anyList(), any(), any()))
+            .willReturn(List.of(domesticDailyPrice(STOCK_CODE)));
         given(dailyPriceReader.findOverseasByCodesBetweenDesc(
             anyList(), any(), any())).willReturn(List.of());
+        ScoreSeriesBatchApiResponse response =
+            new ScoreSeriesBatchApiResponse(List.of(successResponse(STOCK_CODE, 70.0)));
+        given(pythonEngineClient.calculateScoreSeries(any(ScoreBatchApiRequest.class))).willReturn(response);
 
         // when
         scoreService.rebuildScoresFrom(from);
 
-        // then: 삭제가 가장 먼저, 국내 가격은 국내 코드만, 해외 가격은 해외 코드만 조회한다
-        InOrder order = inOrder(scoreAppender, domesticDailyPriceService, dailyPriceReader);
-        order.verify(scoreAppender).deleteFrom(from);
-        order.verify(domesticDailyPriceService).getDailyPrices(eq(List.of(STOCK_CODE)), any(), any());
-        order.verify(dailyPriceReader)
+        // then: 국내 가격은 국내 코드만, 해외 가격은 해외 코드만 조회한다
+        verify(domesticDailyPriceService).getDailyPrices(eq(List.of(STOCK_CODE)), any(), any());
+        verify(scoreAppender).overwriteFrom(response.scores(), from);
+        verify(scoreAppender, never()).saveAll(anyList());
+        verify(dailyPriceReader)
             .findOverseasByCodesBetweenDesc(eq(List.of("AAPL")), any(), any());
     }
 

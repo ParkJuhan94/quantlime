@@ -2,6 +2,7 @@ package com.quantlime.score.service;
 
 import com.quantlime.common.exception.NotFoundException;
 import com.quantlime.infra.python.dto.CrossSectionNormalizeApiResponse.NormalizedItemApiResponse;
+import com.quantlime.infra.python.dto.ScoreSeriesBatchApiResponse.StockScoreSeriesApiResponse;
 import com.quantlime.market.domain.RankingPeriod;
 import com.quantlime.price.domain.DomesticDailyPrice;
 import com.quantlime.price.domain.OverseasDailyPrice;
@@ -40,6 +41,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
@@ -177,25 +179,16 @@ public class ScoreService {
     }
 
     /**
-     * 가격이 소급 복구된 뒤 오염된 과거 스코어를 정리하는 일회성 트리거 -
-     * from 이후 스코어를 전부 지우고 전 상장종목을 다시 계산한다.
-     * {@code Score}엔 score_version이 없고 {@link ScoreAppender#saveSeries}가
-     * "재확정 윈도우 밖 과거는 존재하면 스킵"이라, 가격만 고쳐서는 그
-     * 윈도우보다 오래된 오염 스코어가 영원히 그대로 남는다.
+     * 가격이 소급 복구되거나 점수 공식이 바뀐 뒤 과거 스코어를 다시 만드는 일회성 트리거 - 전 상장종목을 다시 계산해
+     * from 이후를 덮어쓴다({@link ScoreAppender#overwriteFrom}). {@code Score}엔 score_version이 없고 일반 저장은
+     * "재확정 윈도우 밖 과거는 존재하면 스킵"이라, 재계산만으로는 그보다 오래된 스코어가 그대로 남는다.
      *
      * <p>국내/해외 분리는 {@link com.quantlime.market.service.MarketDataRefreshService#refreshAll}
      * 과 동일한 필터를 쓴다 - 레거시 {@link #recalculateAllListedScores}는
      * 시장 구분 없이 전부 {@link #recalculateDomesticScores}로 보내 해외
      * 종목엔 애초에 맞지 않으므로 여기서는 쓰지 않는다.
-     *
-     * <p>OHLCV 조회 + 퀀트 엔진 HTTP 호출을 트랜잭션 밖에서 수행하는 이
-     * 클래스의 원칙(클래스 주석 참고)을 그대로 따르기 위해 이 메서드 자체는
-     * 트랜잭션으로 묶지 않는다 - 삭제만 {@link ScoreAppender#deleteFrom}의
-     * 별도 트랜잭션으로 처리된다.
      */
     public void rebuildScoresFrom(LocalDate from) {
-        scoreAppender.deleteFrom(from);
-
         List<Stock> stocks = stockMasterService.getAllListedStocks();
         List<String> domesticCodes = stocks.stream()
             .filter(stock -> stock.getMarketType().isDomestic())
@@ -206,10 +199,21 @@ public class ScoreService {
             .map(Stock::getStockCode)
             .toList();
 
-        recalculateDomesticScores(domesticCodes);
-        recalculateOverseasScores(overseasCodes);
+        rebuildInChunks(domesticCodes, chunk -> rebuildDomesticScoresChunk(chunk, from));
+        rebuildInChunks(overseasCodes, chunk -> rebuildOverseasScoresChunk(chunk, from));
         log.info("스코어 재구성 완료: from={}, 국내={}종목, 해외={}종목",
             from, domesticCodes.size(), overseasCodes.size());
+    }
+
+    private static void rebuildInChunks(List<String> stockCodes, Consumer<List<String>> rebuildChunk) {
+        for (List<String> chunk : partition(stockCodes, SCORE_BATCH_CHUNK_SIZE)) {
+            try {
+                rebuildChunk.accept(chunk);
+            } catch (Exception e) {
+                log.error("스코어 재구성 청크 실패(다음 청크는 계속 진행): 첫 종목={}, error={}",
+                    chunk.get(0), e.getMessage(), e);
+            }
+        }
     }
 
     private static List<List<String>> partition(List<String> list, int size) {
@@ -527,6 +531,15 @@ public class ScoreService {
      * Job(batch 모듈)이 청크 실패를 retry/skip/restart 정책으로 직접 판단하기 위함이다.
      */
     public void recalculateDomesticScoresChunk(List<String> stockCodes) {
+        calculateDomesticChunk(stockCodes, scoreAppender::saveAll);
+    }
+
+    /** {@link #recalculateDomesticScoresChunk}와 같은 계산을 하되 from 이후를 덮어쓴다 - 재구성 전용. */
+    public void rebuildDomesticScoresChunk(List<String> stockCodes, LocalDate from) {
+        calculateDomesticChunk(stockCodes, results -> scoreAppender.overwriteFrom(results, from));
+    }
+
+    private void calculateDomesticChunk(List<String> stockCodes, Consumer<List<StockScoreSeriesApiResponse>> save) {
         Map<String, List<DomesticDailyPrice>> domesticDailyPricesByStockCode = fetchDomesticOhlcvHistories(stockCodes);
         if (domesticDailyPricesByStockCode.isEmpty()) {
             log.info("스코어 재계산 스킵: OHLCV 이력이 있는 종목 없음, stockCodes={}", stockCodes);
@@ -534,7 +547,7 @@ public class ScoreService {
         }
         warnIfMissingHistory(stockCodes, domesticDailyPricesByStockCode.keySet());
 
-        scoreAppender.saveAll(scoreEngineProcessor.calculateDomestic(domesticDailyPricesByStockCode));
+        save.accept(scoreEngineProcessor.calculateDomestic(domesticDailyPricesByStockCode));
 
         log.info("스코어 재계산 완료: 대상종목수={}", domesticDailyPricesByStockCode.size());
     }
@@ -553,6 +566,15 @@ public class ScoreService {
 
     /** {@link #recalculateDomesticScoresChunk} 해외 버전. */
     public void recalculateOverseasScoresChunk(List<String> stockCodes) {
+        calculateOverseasChunk(stockCodes, scoreAppender::saveAll);
+    }
+
+    /** {@link #rebuildDomesticScoresChunk} 해외 버전. */
+    public void rebuildOverseasScoresChunk(List<String> stockCodes, LocalDate from) {
+        calculateOverseasChunk(stockCodes, results -> scoreAppender.overwriteFrom(results, from));
+    }
+
+    private void calculateOverseasChunk(List<String> stockCodes, Consumer<List<StockScoreSeriesApiResponse>> save) {
         Map<String, List<OverseasDailyPrice>> pricesByStockCode = fetchOverseasOhlcvHistories(stockCodes);
         if (pricesByStockCode.isEmpty()) {
             log.info("해외 스코어 재계산 스킵: OHLCV 이력이 있는 종목 없음, stockCodes={}", stockCodes);
@@ -560,7 +582,7 @@ public class ScoreService {
         }
         warnIfMissingHistory(stockCodes, pricesByStockCode.keySet());
 
-        scoreAppender.saveAll(scoreEngineProcessor.calculateOverseas(pricesByStockCode));
+        save.accept(scoreEngineProcessor.calculateOverseas(pricesByStockCode));
 
         log.info("해외 스코어 재계산 완료: 대상종목수={}", pricesByStockCode.size());
     }
