@@ -19,7 +19,7 @@ export interface TelegramFeedDigest {
   channelProfileImageUrl: string | null
   channelUrl: string
   digestDate: string
-  // 다이제스트는 하루 3회(08:30/13:30/20:30) upsert로 계속 덮어써진다 -
+  // 다이제스트는 하루 3회(08:30/13:30/20:05) upsert로 계속 덮어써진다 -
   // 몇 시 기준 최신본인지 보여주기 위한 최소 대응(리뷰 세션 Q2, 2026-09-10).
   updatedAt: string
   sourcePostCount: number

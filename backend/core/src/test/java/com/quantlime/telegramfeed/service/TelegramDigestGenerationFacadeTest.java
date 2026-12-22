@@ -25,16 +25,22 @@ import com.quantlime.telegramfeed.implement.TelegramDigestAppender;
 import com.quantlime.telegramfeed.implement.TelegramDigestGenerator;
 import com.quantlime.telegramfeed.implement.TelegramDigestReader;
 import com.quantlime.telegramfeed.implement.TelegramPostReader;
+import com.quantlime.telegramfeed.scheduler.TelegramDigestGenerationScheduler;
 import com.quantlime.videofeed.domain.Channel;
 import com.quantlime.videofeed.domain.Platform;
 import com.quantlime.videofeed.domain.TelegramFilterConfig;
 import com.quantlime.videofeed.implement.ChannelReader;
+import java.lang.reflect.Method;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.util.Arrays;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Supplier;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
@@ -43,6 +49,8 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.scheduling.support.CronExpression;
 import org.springframework.test.util.ReflectionTestUtils;
 
 /**
@@ -119,8 +127,29 @@ class TelegramDigestGenerationFacadeTest {
         verify(eventPublisher).publishEvent(new TelegramDigestGenerationRequestedEvent(2L, LocalDate.now()));
     }
 
+    // 둘이 어긋나면 정상이었던 날도 누락으로 오인해 전날 다이제스트를 매번 다시 만들거나, 반대로 누락을 놓친다.
     @Test
-    @DisplayName("[전날 마지막 회차(20:30) 전에 수집됐는데 다이제스트에 반영되지 못한 글이 있으면 전날 날짜로도 다시 발행한다]")
+    @DisplayName("[누락 판정 기준 시각은 스케줄러의 그날 마지막 회차와 같다]")
+    void lastDailyRun_matchesLastScheduledRun() throws NoSuchMethodException {
+        // given
+        Method run = TelegramDigestGenerationScheduler.class.getMethod("run");
+        LocalDateTime endOfDay = LocalDate.of(2026, 12, 22).atTime(LocalTime.MAX);
+
+        // when
+        LocalTime lastScheduledRun = Arrays.stream(run.getAnnotationsByType(Scheduled.class))
+            .map(scheduled -> CronExpression.parse(scheduled.cron()))
+            .flatMap(cron -> Stream.iterate(cron.next(endOfDay.minusDays(1)),
+                next -> !next.isAfter(endOfDay), cron::next))
+            .map(LocalDateTime::toLocalTime)
+            .max(Comparator.naturalOrder())
+            .orElseThrow();
+
+        // then
+        assertThat(lastScheduledRun).isEqualTo(TelegramDigestGenerationFacade.LAST_DAILY_RUN);
+    }
+
+    @Test
+    @DisplayName("[전날 마지막 회차(20:05) 전에 수집됐는데 다이제스트에 반영되지 못한 글이 있으면 전날 날짜로도 다시 발행한다]")
     void publishAll_lastRunMissedYesterday_republishesYesterday() {
         // given
         Channel channel = channelOf(1L, "insidertracking");
@@ -131,7 +160,7 @@ class TelegramDigestGenerationFacadeTest {
         given(channelReader.findActive(Platform.TELEGRAM)).willReturn(List.of(channel));
         given(telegramDigestReader.findByChannelAndDigestDate(channel, yesterday)).willReturn(Optional.of(digest));
         given(telegramPostReader.existsCollectedBetween(channel, TelegramPostStatus.SELECTED,
-            yesterday.atStartOfDay(), yesterday.plusDays(1).atStartOfDay(), updatedAt, yesterday.atTime(20, 30)))
+            yesterday.atStartOfDay(), yesterday.plusDays(1).atStartOfDay(), updatedAt, yesterday.atTime(20, 5)))
             .willReturn(true);
 
         // when
