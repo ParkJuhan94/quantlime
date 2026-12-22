@@ -32,7 +32,7 @@ export function AdminBacktestPage() {
   const [stockCode, setStockCode] = useState('')
   const [force, setForce] = useState(false)
   const [market, setMarket] = useState<BacktestMarket | ''>('')
-  const [scoreVersion, setScoreVersion] = useState('v3.0')
+  const [scoreVersion, setScoreVersion] = useState('v3.1')
   const [nullTest, setNullTest] = useState(false)
   const [nullRepeats, setNullRepeats] = useState(200)
 
@@ -139,7 +139,7 @@ export function AdminBacktestPage() {
             id="backtest-score-version"
             value={scoreVersion}
             onChange={(event) => setScoreVersion(event.target.value)}
-            placeholder="v3.0"
+            placeholder="v3.1"
             className={`mt-1 ${INPUT_CLASS}`}
           />
         </label>

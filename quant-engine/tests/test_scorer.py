@@ -484,6 +484,14 @@ class TestDowntrendGate:
         # 100 -> 75 (편차 50 -> 25)
         assert gated == pytest.approx(75.0)
 
+    @pytest.mark.parametrize("raw", [0.0, 25.0, 50.0])
+    def test_downtrend_gate_does_not_raise_overbought_score(self, raw):
+        # given: 하락추세 종목이 잠깐 반등해 과열(원점수 50 이하)된 경우 -
+        # v3.0은 0점을 25점으로 올려 종합점수까지 끌어올렸다
+        gated = _apply_downtrend_gate(raw, close=80, ma_60=90, ma_120=100)
+
+        assert gated == pytest.approx(raw)
+
     def test_uptrend_is_not_gated(self):
         # given: 종가가 이평선 위(정배열)인 경우 게이트 미적용
         gated = _apply_downtrend_gate(
