@@ -16,7 +16,10 @@
 2. 날짜별 IC 시계열을 평균해 최종 IC로 보고한다.
 3. 신뢰구간은 날짜별 IC 시계열에 대한 block bootstrap(연속 날짜 구간을
    통째로 리샘플)으로 낸다 - 날짜 간에도 자기상관이 있어 naive 표준오차는
-   과신하게 된다.
+   과신하게 된다. 블록 크기는 backtest.py와 같은 max(2*horizon, 20)이다 -
+   겹치는 horizon일 수익률 때문에 인접 날짜의 IC가 lag horizon-1까지
+   상관을 가져, 20일 고정 블록은 60일 구간의 신뢰구간을 너무 좁게 만들었다
+   (2026-12-23 수정). 날짜 수가 블록의 2배 미만이면 신뢰구간을 내지 않는다.
 
 **순환이동(circular shift) 널 테스트**: 종목별로 스코어 시계열을 무작위
 오프셋만큼 회전시키면(자기상관·주변분포·수익률 시계열은 그대로 보존하고
@@ -55,7 +58,8 @@ from calculator.indicators import MACD_SIGNAL, MACD_SLOW
 # 이 미만이면 그날의 횡단면 순위상관 자체가 몇 종목만으로 결정돼 불안정하다
 # (BACKTEST_METHODOLOGY_REVIEW.md 기준).
 MIN_STOCKS_PER_DATE = 20
-DATE_BLOCK_SIZE = 20  # 날짜 블록 부트스트랩 크기(거래일 기준 약 한 달)
+# 날짜 블록 부트스트랩 크기 하한(거래일 기준 약 한 달). 실제 크기는 horizon마다 max(2*horizon, 이 값)이다.
+DATE_BLOCK_SIZE = 20
 NULL_TEST_REPEATS = 200
 # 점수는 과거 가격으로 만들어지므로 수익 구간이 끝난 뒤에도 한동안 그 구간의
 # 가격 변동을 담고 있다. 널 테스트에서 실제 점수·수익 구간과 최소한 이만큼
@@ -234,7 +238,10 @@ def _horizon_stat(
 ) -> CrossSectionalHorizonStat:
     daily_ic = _daily_cross_sectional_ic(panel)
     mean_ic = float(daily_ic.mean()) if len(daily_ic) > 0 else None
-    ci_low, ci_high = _bootstrap_daily_ic(daily_ic, rng=rng) if mean_ic is not None else (None, None)
+    block_size = max(2 * horizon, DATE_BLOCK_SIZE)
+    ci_low, ci_high = (
+        _bootstrap_daily_ic(daily_ic, block_size=block_size, rng=rng) if mean_ic is not None else (None, None)
+    )
 
     stat = CrossSectionalHorizonStat(
         horizon=horizon,

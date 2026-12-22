@@ -26,15 +26,6 @@ BOLLINGER_PERIOD = 20
 BOLLINGER_NUM_STD = 2.0
 VOLUME_RATIO_PERIOD = 20
 
-# 지표별 계산에 필요한 최소 거래일수. 콜드스타트(데이터 부족) 판단에 사용.
-MIN_REQUIRED_DAYS: dict[str, int] = {
-    "rsi": RSI_PERIOD + 1,
-    "macd": MACD_SLOW + MACD_SIGNAL,
-    "bollinger": BOLLINGER_PERIOD,
-    "volume_ratio": VOLUME_RATIO_PERIOD + 1,  # shift(1)만큼 하루 더 필요
-    **{f"ma_{p}": p for p in MA_PERIODS},
-}
-
 
 def compute_rsi(close: pd.Series, period: int = RSI_PERIOD) -> pd.Series:
     """RSI(period). Wilder 방식(지수이동평균 기반)."""
