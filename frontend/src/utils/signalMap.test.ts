@@ -61,27 +61,67 @@ describe('nearestPoint', () => {
 })
 
 describe('placeLabels', () => {
+  const size = { width: 400, height: 340 }
+  const sides = (markers: PlacedPoint[], limit = 8) =>
+    placeLabels(markers, size, limit).map(({ code, side }) => [code, side])
+
   it('오른쪽에 자리가 없으면 왼쪽에 붙인다', () => {
-    const labels = placeLabels([marker('A', '삼성전자', 100, 50), marker('B', '현대차', 390, 150)], 400, 8)
-    expect(labels.map(({ code, side }) => [code, side])).toEqual([
+    expect(sides([marker('A', '삼성전자', 100, 50), marker('B', '현대차', 390, 150)])).toEqual([
       ['A', 'right'],
       ['B', 'left'],
     ])
   })
 
-  it('먼저 놓인 이름과 겹치는 이름은 생략한다', () => {
-    const labels = placeLabels([marker('A', '삼성전자', 100, 50), marker('B', '셀트리온', 95, 62)], 400, 8)
-    expect(labels.map(({ code }) => code)).toEqual(['A'])
+  it('나란히 붙은 관심종목은 서로 반대쪽에 이름을 붙인다', () => {
+    expect(sides([marker('A', '삼성전자', 100, 100), marker('B', '셀트리온', 108, 100)])).toEqual([
+      ['A', 'left'],
+      ['B', 'right'],
+    ])
   })
 
-  it('다른 관심종목 점을 가리는 이름은 생략한다', () => {
-    const labels = placeLabels([marker('A', '삼성전자', 100, 50), marker('B', '셀트리온', 130, 52)], 400, 8)
-    expect(labels.map(({ code }) => code)).toEqual(['B'])
+  it('양옆이 막히면 위, 위도 막히면 아래에 붙인다', () => {
+    const middle = marker('B', '셀트리온', 100, 100)
+    const beside = [marker('L', '가', 70, 100), marker('R', '나', 130, 100)]
+    const above = [marker('TL', '다', 70, 78), marker('TR', '라', 130, 78)]
+    expect(sides([middle, ...beside])[0]).toEqual(['B', 'topRight'])
+    expect(sides([middle, ...beside, ...above])[0]).toEqual(['B', 'bottomRight'])
+  })
+
+  it('가운데 선에 걸치지 않는 자리를 먼저 쓰고, 없으면 걸쳐서라도 붙인다', () => {
+    expect(sides([marker('A', '삼성전자', 210, 167)])).toEqual([['A', 'topRight']])
+    expect(sides([marker('A', '삼성전자', 200, 170)])).toEqual([['A', 'right']])
+  })
+
+  it('앞 종목의 이름이 뒤 종목의 하나뿐인 자리를 막으면 앞 이름을 옮긴다', () => {
+    // 운영 화면에서 이름이 빠졌던 관심종목 배치(2026-12-22, 지도 폭 666px).
+    const labels = placeLabels(
+      [
+        marker('475150', 'SK이터닉스', 348, 167),
+        marker('005930', '삼성전자', 308, 154),
+        marker('000660', 'SK하이닉스', 226, 160),
+        marker('007660', '이수페타시스', 232, 160),
+        marker('034020', '두산에너빌리티', 464, 225),
+        marker('295310', '에이치브이엠', 596, 282),
+      ],
+      { width: 666, height: 340 },
+      8,
+    )
+    expect(labels).toHaveLength(6)
+  })
+
+  it('귀퉁이의 구역 이름 자리에는 붙이지 않는다', () => {
+    const beside = [marker('L', '가', 70, 40), marker('R', '나', 130, 40)]
+    expect(sides([marker('B', '셀트리온', 100, 40), ...beside])[0]).toEqual(['B', 'bottomRight'])
+  })
+
+  it('붙일 자리가 모두 막히면 이름을 생략한다', () => {
+    const around = [78, 100, 122].flatMap((y) => [marker(`L${y}`, '가', 70, y), marker(`R${y}`, '나', 130, y)])
+    expect(sides([marker('B', '셀트리온', 100, 100), ...around]).map(([code]) => code)).not.toContain('B')
   })
 
   it('정해진 개수까지만 붙인다', () => {
-    const markers = Array.from({ length: 10 }, (_, i) => marker(`S${i}`, '종목', 50, 30 * i))
-    expect(placeLabels(markers, 400, 8)).toHaveLength(8)
+    const markers = Array.from({ length: 10 }, (_, i) => marker(`S${i}`, '종목', 50, 40 + 25 * i))
+    expect(sides(markers)).toHaveLength(8)
   })
 })
 
