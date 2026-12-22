@@ -51,7 +51,7 @@ class ScoreRankingNotificationSchedulerTest {
 
     private ScoreRankingResponse score(String name, String quadrant) {
         return new ScoreRankingResponse("000001", name, "섹터", null, null, null, 70.0, null, null, 90.0,
-            "BUY", quadrant, false, null, false, null, null);
+            "BUY", quadrant, false, null, false, null, null, null);
     }
 
     @Test

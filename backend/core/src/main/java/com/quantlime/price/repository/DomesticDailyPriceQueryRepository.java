@@ -3,7 +3,9 @@ package com.quantlime.price.repository;
 import com.quantlime.price.domain.DomesticDailyPrice;
 import com.quantlime.price.dto.DomesticStockTradingValue;
 import com.quantlime.price.dto.LiquiditySnapshot;
+import com.quantlime.price.dto.PriceHistoryDays;
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
 
 public interface DomesticDailyPriceQueryRepository {
@@ -48,4 +50,10 @@ public interface DomesticDailyPriceQueryRepository {
      * 참고, 2026-09 감사 세션).
      */
     List<LiquiditySnapshot> findLiquiditySnapshot(LocalDate since);
+
+    /**
+     * {@code until}까지 저장된 일봉이 {@code lessThan}개 미만인 종목만 그 수와 함께 준다. 이력이 짧은 종목은 지표
+     * 한두 개로 점수가 정해져 0점이나 100점이 쉽게 나오므로 화면에 표시하는 데 쓴다.
+     */
+    List<PriceHistoryDays> findShortHistories(Collection<String> stockCodes, LocalDate until, int lessThan);
 }

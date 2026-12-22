@@ -82,6 +82,9 @@ public class ScoreService {
     // 맨 앞에 계속 남는다. QuadrantChangeAlertService.MAX_STALENESS_DAYS와 같은 값으로 유지할 것.
     private static final int STATE_CHANGE_MAX_STALENESS_DAYS = 4;
 
+    // 일봉이 이보다 적은 종목은 점수 옆에 '이력 짧음'을 표시한다(2026-12-23 확정).
+    private static final int SHORT_HISTORY_DAYS = 60;
+
     private final DomesticDailyPriceService domesticDailyPriceService;
     private final DailyPriceReader dailyPriceReader;
     private final ScoreEngineProcessor scoreEngineProcessor;
@@ -228,7 +231,7 @@ public class ScoreService {
     public ScoreResponse getScore(String stockCode) {
         Score score = scoreReader.findTopByStockCodeOrderByScoreDateDesc(stockCode)
             .orElseThrow(() -> new NotFoundException(ScoreErrorCode.NOT_FOUND_SCORE));
-        return ScoreMapper.toScoreResponse(score);
+        return ScoreMapper.toScoreResponse(score, shortHistoryDaysByStockCode(List.of(score)).get(stockCode));
     }
 
     /** {@code days}는 달력일이 아니라 산출일(거래일) 수다. 이력이 없으면 빈 목록을 준다. */
@@ -254,6 +257,7 @@ public class ScoreService {
             .findLatestScores(
                 stockByCode.keySet().stream().toList());
         Map<String, Double> avgTradingValueByCode = avgTradingValueByStockCode(stockByCode.keySet());
+        Map<String, Integer> shortHistoryDaysByCode = shortHistoryDaysByStockCode(latestScores);
 
         return latestScores.stream()
             .filter(score -> matchesQuadrant(score, quadrant))
@@ -262,7 +266,8 @@ public class ScoreService {
                 return ScoreMapper.toScoreRankingResponse(
                     score, stock.getDisplayName(), stock.getSector(), StockMapper.toLogoUrl(stock),
                     !stock.getMarketType().isDomestic(),
-                    avgTradingValueByCode.get(score.getStockCode()));
+                    avgTradingValueByCode.get(score.getStockCode()),
+                    shortHistoryDaysByCode.get(score.getStockCode()));
             })
             .toList();
     }
@@ -410,6 +415,8 @@ public class ScoreService {
         Map<String, Stock> stockByCode = stockMasterService.getStocksByCodesInOrder(topCodes).stream()
             .collect(Collectors.toMap(Stock::getStockCode, stock -> stock));
         Map<String, Double> avgTradingValueByCode = avgTradingValueByStockCode(stockByCode.keySet());
+        Map<String, Integer> shortHistoryDaysByCode =
+            shortHistoryDaysByStockCode(top.stream().map(Change::score).toList());
 
         return top.stream()
             .map(change -> {
@@ -421,7 +428,8 @@ public class ScoreService {
                     change.score(), stock.getDisplayName(), stock.getSector(), StockMapper.toLogoUrl(stock),
                     !stock.getMarketType().isDomestic(),
                     avgTradingValueByCode.get(change.score().getStockCode()),
-                    change.delta());
+                    change.delta(),
+                    shortHistoryDaysByCode.get(change.score().getStockCode()));
             })
             .filter(Objects::nonNull)
             .toList();
@@ -434,6 +442,7 @@ public class ScoreService {
         Map<String, Stock> stockByCode = stockMasterService.getStocksByCodesInOrder(stockCodes).stream()
             .collect(Collectors.toMap(Stock::getStockCode, stock -> stock));
         Map<String, Double> avgTradingValueByCode = avgTradingValueByStockCode(stockByCode.keySet());
+        Map<String, Integer> shortHistoryDaysByCode = shortHistoryDaysByStockCode(latestScores);
 
         // getStocksByCodesInOrder는 stock 테이블에 없는 코드를 조용히 버린다
         // (StockMasterService 주석 참고) - 쿼리 자체가 이제 stock을 이너
@@ -452,7 +461,8 @@ public class ScoreService {
                 return ScoreMapper.toScoreRankingResponse(
                     score, stock.getDisplayName(), stock.getSector(), StockMapper.toLogoUrl(stock),
                     !stock.getMarketType().isDomestic(),
-                    avgTradingValueByCode.get(score.getStockCode()));
+                    avgTradingValueByCode.get(score.getStockCode()),
+                    shortHistoryDaysByCode.get(score.getStockCode()));
             })
             .filter(Objects::nonNull)
             .toList();
@@ -461,6 +471,14 @@ public class ScoreService {
     private Map<String, Double> avgTradingValueByStockCode(Collection<String> stockCodes) {
         return stockLiquidityReader.findAllByStockCodes(List.copyOf(stockCodes)).stream()
             .collect(Collectors.toMap(StockLiquidity::getStockCode, StockLiquidity::getAvgTradingValue20d));
+    }
+
+    // 해외 당일 봉처럼 아직 점수에 쓰지 않은 일봉은 세지 않도록 가장 늦은 산출일까지만 센다.
+    private Map<String, Integer> shortHistoryDaysByStockCode(List<Score> scores) {
+        return scores.stream().map(Score::getScoreDate).max(Comparator.naturalOrder())
+            .map(until -> dailyPriceReader.findShortHistoryDays(
+                scores.stream().map(Score::getStockCode).toList(), until, SHORT_HISTORY_DAYS))
+            .orElse(Map.of());
     }
 
     /**

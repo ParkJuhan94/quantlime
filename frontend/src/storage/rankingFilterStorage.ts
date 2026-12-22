@@ -5,7 +5,7 @@ const KEY = 'ql_ranking_filter'
 interface RankingFilter {
   scope: Scope
   sortKey: SortKey
-  // 스코어 랭킹의 정렬(상대 순위/1주 변화). period는 시세 정렬(ADMIN)의 기간 선택에만 쓴다.
+  // 스코어 랭킹의 정렬(종합 순위/1주 변화). period는 시세 정렬(ADMIN)의 기간 선택에만 쓴다.
   scoreSort: ScoreSort
   period: Period
   watchlistOnly: boolean

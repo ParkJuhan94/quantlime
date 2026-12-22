@@ -74,7 +74,7 @@ class ScoreControllerTest extends MockedServicesApiTestSupport {
 
     private ScoreRankingResponse ranking(String code) {
         return new ScoreRankingResponse(code, "종목" + code, "섹터", null, 1.0, 2.0, 70.0, 10.0, 20.0, 90.0,
-            "BUY", null, false, null, false, null, null);
+            "BUY", null, false, null, false, null, null, null);
     }
 
     @Test
@@ -225,7 +225,7 @@ class ScoreControllerTest extends MockedServicesApiTestSupport {
     void avgTradingValue_onlyForAdmin() throws Exception {
         // given
         ScoreRankingResponse withTradingValue = new ScoreRankingResponse("000001", "종목", "섹터", null, 1.0, 2.0, 70.0,
-            10.0, 20.0, 90.0, "BUY", null, false, null, false, 5_000_000_000.0, 3.5);
+            10.0, 20.0, 90.0, "BUY", null, false, null, false, 5_000_000_000.0, 3.5, 15);
         given(scoreService.getAllStocksScoreRanking(10, "all", null)).willReturn(List.of(withTradingValue));
         given(scoreService.getDashboardScores(subscriber.getId(), "all", null)).willReturn(List.of(withTradingValue));
         given(scoreService.getScoreChangeRanking(subscriber.getId(), false, 10, "all", RankingPeriod.of("1w"), null))
@@ -238,6 +238,7 @@ class ScoreControllerTest extends MockedServicesApiTestSupport {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].compositeScore").value(70.0))
                 .andExpect(jsonPath("$[0].scoreChange").value(3.5))
+                .andExpect(jsonPath("$[0].shortHistoryDays").value(15))
                 .andExpect(jsonPath("$[0].avgTradingValue").isEmpty());
         }
         mockMvc.perform(get("/api/dashboard/scores?watchlistOnly=false").header("Authorization", adminAuth))

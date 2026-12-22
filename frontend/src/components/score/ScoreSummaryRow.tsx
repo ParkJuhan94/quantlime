@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react'
 import type { ScoreResponse } from '../../types/score'
 import { QUADRANT_BADGE_STYLES, QUADRANT_LINE_COLORS, QUADRANT_ORDER } from '../../utils/quadrantStyle'
-import { formatScore, formatScoreDate } from '../../utils/scoreFormat'
+import { formatScore, formatScoreDate, formatTopPercent } from '../../utils/scoreFormat'
 
 // 종목이 네 상태(추세추종 x 평균회귀 사분면) 중 어디인지 보여준다. 예전의 매도~매수 5단계 등급은 이후 수익률과의
 // 관계가 확인되지 않아 내렸다(2026-12-22). 설명은 상태를 풀어 쓴 것이고 매매 의견이 아니다.
@@ -35,7 +35,7 @@ export function ScoreSummaryRow(props: ScoreSummaryRowProps) {
           ))}
         </div>
         <div className="mt-3 flex items-center gap-3 border-t border-gray-100 pt-3">
-          <LockedStat label="종합" />
+          <LockedStat label="종합 순위" />
           <span className="h-6 w-px bg-gray-200" />
           <LockedStat label="추세추종" />
           <span className="h-6 w-px bg-gray-200" />
@@ -77,9 +77,18 @@ export function ScoreSummaryRow(props: ScoreSummaryRowProps) {
       <p className="mt-2 text-xs text-gray-600">
         {score.quadrant ? QUADRANT_GUIDES[score.quadrant] : '데이터가 부족해 아직 상태를 정하지 못했어요'}
       </p>
+      {score.shortHistoryDays != null && (
+        <p className="mt-1 break-keep text-xs font-medium text-gray-900">
+          이력 짧음 · 시세 이력이 {score.shortHistoryDays}거래일뿐이라 점수가 0점이나 100점으로 쉽게 치우쳐요
+        </p>
+      )}
 
       <div className="mt-3 flex items-center gap-3 border-t border-gray-100 pt-3">
-        <ScoreStat label="종합" value={score.compositeScore} percentile={score.compositePercentile} />
+        <Stat
+          label="종합 순위"
+          value={formatTopPercent(score.compositePercentile)}
+          note={`종합점수 ${formatScore(score.compositeScore)}`}
+        />
         <span className="h-6 w-px bg-gray-200" />
         <ScoreStat label="추세추종" value={score.trendScore} percentile={score.trendPercentile} />
         <span className="h-6 w-px bg-gray-200" />
@@ -101,6 +110,9 @@ export function ScoreSummaryRow(props: ScoreSummaryRowProps) {
           <div className="invisible absolute left-0 top-6 z-20 w-56 rounded-xl border border-gray-100 bg-white p-3 text-xs leading-relaxed text-gray-600 opacity-0 shadow-lg transition group-hover:visible group-hover:opacity-100">
             퀀트라임의 자체 로직·백테스팅을 통해 산출한 100점 만점 기준의 점수예요. 세부 산출 방식은 외부에 공개하지
             않아요.
+            <p className="mt-2">
+              종합 순위는 두 점수가 같은 시장에서 각각 몇 등인지 구해 평균 낸 순위라, 종합점수 순서와 달라요.
+            </p>
             {score.insufficientData && (
               <p className="mt-2 text-[11px] text-gray-400">데이터가 충분하지 않아 신뢰도가 낮아요.</p>
             )}
@@ -113,13 +125,17 @@ export function ScoreSummaryRow(props: ScoreSummaryRowProps) {
 
 function ScoreStat({ label, value, percentile }: { label: string; value: number | null; percentile: number | null }) {
   return (
+    <Stat label={label} value={formatScore(value)} note={percentile != null ? formatTopPercent(percentile) : null} />
+  )
+}
+
+function Stat({ label, value, note }: { label: string; value: string; note: string | null }) {
+  return (
     <div className="text-left">
       <p className="text-[10px] text-gray-400">{label}</p>
-      <p className="text-xs font-semibold text-gray-900">
-        {formatScore(value)}
-        {percentile != null && (
-          <span className="ml-1 font-normal text-gray-400">(상위 {formatScore(100 - percentile)}%)</span>
-        )}
+      <p className="flex flex-wrap gap-x-1 text-xs font-semibold text-gray-900">
+        {value}
+        {note && <span className="whitespace-nowrap font-normal text-gray-400">({note})</span>}
       </p>
     </div>
   )

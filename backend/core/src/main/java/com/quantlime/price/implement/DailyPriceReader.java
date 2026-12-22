@@ -5,11 +5,16 @@ import com.quantlime.price.domain.OverseasDailyPrice;
 import com.quantlime.price.dto.DomesticStockTradingValue;
 import com.quantlime.price.dto.LiquiditySnapshot;
 import com.quantlime.price.dto.OverseasStockTradingValue;
+import com.quantlime.price.dto.PriceHistoryDays;
 import com.quantlime.price.repository.DomesticDailyPriceRepository;
 import com.quantlime.price.repository.OverseasDailyPriceRepository;
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
@@ -51,6 +56,17 @@ public class DailyPriceReader {
     public Optional<LocalDate> findLatestOverseasTradeDate(String stockCode) {
         return overseasDailyPriceRepository.findTopByStockCodeOrderByTradeDateDesc(stockCode)
             .map(OverseasDailyPrice::getTradeDate);
+    }
+
+    /**
+     * {@code until}까지의 일봉이 {@code lessThan}개 미만인 종목의 일봉 수. 이력이 충분한 종목은 결과에 없다.
+     * 종목코드가 국내·해외 사이에 겹치지 않아 시장을 나누지 않고 받는다.
+     */
+    public Map<String, Integer> findShortHistoryDays(Collection<String> stockCodes, LocalDate until, int lessThan) {
+        return Stream.concat(
+                domesticDailyPriceRepository.findShortHistories(stockCodes, until, lessThan).stream(),
+                overseasDailyPriceRepository.findShortHistories(stockCodes, until, lessThan).stream())
+            .collect(Collectors.toMap(PriceHistoryDays::stockCode, history -> (int) history.days()));
     }
 
     // ---- 국내 일봉 조회

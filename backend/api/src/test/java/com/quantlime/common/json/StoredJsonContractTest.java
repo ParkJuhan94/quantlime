@@ -156,12 +156,12 @@ class StoredJsonContractTest extends ApiTestSupport {
     void scoreRankingCache() throws Exception {
         List<ScoreRankingResponse> sample = List.of(new ScoreRankingResponse(
             "005930", "삼성전자", "반도체", LocalDate.of(2026, 9, 30), 61.0, 48.5, 55.0, 0.8, 0.4, 0.7,
-            "BUY", "추세 연장·과열", false, null, false, 1.5e12, -2.5));
+            "BUY", "추세 연장·과열", false, null, false, 1.5e12, -2.5, 15));
         String golden = """
             [{"stockCode":"005930","stockName":"삼성전자","sector":"반도체","scoreDate":"2026-09-30",\
             "trendScore":61.0,"meanReversionScore":48.5,"compositeScore":55.0,"trendPercentile":0.8,\
             "meanReversionPercentile":0.4,"compositePercentile":0.7,"grade":"BUY","quadrant":"추세 연장·과열","insufficientData":false,\
-            "logoUrl":null,"overseas":false,"avgTradingValue":1.5E12,"scoreChange":-2.5}]""";
+            "logoUrl":null,"overseas":false,"avgTradingValue":1.5E12,"scoreChange":-2.5,"shortHistoryDays":15}]""";
 
         assertWritesAndReads(sample, golden, new TypeReference<List<ScoreRankingResponse>>() { });
     }

@@ -53,7 +53,7 @@ public final class ScoreMapper {
         );
     }
 
-    public static ScoreResponse toScoreResponse(Score score) {
+    public static ScoreResponse toScoreResponse(Score score, @Nullable Integer shortHistoryDays) {
         return new ScoreResponse(
             score.getStockCode(),
             score.getScoreDate(),
@@ -67,7 +67,8 @@ public final class ScoreMapper {
             quadrantLabel(score.getQuadrant()),
             divergenceFlag(score.getDivergence()),
             divergenceMessage(score.getDivergence()),
-            score.isInsufficientData()
+            score.isInsufficientData(),
+            shortHistoryDays
         );
     }
 
@@ -83,13 +84,15 @@ public final class ScoreMapper {
 
     public static ScoreRankingResponse toScoreRankingResponse(
         Score score, String stockName, String sector, @Nullable String logoUrl, boolean overseas,
-        @Nullable Double avgTradingValue) {
-        return toScoreRankingResponse(score, stockName, sector, logoUrl, overseas, avgTradingValue, null);
+        @Nullable Double avgTradingValue, @Nullable Integer shortHistoryDays) {
+        return toScoreRankingResponse(
+            score, stockName, sector, logoUrl, overseas, avgTradingValue, null, shortHistoryDays);
     }
 
     public static ScoreRankingResponse toScoreRankingResponse(
         Score score, String stockName, String sector, @Nullable String logoUrl, boolean overseas,
-        @Nullable Double avgTradingValue, @Nullable Double scoreChange) {
+        @Nullable Double avgTradingValue, @Nullable Double scoreChange,
+        @Nullable Integer shortHistoryDays) {
         return new ScoreRankingResponse(
             score.getStockCode(),
             stockName,
@@ -107,7 +110,8 @@ public final class ScoreMapper {
             logoUrl,
             overseas,
             avgTradingValue,
-            scoreChange
+            scoreChange,
+            shortHistoryDays
         );
     }
 
