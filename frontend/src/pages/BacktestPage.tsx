@@ -27,7 +27,7 @@ export function BacktestPage() {
   const [axis, setAxis] = useState<BacktestAxisCode>('TREND')
 
   const detailQuery = useStockDetailQuery(stockCode)
-  const { isPremium, isResolving } = useIsPremium()
+  const { hasPremiumAccess: isPremium, isResolving } = useIsPremium()
   const backtestQuery = useBacktestQuery(stockCode, isPremium)
 
   // 구독 여부를 아직 모르는 찰나(로그인 직후)에는 락 UI가 번쩍였다
