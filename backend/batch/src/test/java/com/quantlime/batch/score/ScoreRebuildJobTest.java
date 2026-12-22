@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
@@ -28,7 +29,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 /**
- * 삭제 1회 보장, 청크 분할, restart 이어하기, skip 격리, 중복 실행 거부, 완료 후 전종목 갱신 연결을 검증한다. ScoreService/ScoreAppender는 mock이라
+ * 시작일 전달, 청크 분할, restart 이어하기, skip 격리, 중복 실행 거부, 완료 후 전종목 갱신 연결을 검증한다. ScoreService는 mock이라
  * quant-engine과 스코어 테이블은 쓰지 않는다.
  */
 class ScoreRebuildJobTest extends BatchIntegrationTestSupport {
@@ -36,18 +37,17 @@ class ScoreRebuildJobTest extends BatchIntegrationTestSupport {
     private static final LocalDate FROM = LocalDate.of(2026, 10, 1);
 
     @Test
-    @DisplayName("[정상 실행: 삭제 1회, 국내 150종목은 2청크, 해외 3종목은 1청크로 재계산하고 COMPLETED]")
-    void completes_deletesOnce_andChunks() {
+    @DisplayName("[정상 실행: 국내 150종목은 2청크, 해외 3종목은 1청크로 시작일 이후를 덮어쓰고 COMPLETED]")
+    void completes_overwritesFromDate_inChunks() {
         stubListedStocks(150, 3);
 
         BatchExecutionView view = runToEnd(launchService.launchScoreRebuild(FROM));
 
         assertThat(view.status()).isEqualTo("COMPLETED");
-        verify(scoreAppender, times(1)).deleteFrom(FROM);
-        verify(scoreService, times(2)).recalculateDomesticScoresChunk(anyList());
-        verify(scoreService, times(1)).recalculateOverseasScoresChunk(anyList());
+        verify(scoreService, times(2)).rebuildDomesticScoresChunk(anyList(), eq(FROM));
+        verify(scoreService, times(1)).rebuildOverseasScoresChunk(anyList(), eq(FROM));
         assertThat(view.steps()).extracting(BatchExecutionView.StepView::name)
-            .containsExactly("scoreRebuildDeleteStep", "domesticScoreRecalcStep", "overseasScoreRecalcStep");
+            .containsExactly("domesticScoreRecalcStep", "overseasScoreRecalcStep");
     }
 
     @Test
@@ -65,8 +65,8 @@ class ScoreRebuildJobTest extends BatchIntegrationTestSupport {
     }
 
     @Test
-    @DisplayName("[서킷 OPEN으로 두 번째 청크가 실패하면 FAILED, restart는 삭제를 다시 하지 않고 두 번째 청크부터 이어서 COMPLETED]")
-    void restart_skipsCompletedDeleteStep_andResumesFromFailedChunk() {
+    @DisplayName("[서킷 OPEN으로 두 번째 청크가 실패하면 FAILED, restart는 두 번째 청크부터 이어서 COMPLETED]")
+    void restart_resumesFromFailedChunk() {
         stubListedStocks(150, 0);
         CallNotPermittedException open = CallNotPermittedException.createCallNotPermittedException(
             CircuitBreaker.ofDefaults("quant-engine-test"));
@@ -80,7 +80,7 @@ class ScoreRebuildJobTest extends BatchIntegrationTestSupport {
                 throw open;
             }
             return null;
-        }).when(scoreService).recalculateDomesticScoresChunk(anyList());
+        }).when(scoreService).rebuildDomesticScoresChunk(anyList(), any());
 
         BatchExecutionView failed = runToEnd(launchService.launchScoreRebuild(FROM));
         assertThat(failed.status()).isEqualTo("FAILED");
@@ -90,8 +90,6 @@ class ScoreRebuildJobTest extends BatchIntegrationTestSupport {
         assertThat(restarted.status()).isEqualTo("COMPLETED");
         // 이어서 실행한 실행은 같은 JobInstance다 - 화면이 이미 이어서 실행한 실패를 가려내는 기준
         assertThat(restarted.jobInstanceId()).isEqualTo(failed.jobInstanceId());
-        // 삭제는 처음 한 번뿐이다 - 이게 이번 전환의 핵심 보장
-        verify(scoreAppender, times(1)).deleteFrom(FROM);
         // 전종목 갱신은 실패한 실행이 아니라 이어서 완료한 실행 뒤에 한 번만 이어진다
         verify(marketDataRefreshService, times(1)).refreshAllExclusively();
         // 첫 실행: 청크1 성공 + 청크2 실패, restart: 청크2만 다시 = 총 3회, 마지막 두 호출은 같은 두 번째 청크
@@ -105,7 +103,7 @@ class ScoreRebuildJobTest extends BatchIntegrationTestSupport {
     void failingStock_isSkippedIndividually() {
         stubListedStocks(3, 0);
         doThrow(new IllegalStateException("bad stock")).when(scoreService)
-            .recalculateDomesticScoresChunk(org.mockito.ArgumentMatchers.argThat(codes -> codes.contains("D00001")));
+            .rebuildDomesticScoresChunk(org.mockito.ArgumentMatchers.argThat(codes -> codes.contains("D00001")), any());
 
         BatchExecutionView view = runToEnd(launchService.launchScoreRebuild(FROM));
 
@@ -125,7 +123,7 @@ class ScoreRebuildJobTest extends BatchIntegrationTestSupport {
             entered.countDown();
             release.await(30, TimeUnit.SECONDS);
             return null;
-        }).when(scoreService).recalculateDomesticScoresChunk(anyList());
+        }).when(scoreService).rebuildDomesticScoresChunk(anyList(), any());
 
         long executionId = launchService.launchScoreRebuild(FROM);
         try {
@@ -146,7 +144,7 @@ class ScoreRebuildJobTest extends BatchIntegrationTestSupport {
 
         assertThatThrownBy(() -> launchService.restart(view.executionId()))
             .isInstanceOf(BatchLaunchRejectedException.class);
-        verify(scoreAppender, times(1)).deleteFrom(any());
+        verify(scoreService, times(1)).rebuildDomesticScoresChunk(anyList(), any());
     }
 
     private void stubListedStocks(int domesticCount, int overseasCount) {

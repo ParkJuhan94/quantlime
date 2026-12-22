@@ -198,11 +198,11 @@ public class DataOpsAdminController {
     }
 
     @PostMapping("/scores/rebuild")
-    @Operation(summary = "스코어 재구성(파괴적, 비동기 배치)",
-        description = "from 이후 스코어를 전부 지우고 전 상장종목을 다시 계산하는 Spring Batch Job을 시작하고 executionId를 바로 돌려준다. "
+    @Operation(summary = "스코어 재구성(기존 값 덮어씀, 비동기 배치)",
+        description = "전 상장종목을 다시 계산해 from 이후 스코어를 덮어쓰는 Spring Batch Job을 시작하고 executionId를 바로 돌려준다. "
             + "진행 상황은 GET /batch/executions/{id}로 본다. 계산이 중간에 실패하면 FAILED로 남고 "
-            + "POST /batch/executions/{id}/restart로 삭제는 건너뛰고 끊긴 청크부터 이어서 계산한다. "
-            + "지우는 작업이므로 confirm=true를 명시해야 실행된다. 이미 실행 중이면 409. "
+            + "POST /batch/executions/{id}/restart로 끊긴 청크부터 이어서 계산한다. "
+            + "이전 값은 되돌릴 수 없으므로 confirm=true를 명시해야 실행된다. 이미 실행 중이면 409. "
             + "정규화는 하지 않으니 끝난 뒤 /refresh가 필요하다.")
     @ApiResponse(useReturnTypeSchema = true)
     public ResponseEntity<String> rebuildScores(
@@ -210,7 +210,7 @@ public class DataOpsAdminController {
             @RequestParam(defaultValue = "false") boolean confirm) {
         if (!confirm) {
             return ResponseEntity.badRequest()
-                .body("from 이후 스코어를 전부 지우고 다시 계산합니다. 실행하려면 confirm=true를 지정하세요.");
+                .body("from 이후 스코어를 다시 계산해 덮어씁니다. 실행하려면 confirm=true를 지정하세요.");
         }
         log.info("[admin] 스코어 재구성 배치 시작 요청: from={}", from);
         try {
