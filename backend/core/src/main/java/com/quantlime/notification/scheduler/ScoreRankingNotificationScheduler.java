@@ -88,13 +88,13 @@ public class ScoreRankingNotificationScheduler {
             .toList();
     }
 
-    // "종목명(등급)" 형식 - 백분위(compositePercentile)는 관심종목 등록 직후
+    // "종목명(상태)" 형식 - 등급(매수/매도)은 이후 수익률과의 관계가 확인되지 않아 쓰지 않는다. 백분위(compositePercentile)는 관심종목 등록 직후
     // 단건 계산분처럼 다음 정규화 배치 전까지 null일 수 있어 쓰지 않는다.
-    // 등급은 절대점수 기준이라 계산 즉시 채워지고, 데이터 부족 시에만 null.
+    // 사분면은 계산 즉시 채워지고, 데이터 부족 시에만 null.
     private String formatRanking(List<ScoreRankingResponse> ranking) {
         return ranking.stream()
-            .map(score -> score.grade() != null
-                ? score.stockName() + "(" + score.grade() + ")"
+            .map(score -> score.quadrant() != null
+                ? score.stockName() + "(" + score.quadrant() + ")"
                 : score.stockName())
             .collect(Collectors.joining(", "));
     }

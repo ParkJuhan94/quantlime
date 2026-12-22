@@ -49,9 +49,9 @@ class ScoreRankingNotificationSchedulerTest {
             scoreService, new SubscriptionReader(subscriptionRepository), fcmPushService);
     }
 
-    private ScoreRankingResponse score(String name, String grade) {
+    private ScoreRankingResponse score(String name, String quadrant) {
         return new ScoreRankingResponse("000001", name, "섹터", null, null, null, 70.0, null, null, 90.0,
-            grade, false, null, false, null, null);
+            "BUY", quadrant, false, null, false, null, null);
     }
 
     @Test
@@ -65,13 +65,13 @@ class ScoreRankingNotificationSchedulerTest {
     }
 
     @Test
-    @DisplayName("[전체 Top5를 구독자 전원에게, 관심종목 Top5를 구독자별로 보내며 등급이 없으면 종목명만 표기한다]")
-    void sendsGlobalToAll_andWatchlistPerUser_withGradeFormatting() {
+    @DisplayName("[전체 Top5를 구독자 전원에게, 관심종목 Top5를 구독자별로 보내며 사분면이 없으면 종목명만 표기한다]")
+    void sendsGlobalToAll_andWatchlistPerUser_withQuadrantFormatting() {
         // given
         given(subscriptionRepository.findAllUserIdsByStatus(SubscriptionStatus.ACTIVE)).willReturn(List.of(1L, 2L));
         given(scoreService.getAllStocksScoreRanking(5, "all"))
-            .willReturn(List.of(score("삼성전자", "STRONG_BUY"), score("카카오", null)));
-        given(scoreService.getDashboardScores(1L, "all")).willReturn(List.of(score("네이버", "BUY")));
+            .willReturn(List.of(score("삼성전자", "추세 연장·과열"), score("카카오", null)));
+        given(scoreService.getDashboardScores(1L, "all")).willReturn(List.of(score("네이버", "상승추세 눌림목")));
         given(scoreService.getDashboardScores(2L, "all")).willReturn(List.of());
 
         // when
@@ -79,10 +79,10 @@ class ScoreRankingNotificationSchedulerTest {
 
         // then
         verify(fcmPushService).sendToUsers(List.of(1L, 2L), NotificationType.SCORE_RANKING_GLOBAL,
-            "오늘의 스코어 상위 종목", "삼성전자(STRONG_BUY), 카카오", "/", List.of(
+            "오늘의 스코어 상위 종목", "삼성전자(추세 연장·과열), 카카오", "/", List.of(
                 new NotificationStock("000001", "삼성전자"), new NotificationStock("000001", "카카오")));
         verify(fcmPushService).sendToUser(1L, NotificationType.SCORE_RANKING_WATCHLIST,
-            "내 관심종목 스코어 상위", "네이버(BUY)", "/", List.of(new NotificationStock("000001", "네이버")));
+            "내 관심종목 스코어 상위", "네이버(상승추세 눌림목)", "/", List.of(new NotificationStock("000001", "네이버")));
         verify(fcmPushService, never()).sendToUser(eq(2L), any(), anyString(), anyString(), anyString(), anyList());
     }
 
@@ -93,15 +93,15 @@ class ScoreRankingNotificationSchedulerTest {
         given(subscriptionRepository.findAllUserIdsByStatus(SubscriptionStatus.ACTIVE)).willReturn(List.of(1L));
         given(scoreService.getAllStocksScoreRanking(5, "all")).willReturn(List.of());
         given(scoreService.getDashboardScores(1L, "all")).willReturn(List.of(
-            score("A", "BUY"), score("B", "BUY"), score("C", "BUY"), score("D", "BUY"),
-            score("E", "BUY"), score("F", "BUY")));
+            score("A", "상승추세 눌림목"), score("B", "상승추세 눌림목"), score("C", "상승추세 눌림목"), score("D", "상승추세 눌림목"),
+            score("E", "상승추세 눌림목"), score("F", "상승추세 눌림목")));
 
         // when
         scheduler.notifyAfterMarketClose();
 
         // then
         verify(fcmPushService).sendToUser(eq(1L), eq(NotificationType.SCORE_RANKING_WATCHLIST),
-            eq("내 관심종목 스코어 상위"), eq("A(BUY), B(BUY), C(BUY), D(BUY), E(BUY)"), eq("/"), anyList());
+            eq("내 관심종목 스코어 상위"), eq("A(상승추세 눌림목), B(상승추세 눌림목), C(상승추세 눌림목), D(상승추세 눌림목), E(상승추세 눌림목)"), eq("/"), anyList());
     }
 
     @Test
@@ -110,7 +110,7 @@ class ScoreRankingNotificationSchedulerTest {
         // given
         given(subscriptionRepository.findAllUserIdsByStatus(SubscriptionStatus.ACTIVE)).willReturn(List.of(1L));
         given(scoreService.getAllStocksScoreRanking(5, "all")).willReturn(List.of());
-        given(scoreService.getDashboardScores(1L, "all")).willReturn(List.of(score("네이버", "BUY")));
+        given(scoreService.getDashboardScores(1L, "all")).willReturn(List.of(score("네이버", "상승추세 눌림목")));
 
         // when
         scheduler.notifyAfterMarketClose();
@@ -128,7 +128,7 @@ class ScoreRankingNotificationSchedulerTest {
         given(subscriptionRepository.findAllUserIdsByStatus(SubscriptionStatus.ACTIVE)).willReturn(List.of(1L, 2L));
         given(scoreService.getAllStocksScoreRanking(5, "all")).willReturn(List.of());
         given(scoreService.getDashboardScores(1L, "all")).willThrow(new RuntimeException("db"));
-        given(scoreService.getDashboardScores(2L, "all")).willReturn(List.of(score("네이버", "BUY")));
+        given(scoreService.getDashboardScores(2L, "all")).willReturn(List.of(score("네이버", "상승추세 눌림목")));
 
         // when & then
         assertThatCode(() -> scheduler.notifyAfterMarketClose()).doesNotThrowAnyException();
