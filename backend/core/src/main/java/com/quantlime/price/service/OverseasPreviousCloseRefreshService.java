@@ -15,7 +15,8 @@ import org.springframework.stereotype.Service;
  * <p>미국 D일 일봉은 15:36 배치에서 정규장이 열리기 전(데이마켓 도중) 값으로 먼저 저장되고, 다음 평일 배치에서야 정규장 종가로
  * 덮인다. 그 사이 07:40~08:00 미국 애프터마켓의 실시간 등락률은 이 미확정 행을 기준으로 계산돼 틀린다(운영 2026-12-04
  * {@code ANT}: 저장 116.03, 실제 종가 126). 기동 캐치업의 전종목 갱신도 같은 행을 덮어쓰지만 국내 종목을 먼저 처리해
- * 해외까지 20분 넘게 걸리므로, 해외만 따로 먼저 돈다(150ms 간격 페이싱 기준 약 400종목에 1~2분).
+ * 해외까지 20분 넘게 걸리므로, 해외만 따로 먼저 돈다. 전종목 갱신이 이 작업이 끝나길 기다리므로 거래대금 상위
+ * {@value #MAX_STOCKS}종목(1~2분)으로 제한한다 - 나머지는 이어지는 전종목 갱신이 같은 행을 확정한다.
  */
 @Slf4j
 @Service
@@ -27,6 +28,7 @@ public class OverseasPreviousCloseRefreshService {
     private static final int LOOKBACK_DAYS = 1;
     // 서킷이 열렸거나 토큰이 막힌 상황에서 종목 수만큼 실패를 반복하지 않는다. 남은 종목은 이어지는 전종목 갱신이 맡는다.
     private static final int MAX_CONSECUTIVE_FAILURES = 5;
+    private static final int MAX_STOCKS = 500;
 
     private final DailyPriceReader dailyPriceReader;
     private final OverseasDailyPriceBackfillService overseasDailyPriceBackfillService;
@@ -36,7 +38,9 @@ public class OverseasPreviousCloseRefreshService {
 
     public void refreshAll() {
         LocalDate since = LocalDate.now(clock).minusMonths(TRADING_VALUE_LOOKBACK_MONTHS);
-        List<String> stockCodes = dailyPriceReader.findOverseasCodesByTradingValueDesc(since);
+        List<String> stockCodes = dailyPriceReader.findOverseasCodesByTradingValueDesc(since).stream()
+            .limit(MAX_STOCKS)
+            .toList();
         int refreshed = 0;
         int consecutiveFailures = 0;
         for (String stockCode : stockCodes) {

@@ -46,6 +46,10 @@ public class StockMasterService {
      * 유일 호출부) - 이미 등록된 종목이면 한글명만 최신 값으로 백필하고
      * (주 1회 재동기화 때마다 KIS 마스터파일 값이 바뀌었을 수 있어), 나머지
      * 필드는 최초 등록 시점 값을 유지한다.
+     *
+     * <p>예외로, 마스터파일에 있는데 상장폐지로 찍혀 있으면 상장으로 되돌리고 빈
+     * 업종을 채운다 - 2026-07 국내 동기화 버그(e708b4b6)로 잘못 찍힌 해외 6,364종목이
+     * 로컬에서만 복구되고 운영에는 12월까지 남아, 대형주가 점수·랭킹에서 빠져 있었다.
      */
     @Transactional
     public Stock registerStock(String stockCode, String stockName,
@@ -54,6 +58,10 @@ public class StockMasterService {
         if (existing.isPresent()) {
             Stock stock = existing.get();
             stock.updateKoreanName(koreanName);
+            stock.fillSectorIfMissing(sector);
+            if (stock.restoreListing()) {
+                log.info("해외 종목 상장 상태 복구: stockCode={}, marketType={}", stockCode, stock.getMarketType());
+            }
             return stock;
         }
 
