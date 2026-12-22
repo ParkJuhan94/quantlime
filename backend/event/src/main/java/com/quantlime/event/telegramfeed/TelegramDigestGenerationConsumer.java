@@ -50,7 +50,7 @@ public class TelegramDigestGenerationConsumer {
         try {
             String reason = exceptionMessage != null ? exceptionMessage : "사유 미상(DLT 예외 헤더 없음)";
             log.error("텔레그램 다이제스트 생성 최종 실패(재시도 소진, DLT 이관) - 다음 정기 배치"
-                    + "(08:30/13:30/20:30)에서 자동 재시도됨: channelId={}, date={}, error={}",
+                    + "(08:30/13:30/20:05)에서 자동 재시도됨: channelId={}, date={}, error={}",
                 message.channelId(), message.date(), reason);
             dltNotifier.notify("telegram-digest", TelegramFeedTopics.TELEGRAM_DIGEST_GENERATION_REQUESTED,
                 "channelId=" + message.channelId() + ", date=" + message.date()

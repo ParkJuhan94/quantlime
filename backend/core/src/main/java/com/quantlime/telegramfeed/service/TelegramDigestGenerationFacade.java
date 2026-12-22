@@ -32,7 +32,7 @@ import org.springframework.stereotype.Service;
  * 채널×오늘 단위로 그날 SELECTED된 텔레그램 글 전부를 하나로 합쳐 AI
  * 다이제스트를 생성한다(2026-08-15, 글 단위 SummaryCollectionFacade 대응물을
  * 대체). TelegramCollectionScheduler(수집, 1시간마다)와 스케줄을 분리해
- * 이 파사드는 하루 3회(08:30/13:30/20:30)만 실행된다 - 수집을 촘촘히 돌려도
+ * 이 파사드는 하루 3회(08:30/13:30/20:05)만 실행된다 - 수집을 촘촘히 돌려도
  * 다이제스트 재생성(Gemini 호출)까지 그 빈도를 따라가면 유튜브와 공유하는
  * 무료 티어 일일 쿼터를 초과하기 때문(docs/ROADMAP.md "Phase 8 P7" 참고).
  *
@@ -56,8 +56,8 @@ public class TelegramDigestGenerationFacade {
     // 빨리 끝난다 - TTL을 30분에서 5분으로 줄여 락이 불필요하게 오래 남지
     // 않게 한다.
     private static final Duration LOCK_TTL = Duration.ofMinutes(5);
-    // TelegramDigestGenerationScheduler cron(08:30/13:30/20:30)의 마지막 회차 - cron을 바꾸면 같이 바꿀 것.
-    static final LocalTime LAST_DAILY_RUN = LocalTime.of(20, 30);
+    // TelegramDigestGenerationScheduler cron(08:30/13:30/20:05)의 마지막 회차 - cron을 바꾸면 같이 바꿀 것.
+    static final LocalTime LAST_DAILY_RUN = LocalTime.of(20, 5);
 
     private final RedisLockService redisLockService;
     private final ChannelReader channelReader;
@@ -88,10 +88,10 @@ public class TelegramDigestGenerationFacade {
     }
 
     /**
-     * 그날 마지막 회차(20:30)가 실패했는지(2026-10-31). 실패하면 그날 다이제스트가 13:30 버전에 멈추는데, 자정이 지나면
+     * 그날 마지막 회차(20:05)가 실패했는지(2026-10-31). 실패하면 그날 다이제스트가 13:30 버전에 멈추는데, 자정이 지나면
      * {@link #publishAll()}이 오늘 날짜만 다루므로 영영 갱신되지 않았다. "마지막 회차 전에 수집된 SELECTED 글 중
-     * 다이제스트 갱신 시각 이후의 글"이 있을 때만 true라, 20:30이 정상이었던 날은 Gemini 호출이 늘지 않는다.
-     * 20:30 이후에 수집된 글은 원래부터 그날 다이제스트에 들어가지 않으므로 기준에서 뺀다.
+     * 다이제스트 갱신 시각 이후의 글"이 있을 때만 true라, 20:05가 정상이었던 날은 Gemini 호출이 늘지 않는다.
+     * 20:05 이후에 수집된 글은 원래부터 그날 다이제스트에 들어가지 않으므로 기준에서 뺀다.
      */
     private boolean missedLastRun(Channel channel, LocalDate date) {
         LocalDateTime lastRunAt = date.atTime(LAST_DAILY_RUN);
