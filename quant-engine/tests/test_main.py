@@ -1,7 +1,9 @@
 from datetime import date, timedelta
 from unittest.mock import patch
 
+import pytest
 from fastapi.testclient import TestClient
+from youtube_transcript_api import IpBlocked, RequestBlocked
 
 from calculator.scorer import _grade
 from main import app
@@ -191,6 +193,13 @@ class TestTranscribe:
             assert body["available"] is False
             assert body["reason"] == "TranscriptsDisabled"
             assert body["content"] is None
+
+    @pytest.mark.parametrize("blocked", [RequestBlocked, IpBlocked])
+    def test_returns_429_when_youtube_blocks_this_ip(self, blocked):
+        with patch("main.fetch_transcript", side_effect=blocked("abc123")):
+            response = client.post("/transcribe", json={"video_id": "abc123"})
+
+            assert response.status_code == 429
 
 
 class TestSummarize:

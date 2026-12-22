@@ -5,6 +5,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.willThrow;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -19,6 +20,7 @@ import com.quantlime.videofeed.domain.ChannelFilterConfig;
 import com.quantlime.videofeed.domain.Platform;
 import com.quantlime.videofeed.domain.Video;
 import com.quantlime.videofeed.implement.TranscriptAppender;
+import com.quantlime.videofeed.implement.TranscriptFetchThrottle;
 import com.quantlime.videofeed.implement.TranscriptFetcher;
 import com.quantlime.videofeed.implement.VideoReader;
 import java.time.LocalDateTime;
@@ -47,13 +49,17 @@ class TranscriptProcessingServiceTest {
     @Mock
     private TranscriptAppender transcriptAppender;
 
+    @Mock
+    private TranscriptFetchThrottle transcriptFetchThrottle;
+
     private TranscriptProcessingService transcriptProcessingService;
 
     // 대상 선정·저장(service)과 외부 호출(implement)을 함께 검증한다 - 외부 클라이언트만 mock.
     @BeforeEach
     void setUpService() {
+        lenient().when(transcriptFetchThrottle.tryAcquire()).thenReturn(true);
         transcriptProcessingService = new TranscriptProcessingService(
-            videoReader, new TranscriptFetcher(pythonEngineClient), transcriptAppender, true);
+            videoReader, new TranscriptFetcher(pythonEngineClient, transcriptFetchThrottle), transcriptAppender, true);
     }
 
     private Video videoOf(Long id, String externalVideoId) {
@@ -97,6 +103,37 @@ class TranscriptProcessingServiceTest {
     }
 
     @Test
+    @DisplayName("[유튜브가 차단하면 차단을 표시하고, 실패로 세지 않고 예외도 던지지 않는다(재시도·DLT가 생기지 않는다)]")
+    void processVideo_blocked_marksBlockedWithoutFailure() {
+        // given
+        given(videoReader.findById(1L)).willReturn(Optional.of(videoOf(1L, "vid-1")));
+        given(pythonEngineClient.fetchTranscript(any()))
+            .willThrow(new ExternalApiException(PythonEngineErrorCode.TRANSCRIPT_BLOCKED));
+
+        // when
+        transcriptProcessingService.processVideo(1L);
+
+        // then
+        verify(transcriptFetchThrottle).markBlocked();
+        verifyNoInteractions(transcriptAppender);
+    }
+
+    @Test
+    @DisplayName("[차단 대기 중이면 유튜브에 요청하지 않고 영상 상태를 그대로 둔다]")
+    void processVideo_whileBlocked_doesNotRequest() {
+        // given
+        given(videoReader.findById(1L)).willReturn(Optional.of(videoOf(1L, "vid-1")));
+        given(transcriptFetchThrottle.tryAcquire()).willReturn(false);
+
+        // when
+        transcriptProcessingService.processVideo(1L);
+
+        // then
+        verifyNoInteractions(pythonEngineClient);
+        verifyNoInteractions(transcriptAppender);
+    }
+
+    @Test
     @DisplayName("[저장 시점에 재시도 경합으로 유니크 제약에 걸리면 FAILED로 덮어쓰지 않고 조용히 스킵한다]")
     void processVideo_persistRace_doesNotMarkFailed() {
         // given
@@ -136,7 +173,7 @@ class TranscriptProcessingServiceTest {
     void processVideo_fetchDisabled_isNoOpWithoutTouchingVideo() {
         // given
         TranscriptProcessingService disabled = new TranscriptProcessingService(
-            videoReader, new TranscriptFetcher(pythonEngineClient), transcriptAppender, false);
+            videoReader, new TranscriptFetcher(pythonEngineClient, transcriptFetchThrottle), transcriptAppender, false);
 
         // when
         disabled.processVideo(1L);

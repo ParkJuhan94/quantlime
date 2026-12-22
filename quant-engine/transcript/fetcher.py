@@ -13,7 +13,8 @@ youtube-transcript-api 1.x는 인스턴스 기반 API로 재설계됐다(0.x의
 올리지 않고 TranscriptResult(available=False)로 변환한다(가격 API가 시세
 없음을 404가 아니라 200+null로 응답하는 것과 동일한 컨벤션). 반면
 IP 차단(IpBlocked/RequestBlocked)이나 그 외 네트워크 오류는 호출부가
-재시도할 수 있어야 하므로 예외를 그대로 전파한다.
+구분해 처리해야 하므로 예외를 그대로 전파한다(차단은 main.py가 429로 바꿔
+Spring이 수집을 멈추고, 나머지는 재시도한다).
 
 2026-09-21 hang 장애 대응 - youtube_transcript_api가 내부적으로 쓰는
 requests.Session에는 기본 timeout이 없다. YouTube가 IP 차단 시 HTTP

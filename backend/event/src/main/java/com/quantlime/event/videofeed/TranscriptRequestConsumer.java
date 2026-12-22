@@ -20,6 +20,10 @@ import org.springframework.stereotype.Component;
  *
  * <p>{@code attempts="4"}(최초 1회 + 재시도 3회)는 기존 MAX_RETRY_COUNT=3을
  * 그대로 재현한 값. 지수 백오프 30s→90s→270s.
+ *
+ * <p>{@code max.poll.records=1}인 이유 - 유튜브 차단을 피하려고 요청마다 30초씩 띄우므로
+ * (TranscriptFetchThrottle), 밀린 영상 20편을 한 번에 받아 오면 다음 poll까지
+ * {@code max.poll.interval.ms}(5분)를 넘겨 리밸런싱되고 같은 영상을 다시 처리한다.
  */
 @Slf4j
 @Component
@@ -31,7 +35,8 @@ public class TranscriptRequestConsumer {
 
     @RetryableTopic(attempts = "4", backOff = @BackOff(delayString = RetryBackoff.DELAY_MS, multiplierString = RetryBackoff.MULTIPLIER,
         maxDelayString = RetryBackoff.MAX_DELAY_MS))
-    @KafkaListener(topics = VideoFeedTopics.VIDEO_SELECTED, groupId = "transcript-collector")
+    @KafkaListener(topics = VideoFeedTopics.VIDEO_SELECTED, groupId = "transcript-collector",
+        properties = "max.poll.records=1")
     public void onVideoSelected(VideoSelectedMessage message) {
         transcriptProcessingService.processVideo(message.videoId());
     }

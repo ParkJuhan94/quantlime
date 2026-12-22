@@ -214,7 +214,9 @@ public class PythonEngineClient {
                         .uri("/transcribe")
                         .body(request)
                         .retrieve()
-                        .body(TranscribeApiResponse.class));
+                        .body(TranscribeApiResponse.class),
+                HttpClientErrorException.TooManyRequests.class,
+                PythonEngineErrorCode.TRANSCRIPT_BLOCKED);
             recordOutcome(ENDPOINT_TRANSCRIBE, OUTCOME_SUCCESS, sample);
             return response;
         } catch (ExternalApiException e) {
