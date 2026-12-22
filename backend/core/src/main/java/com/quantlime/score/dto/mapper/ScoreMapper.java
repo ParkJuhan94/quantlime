@@ -10,6 +10,7 @@ import com.quantlime.score.domain.Quadrant;
 import com.quantlime.score.domain.Score;
 import com.quantlime.score.dto.response.ScoreRankingResponse;
 import com.quantlime.score.dto.response.ScoreResponse;
+import com.quantlime.score.dto.response.WatchlistStateResponse;
 import java.time.LocalDate;
 import lombok.NoArgsConstructor;
 import org.jspecify.annotations.Nullable;
@@ -88,6 +89,18 @@ public final class ScoreMapper {
             overseas,
             avgTradingValue,
             scoreChange
+        );
+    }
+
+    public static WatchlistStateResponse toWatchlistStateResponse(
+        String stockCode, String stockName, @Nullable Score latest, @Nullable Score previous) {
+        return new WatchlistStateResponse(
+            stockCode,
+            stockName,
+            latest != null ? latest.getTrendScore() : null,
+            latest != null ? latest.getMeanReversionScore() : null,
+            latest != null ? quadrantLabel(latest.getQuadrant()) : null,
+            previous != null ? quadrantLabel(previous.getQuadrant()) : null
         );
     }
 

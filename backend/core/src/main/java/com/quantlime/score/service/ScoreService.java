@@ -15,6 +15,7 @@ import com.quantlime.score.domain.Score;
 import com.quantlime.score.dto.mapper.ScoreMapper;
 import com.quantlime.score.dto.response.ScoreRankingResponse;
 import com.quantlime.score.dto.response.ScoreResponse;
+import com.quantlime.score.dto.response.WatchlistStateResponse;
 import com.quantlime.score.exception.ScoreErrorCode;
 import com.quantlime.score.implement.ScoreAppender;
 import com.quantlime.score.implement.ScoreEngineProcessor;
@@ -242,6 +243,40 @@ public class ScoreService {
                     avgTradingValueByCode.get(score.getStockCode()));
             })
             .toList();
+    }
+
+    /**
+     * 홈 "내 관심종목" 카드용 - 관심종목마다 최신 스코어의 사분면과 직전 산출일의 사분면을 돌려준다.
+     * 랭킹과 달리 스코어가 아직 없는 종목도 목록에 남긴다. 순서는 관심종목 조회 순서 그대로다.
+     */
+    @Transactional(readOnly = true)
+    public List<WatchlistStateResponse> getWatchlistStates(Long userId, String scope) {
+        List<Stock> stocks = watchlistReader.findAllWithStockByUserId(userId).stream()
+            .map(Watchlist::getStock)
+            .filter(stock -> matchesScope(stock.getMarketType(), scope))
+            .toList();
+        List<Score> latestScores = scoreReader.findLatestScores(stocks.stream().map(Stock::getStockCode).toList());
+        Map<String, Score> latestByCode = latestScores.stream()
+            .collect(Collectors.toMap(Score::getStockCode, Function.identity(), (a, b) -> a));
+        Map<String, Score> previousByCode = findPreviousScores(latestScores);
+
+        return stocks.stream()
+            .map(stock -> ScoreMapper.toWatchlistStateResponse(
+                stock.getStockCode(), stock.getDisplayName(),
+                latestByCode.get(stock.getStockCode()), previousByCode.get(stock.getStockCode())))
+            .toList();
+    }
+
+    // 종목군마다 최신 산출일이 다를 수 있어(국내는 당일, 해외는 전 미국 거래일) 산출일별로 묶어 그 전날 이전의
+    // 최신 행을 찾는다 - 사분면 변화 알림(QuadrantChangeAlertService)과 같은 "직전" 기준이다.
+    private Map<String, Score> findPreviousScores(List<Score> latestScores) {
+        return latestScores.stream()
+            .collect(Collectors.groupingBy(Score::getScoreDate,
+                Collectors.mapping(Score::getStockCode, Collectors.toList())))
+            .entrySet().stream()
+            .flatMap(entry -> scoreReader
+                .findLatestScoresOnOrBefore(entry.getValue(), entry.getKey().minusDays(1)).stream())
+            .collect(Collectors.toMap(Score::getStockCode, Function.identity(), (a, b) -> a));
     }
 
     // "실시간 랭킹" 스코어 탭의 "전체" 토글 - 관심종목 여부와 무관하게 전

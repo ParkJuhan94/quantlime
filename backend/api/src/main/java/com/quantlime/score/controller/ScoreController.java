@@ -1,10 +1,12 @@
 package com.quantlime.score.controller;
 
+import com.quantlime.auth.resolver.LoginUser;
 import com.quantlime.auth.resolver.OptionalLoginUser;
 import com.quantlime.common.exception.ForbiddenException;
 import com.quantlime.market.domain.RankingPeriod;
 import com.quantlime.score.dto.response.ScoreRankingResponse;
 import com.quantlime.score.dto.response.ScoreResponse;
+import com.quantlime.score.dto.response.WatchlistStateResponse;
 import com.quantlime.score.service.ScoreService;
 import com.quantlime.subscription.exception.SubscriptionErrorCode;
 import com.quantlime.subscription.service.SubscriptionService;
@@ -75,6 +77,22 @@ public class ScoreController {
         return ResponseEntity.ok(request.isUserInRole("ADMIN")
             ? ranking
             : ranking.stream().map(ScoreRankingResponse::withoutMarketData).toList());
+    }
+
+    @GetMapping("/dashboard/watchlist-states")
+    @Operation(
+        summary = "관심종목 사분면 상태 조회(로그인 + 구독자 전용)",
+        description = "관심종목마다 최신 스코어의 사분면(quadrant)과 직전 산출일의 사분면(previousQuadrant)을 관심종목 "
+            + "순서대로 돌려준다. 스코어가 없는 종목은 점수·사분면이 null. scope=domestic|overseas로 시장을 좁힌다. "
+            + "비로그인은 401, 구독중(status=ACTIVE)이 아니면 403(SUB_006)."
+    )
+    @ApiResponse(useReturnTypeSchema = true)
+    public ResponseEntity<List<WatchlistStateResponse>> getWatchlistStates(
+        @RequestParam(defaultValue = "all")
+        @Pattern(regexp = "all|domestic|overseas", message = "scope는 all, domestic, overseas 중 하나여야 합니다.") String scope,
+        @LoginUser Long userId) {
+        requirePremium(userId);
+        return ResponseEntity.ok(scoreService.getWatchlistStates(userId, scope));
     }
 
     private List<ScoreRankingResponse> findRanking(

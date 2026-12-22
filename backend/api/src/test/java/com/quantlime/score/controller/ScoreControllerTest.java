@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.quantlime.auth.jwt.JwtTokenProvider;
 import com.quantlime.market.domain.RankingPeriod;
 import com.quantlime.score.dto.response.ScoreRankingResponse;
+import com.quantlime.score.dto.response.WatchlistStateResponse;
 import com.quantlime.subscription.SubscriptionFixture;
 import com.quantlime.subscription.SubscriptionPlanFixture;
 import com.quantlime.subscription.domain.SubscriptionPlan;
@@ -111,6 +112,25 @@ class ScoreControllerTest extends MockedServicesApiTestSupport {
             .andExpect(status().isBadRequest());
         mockMvc.perform(get("/api/dashboard/scores").header("Authorization", subscriberAuth).param("scope", "asia"))
             .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @DisplayName("[관심종목 상태는 로그인한 구독자에게만 준다(비로그인 401, 비구독 403)]")
+    void watchlistStates_requiresLoginAndSubscription() throws Exception {
+        // given
+        given(scoreService.getWatchlistStates(subscriber.getId(), "domestic"))
+            .willReturn(List.of(new WatchlistStateResponse("005930", "삼성전자", 63.5, 49.5,
+                "추세 연장·과열", "낙폭과대·위험")));
+
+        // when & then
+        mockMvc.perform(get("/api/dashboard/watchlist-states")).andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/dashboard/watchlist-states").header("Authorization", freeAuth))
+            .andExpect(status().isForbidden())
+            .andExpect(jsonPath("$.code").value("SUB_006"));
+        mockMvc.perform(get("/api/dashboard/watchlist-states").header("Authorization", subscriberAuth)
+                .param("scope", "domestic"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$[0].previousQuadrant").value("낙폭과대·위험"));
     }
 
     @Test
