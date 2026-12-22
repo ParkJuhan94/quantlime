@@ -14,9 +14,12 @@ import com.querydsl.core.types.dsl.Expressions;
 import com.querydsl.jpa.impl.JPAQuery;
 import com.querydsl.jpa.impl.JPAQueryFactory;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Repository;
@@ -24,6 +27,9 @@ import org.springframework.stereotype.Repository;
 @Repository
 @RequiredArgsConstructor
 public class ScoreQueryRepositoryImpl implements ScoreQueryRepository {
+
+    // 연휴가 겹쳐도 직전 거래일이 들어오는 기간. 넓히면 훑는 행이 늘고, 좁혀서 빠진 종목은 다시 찾으므로 결과는 같다.
+    private static final int RECENT_SCORE_WINDOW_DAYS = 14;
 
     private final JPAQueryFactory queryFactory;
 
@@ -126,10 +132,11 @@ public class ScoreQueryRepositoryImpl implements ScoreQueryRepository {
      * 비용이 있었다.
      */
     private BooleanExpression latestScoreDateTuple(QScore latest, List<String> stockCodes) {
-        return latestScoreDateTuple(latest, stockCodes, null);
+        return latestScoreDateTuple(latest, stockCodes, null, null);
     }
 
-    private BooleanExpression latestScoreDateTuple(QScore latest, List<String> stockCodes, @Nullable LocalDate onOrBefore) {
+    private BooleanExpression latestScoreDateTuple(QScore latest, List<String> stockCodes,
+                                                   @Nullable LocalDate from, @Nullable LocalDate onOrBefore) {
         JPAQuery<Tuple> latestDates = queryFactory
             .select(latest.stockCode, latest.scoreDate.max())
             .from(latest)
@@ -137,24 +144,46 @@ public class ScoreQueryRepositoryImpl implements ScoreQueryRepository {
         if (stockCodes != null) {
             latestDates.where(latest.stockCode.in(stockCodes));
         }
+        if (from != null) {
+            latestDates.where(latest.scoreDate.goe(from));
+        }
         if (onOrBefore != null) {
             latestDates.where(latest.scoreDate.loe(onOrBefore));
         }
         return Expressions.list(QScore.score.stockCode, QScore.score.scoreDate).in(latestDates);
     }
 
+    /**
+     * 기준일 직전 {@value #RECENT_SCORE_WINDOW_DAYS}일에서 먼저 찾고, 거기에 없는 종목(거래정지 등)만 기간 제한 없이
+     * 다시 찾는다. 처음부터 제한 없이 찾으면 종목마다 과거 행을 전부 모으고 바깥 조회도 테이블 전체를 훑는다
+     * (2026-12-23 운영 해외 3,887종목: 안쪽 집계 5.2초, 바깥 전체 스캔 186만 행).
+     */
     @Override
-    public List<Score> findLatestScoresOnOrBefore(List<String> stockCodes, @Nullable LocalDate date) {
+    public List<Score> findLatestScoresOnOrBefore(List<String> stockCodes, LocalDate date) {
         if (stockCodes.isEmpty()) {
             return List.of();
         }
+        List<Score> recent = fetchLatestScores(stockCodes, date.minusDays(RECENT_SCORE_WINDOW_DAYS), date);
+        Set<String> found = recent.stream().map(Score::getStockCode).collect(Collectors.toSet());
+        List<String> missing = stockCodes.stream().filter(stockCode -> !found.contains(stockCode)).toList();
+        if (missing.isEmpty()) {
+            return recent;
+        }
+        List<Score> result = new ArrayList<>(recent);
+        result.addAll(fetchLatestScores(missing, null, date));
+        return result;
+    }
+
+    private List<Score> fetchLatestScores(List<String> stockCodes, @Nullable LocalDate from, LocalDate date) {
         QScore score = QScore.score;
         QScore latest = new QScore("latest");
         return queryFactory
             .selectFrom(score)
             .where(
                 score.stockCode.in(stockCodes),
-                latestScoreDateTuple(latest, stockCodes, date))
+                from == null ? null : score.scoreDate.goe(from),
+                score.scoreDate.loe(date),
+                latestScoreDateTuple(latest, stockCodes, from, date))
             .fetch();
     }
 
