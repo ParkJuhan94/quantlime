@@ -8,6 +8,7 @@ import {
   nearestPoint,
   placeLabels,
   placePoints,
+  type LabelSide,
   type MapSize,
   type PlacedPoint,
 } from '../../utils/signalMap'
@@ -22,6 +23,16 @@ const CORNERS: Record<string, { box: string; text: string }> = {
   '추세 연장·과열': { box: 'right-0 bottom-0', text: 'items-end justify-end text-right' },
   '낙폭과대·위험': { box: 'left-0 top-0', text: 'items-start justify-start text-left' },
   '하락추세 반등실패': { box: 'left-0 bottom-0', text: 'items-start justify-end text-left' },
+}
+
+// 관심종목 이름이 점에서 10px 떨어져 놓이는 자리.
+const LABEL_POSITIONS: Record<LabelSide, string> = {
+  right: 'translate-x-2.5 -translate-y-1/2',
+  left: '-translate-x-[calc(100%+10px)] -translate-y-1/2',
+  topRight: '-translate-y-[calc(100%+10px)]',
+  topLeft: '-translate-x-full -translate-y-[calc(100%+10px)]',
+  bottomRight: 'translate-y-2.5',
+  bottomLeft: '-translate-x-full translate-y-2.5',
 }
 
 /**
@@ -91,11 +102,8 @@ export function SignalMapPlot({
     return [...watchlistCodes].flatMap((code) => byCode.get(code) ?? [])
   }, [points, watchlistCodes])
   const labelSides = useMemo(
-    () =>
-      new Map(
-        compact ? [] : placeLabels(markers, size.width, MAX_LABELS).map(({ code, side }) => [code, side] as const),
-      ),
-    [markers, size.width, compact],
+    () => new Map(compact ? [] : placeLabels(markers, size, MAX_LABELS).map(({ code, side }) => [code, side] as const)),
+    [markers, size, compact],
   )
 
   function handlePointerMove(event: PointerEvent<HTMLDivElement>) {
@@ -112,15 +120,31 @@ export function SignalMapPlot({
       className="relative h-[300px] overflow-hidden rounded-xl bg-gray-50 @2xl:h-[340px]"
     >
       {selectedQuadrant && (
-        <div
-          className={`absolute h-1/2 w-1/2 rounded-xl border border-gray-900 bg-white ${CORNERS[selectedQuadrant].box}`}
-        />
+        <div className={`absolute h-1/2 w-1/2 rounded-xl bg-white ${CORNERS[selectedQuadrant].box}`} />
       )}
       <div className="absolute left-1/2 top-0 h-full w-px bg-gray-300" />
       <div className="absolute left-0 top-1/2 h-px w-full bg-gray-300" />
       <canvas ref={canvasRef} aria-hidden="true" className="absolute inset-0 h-full w-full" />
 
       <div aria-hidden="true">
+        {markers.map((marker) => {
+          const side = labelSides.get(marker.code)
+          return (
+            side && (
+              <span
+                key={marker.code}
+                className={`absolute whitespace-nowrap rounded-md bg-white/90 px-1.5 text-xs font-semibold leading-5 text-gray-900 ${LABEL_POSITIONS[side]}`}
+                style={{ left: marker.x, top: marker.y }}
+              >
+                {marker.name}
+              </span>
+            )
+          )
+        })}
+        {/* 가운데 선과 이름표가 선택 테두리를 끊지 않게 그 위에 그린다. */}
+        {selectedQuadrant && (
+          <div className={`absolute h-1/2 w-1/2 rounded-xl border border-gray-900 ${CORNERS[selectedQuadrant].box}`} />
+        )}
         {markers.map((marker) => (
           <span
             key={marker.code}
@@ -128,23 +152,6 @@ export function SignalMapPlot({
             style={{ left: marker.x, top: marker.y }}
           />
         ))}
-        {markers.map((marker) => {
-          const side = labelSides.get(marker.code)
-          return (
-            side && (
-              <span
-                key={marker.code}
-                className="absolute -translate-y-1/2 whitespace-nowrap rounded-md bg-white/90 px-1.5 text-xs font-semibold leading-5 text-gray-900"
-                style={{
-                  top: marker.y,
-                  ...(side === 'right' ? { left: marker.x + 10 } : { right: size.width - marker.x + 10 }),
-                }}
-              >
-                {marker.name}
-              </span>
-            )
-          )
-        })}
       </div>
 
       {quadrants.map(({ quadrant, count, change }) => (
