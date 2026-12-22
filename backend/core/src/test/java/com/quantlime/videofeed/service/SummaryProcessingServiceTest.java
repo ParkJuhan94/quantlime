@@ -109,6 +109,23 @@ class SummaryProcessingServiceTest {
     }
 
     @Test
+    @DisplayName("[Gemini 일일 예산이 소진돼 호출하지 않았으면 실패로 세지 않고 예외도 던지지 않는다]")
+    void processVideo_dailyQuotaExceeded_leavesVideoUntouched() {
+        // given
+        Video video = videoOf(1L, "제목1");
+        given(videoReader.findByIdWithChannel(1L)).willReturn(Optional.of(video));
+        given(transcriptReader.findByVideo(video)).willReturn(Optional.of(transcriptOf(video, "자막 내용")));
+        given(pythonEngineClient.summarize(any()))
+            .willThrow(new ExternalApiException(PythonEngineErrorCode.SUMMARY_DAILY_QUOTA_EXCEEDED));
+
+        // when
+        summaryProcessingService.processVideo(1L);
+
+        // then: 재시도 횟수를 쓰면 다음 날 재발행 대상에서 빠진다
+        verifyNoInteractions(summaryAppender);
+    }
+
+    @Test
     @DisplayName("[저장 시점에 재시도 경합으로 유니크 제약에 걸리면 FAILED로 덮어쓰지 않고 조용히 스킵한다]")
     void processVideo_persistRace_doesNotMarkFailed() {
         // given
