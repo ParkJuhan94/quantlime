@@ -7,6 +7,7 @@ import {
   useMarketIndicesQuery,
 } from '../../hooks/queries/useMarketIndices'
 import { formatChangeRate, formatPrice } from '../../utils/priceFormat'
+import { InfoPopover } from '../common/InfoPopover'
 import type { IndexQuote, WorldIndexCode } from '../../types/market'
 
 export function formatRate(rate: number | null): string {
@@ -110,33 +111,6 @@ function MiniChart({ prices, isUp, live }: { prices: number[]; isUp: boolean | n
   )
 }
 
-// 카드 라벨 옆에 붙는 작은 정보 아이콘 - 비트코인("차트가 24시간
-// 기준"이라는 설명)·SOXX("지수가 아니라 ETF") 처럼 라벨만으론 오해하기
-// 쉬운 카드에 짧은 설명을 달아준다(ScoreSummaryRow의 정보 아이콘과
-// 동일한 시각 언어, 2026-07-16).
-function InfoTooltip({ text }: { text: string }) {
-  return (
-    <span className="group relative inline-flex shrink-0">
-      <svg
-        width="12"
-        height="12"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        className="cursor-help text-gray-300 transition hover:text-gray-400"
-      >
-        <circle cx="12" cy="12" r="9" />
-        <path d="M12 11v5.5" strokeLinecap="round" />
-        <circle cx="12" cy="8" r="0.75" fill="currentColor" stroke="none" />
-      </svg>
-      <span className="invisible absolute left-0 top-5 z-20 w-40 rounded-lg border border-gray-100 bg-white p-2 text-[10px] leading-relaxed text-gray-600 opacity-0 shadow-lg transition group-hover:visible group-hover:opacity-100">
-        {text}
-      </span>
-    </span>
-  )
-}
-
 function IndexCard({
   label,
   tooltip,
@@ -175,7 +149,12 @@ function IndexCard({
       <div className="min-w-0">
         <div className="flex items-center gap-1">
           <span className="truncate text-xs font-semibold text-gray-900">{label}</span>
-          {tooltip && <InfoTooltip text={tooltip} />}
+          {/* 카드 전체가 상세로 가는 버튼이라, 설명을 누를 때 이동하지 않게 막는다. */}
+          {tooltip && (
+            <span className="-my-1 inline-flex shrink-0" onClick={(event) => event.stopPropagation()}>
+              <InfoPopover label={label}>{tooltip}</InfoPopover>
+            </span>
+          )}
         </div>
         {/* 지수 수치도 등락 방향에 따라 색을 입힌다(2026-07-30 요청 - 예전엔
             배경만 물들이고 값 자체는 항상 무채색이었음). */}
