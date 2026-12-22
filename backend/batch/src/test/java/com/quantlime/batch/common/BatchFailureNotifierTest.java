@@ -88,6 +88,14 @@ class BatchFailureNotifierTest {
     }
 
     @Test
+    @DisplayName("[결과가 빈 실행은 제목이 '배치 경고'이고 사유만 담으며 restart 안내는 붙이지 않는다]")
+    void notifyEmptyResult_hasNoRestartGuide() {
+        notifier.notifyEmptyResult(execution(BatchStatus.COMPLETED, BatchStatus.COMPLETED), "저장 0행");
+
+        verify(slackWebhookClient).sendOpsMessage("[배치 경고] backtestWeeklyJob (executionId=9)\n- 저장 0행");
+    }
+
+    @Test
     @DisplayName("[Slack 전송이 예외를 던져도 알림 호출은 예외를 전파하지 않는다]")
     void sendFailure_isSwallowed() {
         doThrow(new IllegalStateException("slack down")).when(slackWebhookClient).sendOpsMessage(anyString());

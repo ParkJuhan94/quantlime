@@ -52,6 +52,18 @@ class StockFlowScoreRepositoryTest extends DataJpaTestSupport {
     }
 
     @Test
+    @DisplayName("[구간 행 수는 양 끝 거래일을 포함해 전 종목을 세고 구간 밖은 세지 않는다]")
+    void countByTradeDateBetween_isInclusive() {
+        repository.saveAndFlush(StockFlowScore.of(CODE, LocalDate.of(2026, 12, 3), 40.0, null, null, null, null));
+        repository.saveAndFlush(StockFlowScore.of(CODE, LocalDate.of(2026, 12, 4), 40.0, null, null, null, null));
+        repository.saveAndFlush(StockFlowScore.of("000660", LocalDate.of(2026, 12, 5), 60.0, null, null, null, null));
+
+        assertThat(repository.countByTradeDateBetween(LocalDate.of(2026, 12, 4), LocalDate.of(2026, 12, 5)))
+            .isEqualTo(2);
+        assertThat(repository.countByTradeDateBetween(LocalDate.of(2026, 12, 6), LocalDate.of(2026, 12, 7))).isZero();
+    }
+
+    @Test
     @DisplayName("[같은 종목·거래일을 중복 저장하면 유니크 제약으로 거부된다]")
     void save_duplicateStockAndDate_isRejected() {
         repository.saveAndFlush(StockFlowScore.of(CODE, LocalDate.of(2026, 12, 5), 40.0, null, null, null, null));

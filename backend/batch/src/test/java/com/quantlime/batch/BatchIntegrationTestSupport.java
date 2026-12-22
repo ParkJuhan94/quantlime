@@ -2,6 +2,7 @@ package com.quantlime.batch;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
 
 import com.quantlime.backtest.implement.BacktestReader;
@@ -128,6 +129,12 @@ public abstract class BatchIntegrationTestSupport {
     void stubFollowUpRefreshCompletes() {
         given(marketDataRefreshService.refreshAllExclusively()).willReturn(Optional.of(
             new RefreshResult(new GroupResult(0, 0, 0, true), new GroupResult(0, 0, 0, true))));
+    }
+
+    /** 수급 점수 Job은 저장된 행이 0이면 Slack 경고를 보낸다 - 같은 이유로 기본은 저장된 행이 있는 것으로 둔다. */
+    @BeforeEach
+    void stubFlowScoreRowsExist() {
+        given(flowScoreService.countCalculatedBetween(any(), any())).willReturn(1L);
     }
 
     /**

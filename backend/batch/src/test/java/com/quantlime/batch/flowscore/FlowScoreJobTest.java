@@ -1,12 +1,16 @@
 package com.quantlime.batch.flowscore;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
@@ -19,6 +23,7 @@ import com.quantlime.stock.domain.MarketType;
 import com.quantlime.stock.domain.Stock;
 import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
 import io.github.resilience4j.circuitbreaker.CircuitBreaker;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -97,6 +102,35 @@ class FlowScoreJobTest extends BatchIntegrationTestSupport {
         assertThat(restarted.status()).isEqualTo("COMPLETED");
         // 첫 실행: 청크1 성공 + 청크2 실패, restart: 청크2만 다시 = 총 3회
         assertThat(calls[0]).isEqualTo(3);
+    }
+
+    @Test
+    @DisplayName("[COMPLETED인데 구간에 저장된 행이 0이면 Slack으로 경고하고 종료 설명에 0행을 남긴다]")
+    void completedWithZeroRows_warnsAndRecordsCount() {
+        stubListedStocks(3, 0);
+        given(flowScoreService.countCalculatedBetween(FROM, TO)).willReturn(0L);
+
+        long executionId = launchService.launchFlowScore(FROM, TO);
+        assertThat(runToEnd(executionId).status()).isEqualTo("COMPLETED");
+
+        // 결과 확인은 종료 시각이 저장된 뒤 afterJob에서 돌아 잠시 기다린다
+        await().atMost(Duration.ofSeconds(10)).untilAsserted(() ->
+            assertThat(launchService.getExecution(executionId).exitDescription()).contains("저장된 수급 점수 0행"));
+        verify(slackWebhookClient).sendOpsMessage(contains("[배치 경고] flowScoreJob"));
+    }
+
+    @Test
+    @DisplayName("[저장된 행이 있으면 종료 설명에 행 수만 남기고 경고하지 않는다]")
+    void completedWithRows_recordsCountWithoutWarning() {
+        stubListedStocks(3, 0);
+        given(flowScoreService.countCalculatedBetween(FROM, TO)).willReturn(6L);
+
+        long executionId = launchService.launchFlowScore(FROM, TO);
+        runToEnd(executionId);
+
+        await().atMost(Duration.ofSeconds(10)).untilAsserted(() ->
+            assertThat(launchService.getExecution(executionId).exitDescription()).contains("저장된 수급 점수 6행"));
+        verify(slackWebhookClient, never()).sendOpsMessage(anyString());
     }
 
     private void stubListedStocks(int domesticCount, int overseasCount) {
