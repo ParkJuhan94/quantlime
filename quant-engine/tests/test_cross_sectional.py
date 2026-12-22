@@ -4,6 +4,7 @@ import pytest
 
 from calculator.cross_sectional import (
     MIN_STOCKS_PER_DATE,
+    NULL_SHIFT_BUFFER_DAYS,
     _bootstrap_daily_ic,
     _circular_shift_panel,
     _cross_sectional_buckets,
@@ -151,41 +152,74 @@ class TestCrossSectionalBuckets:
         assert _cross_sectional_buckets(pd.DataFrame(columns=["date", "score", "excess_return", "stock_code"])) == []
 
 
+def _shift_panel(n: int, codes: tuple[str, ...] = ("a", "b")) -> pd.DataFrame:
+    """점수 = 그 행의 위치라서, 회전 뒤 점수만 보면 며칠 떨어진 점수인지 알 수 있다."""
+    dates = pd.date_range("2026-01-01", periods=n, freq="B").strftime("%Y-%m-%d")
+    return pd.concat(
+        [
+            pd.DataFrame({"date": dates, "score": np.arange(n, dtype=float), "excess_return": 0.0, "stock_code": code})
+            for code in codes
+        ],
+        ignore_index=True,
+    )
+
+
 class TestCircularShiftPanel:
     def test_preserves_score_multiset_per_stock(self):
-        panel = pd.DataFrame(
-            {
-                "date": ["2026-01-01", "2026-01-02", "2026-01-03"] * 2,
-                "score": [10.0, 20.0, 30.0, 100.0, 200.0, 300.0],
-                "excess_return": [0.01, 0.02, 0.03, 0.04, 0.05, 0.06],
-                "stock_code": ["a", "a", "a", "b", "b", "b"],
-            }
-        )
-        rng = np.random.default_rng(0)
+        panel = _shift_panel(200)
 
-        shifted = _circular_shift_panel(panel, rng)
+        shifted = _circular_shift_panel(panel, np.random.default_rng(0), horizon=5)
 
         for code in ["a", "b"]:
             original = sorted(panel[panel["stock_code"] == code]["score"])
             after = sorted(shifted[shifted["stock_code"] == code]["score"])
             assert original == after
 
-    def test_actually_changes_alignment_with_high_probability(self):
-        # given: 회전 오프셋이 1..n-1 범위라 n>=2면 최소 한 번은 원본과
-        # 달라야 한다(순열 정체성 방지)
-        panel = pd.DataFrame(
-            {
-                "date": [f"2026-01-{d:02d}" for d in range(1, 11)],
-                "score": list(range(10)),
-                "excess_return": [i * 0.001 for i in range(10)],
-                "stock_code": ["a"] * 10,
-            }
-        )
+    @pytest.mark.parametrize("horizon", [5, 20, 60])
+    def test_never_assigns_scores_near_the_return_window(self, horizon):
+        # given: 수익 구간은 T+1 ~ T+1+horizon. 그 안이나 직후의 점수가 붙으면
+        # 널 분포가 평균회귀에 유리하게 치우친다
+        n = 200
+        panel = _shift_panel(n)
         rng = np.random.default_rng(0)
 
-        shifted = _circular_shift_panel(panel, rng)
+        for _ in range(200):
+            shifted = _circular_shift_panel(panel, rng, horizon=horizon)
+            distance = shifted["score"].to_numpy() - np.tile(np.arange(n), 2)
+            assert (distance[distance > 0] >= 1 + horizon + NULL_SHIFT_BUFFER_DAYS).all()
+            assert (distance[distance <= 0] <= -NULL_SHIFT_BUFFER_DAYS).all()
 
-        assert not (shifted.sort_values("date")["score"].to_numpy() == panel["score"].to_numpy()).all()
+    def test_drops_stocks_too_short_to_shift_cleanly(self):
+        horizon = 20
+        shortest = NULL_SHIFT_BUFFER_DAYS * 2 + 1 + horizon
+        panel = pd.concat([_shift_panel(shortest, ("ok",)), _shift_panel(shortest - 1, ("short",))])
+
+        shifted = _circular_shift_panel(panel, np.random.default_rng(0), horizon=horizon)
+
+        assert set(shifted["stock_code"]) == {"ok"}
+
+
+class TestNullDistributionIsUnbiased:
+    def test_null_is_centered_when_score_only_reflects_past_returns(self):
+        # given: 가격은 순수 랜덤워크(예측 가능성 없음), 점수는 최근 20일
+        # 하락폭(평균회귀형). 우연의 분포는 0 근처여야 하는데, 미래 점수가
+        # 섞이면 뚜렷한 음수로 밀린다
+        rng = np.random.default_rng(7)
+        n, horizon = 300, 20
+        dates = pd.date_range("2025-01-01", periods=n, freq="B").strftime("%Y-%m-%d")
+        frames = []
+        for i in range(40):
+            close = pd.Series(np.exp(np.cumsum(rng.normal(0, 0.02, size=n))))
+            score = -(close / close.shift(20) - 1)
+            excess = close.shift(-1 - horizon) / close.shift(-1) - 1
+            frames.append(pd.DataFrame({"date": dates, "score": score, "excess_return": excess, "stock_code": f"s{i}"}))
+        panel = pd.concat(frames, ignore_index=True).dropna()
+
+        null_means = [
+            _daily_cross_sectional_ic(_circular_shift_panel(panel, rng, horizon=horizon)).mean() for _ in range(20)
+        ]
+
+        assert abs(np.mean(null_means)) < 0.02
 
 
 class TestRunCrossSectionalBacktest:

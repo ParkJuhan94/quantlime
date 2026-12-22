@@ -24,6 +24,14 @@
 때, 실제 관측 IC가 이 "우연/기계적 편향만으로 나올 수 있는" 분포 밖에
 있는지 확인할 수 있다 - 분포 안에 있으면 관측 IC는 진짜 예측력의 증거가
 아니다.
+
+**회전 오프셋에서 수익 구간의 미래 점수를 뺀다(2026-12-22)**: 이전엔 오프셋을
+1..n-1에서 뽑아, 일부 행에 수익률을 재는 구간 안(또는 직후)의 점수가 붙었다.
+주가가 오른 뒤의 점수는 기계적으로 추세추종이 높고 평균회귀가 낮아서, 널
+분포 전체가 추세추종은 위로, 평균회귀는 아래로 밀렸다(실측 - 점수를 미래로
+20일 옮기면 IC가 추세추종 +0.6, 평균회귀 -0.7). 그 결과 평균회귀는 IC가
+음수여도 "널 상단 초과"로, 추세추종은 "널 하단 미만"으로 판정됐다. 이 수정
+이전에 저장된 널 판정은 근거로 쓰지 말 것.
 """
 
 from __future__ import annotations
@@ -42,12 +50,17 @@ from calculator.backtest import (
     _excess_returns_for_horizon,
     _prepare_backtest_frame,
 )
+from calculator.indicators import MACD_SIGNAL, MACD_SLOW
 
 # 이 미만이면 그날의 횡단면 순위상관 자체가 몇 종목만으로 결정돼 불안정하다
 # (BACKTEST_METHODOLOGY_REVIEW.md 기준).
 MIN_STOCKS_PER_DATE = 20
 DATE_BLOCK_SIZE = 20  # 날짜 블록 부트스트랩 크기(거래일 기준 약 한 달)
 NULL_TEST_REPEATS = 200
+# 점수는 과거 가격으로 만들어지므로 수익 구간이 끝난 뒤에도 한동안 그 구간의
+# 가격 변동을 담고 있다. 널 테스트에서 실제 점수·수익 구간과 최소한 이만큼
+# 떨어뜨린다 - 점수의 단기 성분 중 가장 긴 MACD 시그널(26+9일)을 기준으로 했다.
+NULL_SHIFT_BUFFER_DAYS = MACD_SLOW + MACD_SIGNAL
 
 
 @dataclass
@@ -185,19 +198,27 @@ def _cross_sectional_buckets(panel: pd.DataFrame) -> list[BucketStat]:
     return result
 
 
-def _circular_shift_panel(panel: pd.DataFrame, rng: np.random.Generator) -> pd.DataFrame:
+def _circular_shift_panel(panel: pd.DataFrame, rng: np.random.Generator, horizon: int) -> pd.DataFrame:
     """종목별로 스코어 시계열을 무작위 오프셋만큼 순환이동한다(널 테스트용).
     각 종목의 스코어 자기상관·분포, 초과수익률 시계열은 그대로 보존하고
     "그 날짜의 진짜 스코어"만 다른 날의 스코어로 바꿔치기한다.
+
+    오프셋이 o면 뒤쪽 행은 o일 전 점수를, 앞쪽 o개 행은 (n - o)일 뒤의 미래
+    점수를 받는다. 미래 점수가 수익 구간(T+1 ~ T+1+horizon)과 겹치면 널이
+    기계적으로 치우치므로 두 거리를 모두 제한한다(모듈 docstring 참고).
+    이력이 짧아 그런 오프셋이 없는 종목은 널 패널에서 뺀다.
     """
+    min_offset = NULL_SHIFT_BUFFER_DAYS
+    min_future_distance = 1 + horizon + NULL_SHIFT_BUFFER_DAYS
 
     def _shift(group: pd.DataFrame) -> pd.DataFrame:
         n = len(group)
+        max_offset = n - min_future_distance
+        if max_offset < min_offset:
+            return group.iloc[0:0].assign(stock_code=group.name)
         shifted = group.sort_values("date").copy()
         shifted["stock_code"] = group.name
-        if n < 2:
-            return shifted
-        offset = int(rng.integers(1, n))
+        offset = int(rng.integers(min_offset, max_offset + 1))
         shifted["score"] = np.roll(shifted["score"].to_numpy(), offset)
         return shifted
 
@@ -228,7 +249,7 @@ def _horizon_stat(
     if null_test and mean_ic is not None:
         null_ics: list[float] = []
         for _ in range(null_repeats):
-            shuffled_daily_ic = _daily_cross_sectional_ic(_circular_shift_panel(panel, rng))
+            shuffled_daily_ic = _daily_cross_sectional_ic(_circular_shift_panel(panel, rng, horizon))
             if len(shuffled_daily_ic) > 0:
                 null_ics.append(float(shuffled_daily_ic.mean()))
         if null_ics:
