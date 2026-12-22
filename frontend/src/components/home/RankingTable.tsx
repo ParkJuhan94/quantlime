@@ -23,6 +23,10 @@ import { WatchButton } from './WatchButton'
 
 interface RankingTableProps {
   scope: Scope
+  sortKey: SortKey
+  onSortKeyChange: (sortKey: SortKey) => void
+  quadrantFilter: string | null
+  onQuadrantFilterChange: (quadrant: string | null) => void
   watchlistCodes: Set<string>
   onToggleWatch: (stockCode: string) => void
 }
@@ -201,13 +205,19 @@ function RankingRow({
   )
 }
 
-export function RankingTable({ scope, watchlistCodes, onToggleWatch }: RankingTableProps) {
+export function RankingTable({
+  scope,
+  sortKey: storedSortKey,
+  onSortKeyChange,
+  quadrantFilter,
+  onQuadrantFilterChange,
+  watchlistCodes,
+  onToggleWatch,
+}: RankingTableProps) {
   // 마지막으로 고른 필터를 기억해뒀다가 다음 방문에도 그대로 유지한다
   // (2026-07-16, 새로고침마다 초기화되는 게 불편하다는 피드백).
-  const [storedSortKey, setSortKeyState] = useState<SortKey>(() => rankingFilterStorage.read().sortKey)
   const [period, setPeriodState] = useState<Period>(() => rankingFilterStorage.read().period)
   const [scoreSort, setScoreSortState] = useState<ScoreSort>(() => rankingFilterStorage.read().scoreSort)
-  const [quadrantFilter, setQuadrantFilter] = useState<string | null>(null)
   const [watchlistOnly, setWatchlistOnlyState] = useState<boolean>(() => rankingFilterStorage.read().watchlistOnly)
   const { isAuthenticated } = useAuth()
   const { hasPremiumAccess: isPremium, isResolving } = useIsPremium()
@@ -216,11 +226,7 @@ export function RankingTable({ scope, watchlistCodes, onToggleWatch }: RankingTa
   const { isAdmin: showPrices, isLoading: isRoleLoading } = useIsAdmin()
   const sortKey: SortKey = showPrices ? storedSortKey : 'score'
 
-  // scope는 HomePage가 들고 저장한다 - 덮어쓰지 않도록 저장값을 다시 읽어 바꾼 항목만 갱신한다.
-  function setSortKey(next: SortKey) {
-    setSortKeyState(next)
-    rankingFilterStorage.write({ ...rankingFilterStorage.read(), sortKey: next })
-  }
+  // scope와 sortKey는 HomePage가 들고 저장한다 - 덮어쓰지 않도록 저장값을 다시 읽어 바꾼 항목만 갱신한다.
   function setScoreSort(next: ScoreSort) {
     setScoreSortState(next)
     rankingFilterStorage.write({ ...rankingFilterStorage.read(), scoreSort: next })
@@ -383,7 +389,7 @@ export function RankingTable({ scope, watchlistCodes, onToggleWatch }: RankingTa
               <button
                 key={option.key}
                 type="button"
-                onClick={() => setSortKey(option.key)}
+                onClick={() => onSortKeyChange(option.key)}
                 className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
                   sortKey === option.key ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500'
                 }`}
@@ -431,7 +437,7 @@ export function RankingTable({ scope, watchlistCodes, onToggleWatch }: RankingTa
                 <button
                   key={quadrant ?? 'all'}
                   type="button"
-                  onClick={() => setQuadrantFilter(quadrant)}
+                  onClick={() => onQuadrantFilterChange(quadrant)}
                   aria-pressed={quadrantFilter === quadrant}
                   className={`flex shrink-0 items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition ${
                     quadrantFilter === quadrant

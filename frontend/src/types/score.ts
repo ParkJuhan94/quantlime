@@ -28,6 +28,24 @@ export interface WatchlistStateResponse {
   previousQuadrant: string | null
 }
 
+// 홈 신호 지도의 종목 하나 - 해외가 3,800종목이 넘어 필드 이름 없이 [종목코드, 종목명, 추세추종, 평균회귀] 배열로 온다.
+export type ScoreMapPoint = [string, string, number, number]
+
+export interface ScoreMapQuadrant {
+  quadrant: string
+  count: number
+  // 직전 산출일 대비 종목 수 변화. 비교할 수 없는 날은 previousScoreDate와 함께 null이다.
+  change: number | null
+  // 점수가 반올림돼 있어 사분면을 다시 계산하면 경계에서 어긋난다 - 어느 묶음에 있는지로만 판단할 것
+  points: ScoreMapPoint[]
+}
+
+export interface ScoreMapResponse {
+  scoreDate: string | null
+  previousScoreDate: string | null
+  quadrants: ScoreMapQuadrant[]
+}
+
 export interface ScoreRankingResponse {
   stockCode: string
   stockName: string

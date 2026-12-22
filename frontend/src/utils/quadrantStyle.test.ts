@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   QUADRANT_BADGE_STYLES,
+  QUADRANT_COLOR_VARS,
   QUADRANT_DOT_STYLES,
   QUADRANT_LINE_COLORS,
   QUADRANT_ORDER,
@@ -26,6 +27,12 @@ describe('quadrantStyle', () => {
     expect(Object.keys(QUADRANT_LINE_COLORS).sort()).toEqual([...QUADRANT_ORDER].sort())
     expect(Object.keys(QUADRANT_BADGE_STYLES).sort()).toEqual([...QUADRANT_ORDER].sort())
     expect(Object.keys(QUADRANT_DOT_STYLES).sort()).toEqual([...QUADRANT_ORDER].sort())
+  })
+
+  it('canvas용 색 변수는 점 스타일과 같은 색이다', () => {
+    for (const label of QUADRANT_ORDER) {
+      expect(QUADRANT_COLOR_VARS[label]).toBe(QUADRANT_DOT_STYLES[label].replace('bg-', '--color-'))
+    }
   })
 
   it('두 점수가 각각 50을 넘는지로 사분면을 가른다(50은 넘지 않은 것으로 본다)', () => {

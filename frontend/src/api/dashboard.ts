@@ -1,5 +1,5 @@
 import { apiClient } from './client'
-import type { ScoreRankingResponse, WatchlistStateResponse } from '../types/score'
+import type { ScoreMapResponse, ScoreRankingResponse, WatchlistStateResponse } from '../types/score'
 import type { RankingPeriodCode } from './market'
 
 export async function getDashboardScores(
@@ -12,6 +12,11 @@ export async function getDashboardScores(
   const { data } = await apiClient.get<ScoreRankingResponse[]>('/api/dashboard/scores', {
     params: { watchlistOnly, limit, scope, period, quadrant },
   })
+  return data
+}
+
+export async function getScoreMap(scope: 'domestic' | 'overseas'): Promise<ScoreMapResponse> {
+  const { data } = await apiClient.get<ScoreMapResponse>('/api/dashboard/score-map', { params: { scope } })
   return data
 }
 
