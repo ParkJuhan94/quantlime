@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react'
 import type { ScoreResponse } from '../../types/score'
 import { QUADRANT_BADGE_STYLES, QUADRANT_LINE_COLORS, QUADRANT_ORDER } from '../../utils/quadrantStyle'
+import { InfoPopover } from '../common/InfoPopover'
 import { formatScore, formatScoreDate } from '../../utils/scoreFormat'
 
 // 종목이 네 상태(추세추종 x 평균회귀 사분면) 중 어디인지 보여준다. 예전의 매도~매수 5단계 등급은 이후 수익률과의
@@ -86,28 +87,13 @@ export function ScoreSummaryRow(props: ScoreSummaryRowProps) {
         <ScoreStat label="추세추종" value={score.trendScore} percentile={score.trendPercentile} />
         <span className="h-6 w-px bg-gray-200" />
         <ScoreStat label="평균회귀" value={score.meanReversionScore} percentile={score.meanReversionPercentile} />
-        <div className="group relative">
-          <svg
-            width="15"
-            height="15"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.8"
-            className="cursor-help text-gray-300 transition hover:text-gray-400"
-          >
-            <circle cx="12" cy="12" r="9" />
-            <path d="M12 11v5.5" strokeLinecap="round" />
-            <circle cx="12" cy="8" r="0.75" fill="currentColor" stroke="none" />
-          </svg>
-          <div className="invisible absolute left-0 top-6 z-20 w-56 rounded-xl border border-gray-100 bg-white p-3 text-xs leading-relaxed text-gray-600 opacity-0 shadow-lg transition group-hover:visible group-hover:opacity-100">
-            퀀트라임의 자체 로직·백테스팅을 통해 산출한 100점 만점 기준의 점수예요. 세부 산출 방식은 외부에 공개하지
-            않아요.
-            {score.insufficientData && (
-              <p className="mt-2 text-[11px] text-gray-400">데이터가 충분하지 않아 신뢰도가 낮아요.</p>
-            )}
-          </div>
-        </div>
+        <InfoPopover label="점수">
+          퀀트라임의 자체 로직·백테스팅을 통해 산출한 100점 만점 기준의 점수예요. 세부 산출 방식은 외부에 공개하지
+          않아요.
+          {score.insufficientData && (
+            <span className="mt-2 block text-[11px] text-gray-400">데이터가 충분하지 않아 신뢰도가 낮아요.</span>
+          )}
+        </InfoPopover>
       </div>
     </div>
   )
