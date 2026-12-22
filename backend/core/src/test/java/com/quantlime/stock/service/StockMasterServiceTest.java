@@ -72,4 +72,34 @@ class StockMasterServiceTest {
         assertThat(result.getKoreanName()).isEqualTo("애플");
         verify(stockRepository, never()).save(org.mockito.ArgumentMatchers.any());
     }
+
+    @Test
+    @DisplayName("[상장폐지로 찍힌 종목이 해외 마스터에 있으면 상장으로 되돌리고 빈 업종을 채운다]")
+    void registerStock_delistedStock_restoresListingAndFillsSector() {
+        // given: 2026-07 국내 동기화 버그로 업종 없이 상장폐지로 찍힌 종목
+        Stock existing = Stock.of("NVDA", "NVIDIA CORP", MarketType.NASDAQ, ListingStatus.DELISTED, null);
+        given(stockRepository.findByStockCode("NVDA")).willReturn(Optional.of(existing));
+
+        // when
+        stockMasterService.registerStock("NVDA", "NVIDIA CORP", MarketType.NASDAQ, "720", "엔비디아");
+
+        // then
+        assertThat(existing.getListingStatus()).isEqualTo(ListingStatus.LISTED);
+        assertThat(existing.getSector()).isEqualTo("720");
+    }
+
+    @Test
+    @DisplayName("[거래정지 상태와 이미 있는 업종은 덮어쓰지 않는다]")
+    void registerStock_suspendedStock_keepsStatusAndSector() {
+        // given
+        Stock existing = Stock.of("ABC", "ABC INC", MarketType.NYSE, ListingStatus.SUSPENDED, "610");
+        given(stockRepository.findByStockCode("ABC")).willReturn(Optional.of(existing));
+
+        // when
+        stockMasterService.registerStock("ABC", "ABC INC", MarketType.NYSE, "720", "에이비씨");
+
+        // then
+        assertThat(existing.getListingStatus()).isEqualTo(ListingStatus.SUSPENDED);
+        assertThat(existing.getSector()).isEqualTo("610");
+    }
 }

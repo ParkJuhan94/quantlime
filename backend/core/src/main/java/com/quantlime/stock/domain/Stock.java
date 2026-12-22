@@ -118,6 +118,26 @@ public class Stock extends TimeBaseEntity {
         this.koreanName = koreanName;
     }
 
+    /**
+     * 종목마스터에 다시 나타난 종목을 상장 상태로 되돌린다.
+     *
+     * @return 상장폐지에서 실제로 되돌렸는지 여부(이미 상장이거나 거래정지면 그대로 두고 false)
+     */
+    public boolean restoreListing() {
+        if (listingStatus != ListingStatus.DELISTED) {
+            return false;
+        }
+        listingStatus = ListingStatus.LISTED;
+        return true;
+    }
+
+    /** 업종이 비어 있을 때만 채운다(이미 있는 값은 최초 등록 시점 그대로 유지). */
+    public void fillSectorIfMissing(String sector) {
+        if (this.sector == null || this.sector.isBlank()) {
+            this.sector = sector;
+        }
+    }
+
     public void markPriceUnsupported() {
         this.priceUnsupported = true;
     }
