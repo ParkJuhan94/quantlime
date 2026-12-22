@@ -11,6 +11,7 @@ import com.quantlime.backtest.implement.BacktestEngineProcessor.StockBacktestOut
 import com.quantlime.backtest.implement.BacktestReader;
 import com.quantlime.common.exception.NotFoundException;
 import com.quantlime.common.exception.ValidationException;
+import com.quantlime.common.util.SafeExecutor;
 import com.quantlime.market.domain.BenchmarkIndex;
 import com.quantlime.market.implement.BenchmarkIndexReader;
 import com.quantlime.price.domain.DomesticDailyPrice;
@@ -87,6 +88,10 @@ public class BacktestService {
 
         backtestAppender.saveAll(output.results());
         backtestAppender.replaceDailyScores(stockCode, output.scoreVersion(), output.dailyScores());
+        // 후보 공식은 비교용이라, 저장에 실패해도 현재 버전의 백테스트는 성공으로 둔다
+        output.candidateDailyScores().forEach((version, dailyScores) ->
+            SafeExecutor.runSafely("후보 공식 일별 점수 저장(%s, %s)".formatted(stockCode, version),
+                () -> backtestAppender.replaceDailyScores(stockCode, version, dailyScores)));
 
         log.info("백테스트 완료: stockCode={}, scoreVersion={}, sampleDays={}",
             stockCode, output.scoreVersion(), output.sampleDays());

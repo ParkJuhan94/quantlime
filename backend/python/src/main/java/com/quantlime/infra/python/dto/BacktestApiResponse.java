@@ -3,14 +3,23 @@ package com.quantlime.infra.python.dto;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import java.util.List;
+import org.jspecify.annotations.Nullable;
 
 public record BacktestApiResponse(
     @JsonProperty("stock_code") String stockCode,
     @JsonProperty("score_version") String scoreVersion,
     @JsonProperty("sample_days") int sampleDays,
     List<AxisBacktestApiResponse> axes,
-    @JsonProperty("daily_scores") List<DailyScoreApiResponse> dailyScores
+    @JsonProperty("daily_scores") List<DailyScoreApiResponse> dailyScores,
+    // 화면에 쓰지 않는 후보 공식의 일별 점수. 후보를 내려주지 않는 엔진 버전이면 null이다
+    @Nullable List<CandidateScoreSeriesApiResponse> candidates
 ) {
+
+    public record CandidateScoreSeriesApiResponse(
+        @JsonProperty("score_version") String scoreVersion,
+        @JsonProperty("daily_scores") List<DailyScoreApiResponse> dailyScores
+    ) {
+    }
 
     // date를 String으로 두는 이유는 다른 python DTO들과 동일(PythonEngineConfig
     // 주석 참고 - RestClient 기본 컨버터가 LocalDate를 배열로 다루는 문제).

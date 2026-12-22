@@ -164,6 +164,37 @@ class TestBacktestScore:
         assert daily_scores[-1]["trend_score"] is not None
         assert daily_scores[-1]["close"] > 0
 
+    def test_includes_v4_candidates_only_where_both_axes_exist(self):
+        request_body = {
+            "stock_code": "005930",
+            "ohlcv": _make_ohlcv(days=300, trend=0.5),
+            "benchmark_ohlcv": _make_ohlcv(days=300, trend=0.1),
+        }
+
+        body = client.post("/backtest/score", json=request_body).json()
+
+        # Spring이 접두사로 현재 버전과 후보를 구분한다(BacktestDailyScore.CANDIDATE_VERSION_PREFIX)
+        assert [c["score_version"] for c in body["candidates"]] == ["cand-v4.0-ma", "cand-v4.0-mix"]
+        assert not body["score_version"].startswith("cand-")
+        for candidate in body["candidates"]:
+            rows = candidate["daily_scores"]
+            assert len(rows) == 180  # 300 - 추세 축이 없는 앞 120거래일
+            assert rows[-1]["date"] == body["daily_scores"][-1]["date"]
+            assert all(r["trend_score"] is not None and r["quadrant"] is not None for r in rows)
+            assert all(r["grade"] is None for r in rows)
+
+    def test_short_history_yields_empty_candidates(self):
+        request_body = {
+            "stock_code": "005930",
+            "ohlcv": _make_ohlcv(days=100, trend=0.5),
+            "benchmark_ohlcv": _make_ohlcv(days=100, trend=0.1),
+        }
+
+        response = client.post("/backtest/score", json=request_body)
+
+        assert response.status_code == 200
+        assert all(c["daily_scores"] == [] for c in response.json()["candidates"])
+
 
 class TestTranscribe:
     def test_returns_available_transcript(self):
