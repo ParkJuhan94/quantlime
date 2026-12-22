@@ -84,6 +84,7 @@ public final class ScoreMapper {
             score.getMeanReversionPercentile(),
             score.getCompositePercentile(),
             gradeLabel(score.getGrade()),
+            quadrantLabel(score.getQuadrant()),
             score.isInsufficientData(),
             logoUrl,
             overseas,

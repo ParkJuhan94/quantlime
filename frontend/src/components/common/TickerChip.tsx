@@ -5,8 +5,7 @@ export interface TickerChipData {
   confidence: number
 }
 
-// GradeBadge(등급 매수/매도 배지)와 동일한 색 규칙을 재사용한다 - 국내
-// 주식 상승/하락 관례(빨강/파랑)를 그대로 따르는 방향성 데이터라
+// 국내 주식 상승/하락 관례(빨강/파랑)를 그대로 따르는 방향성 데이터라
 // 강조색 없이 색으로만 의미를 전달한다(frontend/CLAUDE.md 참고).
 const STANCE_STYLES: Record<string, string> = {
   BULLISH: 'bg-red-100 text-red-700',

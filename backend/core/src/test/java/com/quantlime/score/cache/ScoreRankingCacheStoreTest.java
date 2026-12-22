@@ -55,7 +55,7 @@ class ScoreRankingCacheStoreTest {
 
     private ScoreRankingResponse score(String code) {
         return new ScoreRankingResponse(code, "종목" + code, "섹터", null, 1.0, 2.0, 70.0, 10.0, 20.0, 90.0,
-            "BUY", false, null, false, 1234.5, null);
+            "BUY", null, false, null, false, 1234.5, null);
     }
 
     @Test

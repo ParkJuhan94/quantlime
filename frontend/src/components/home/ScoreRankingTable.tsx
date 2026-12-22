@@ -5,7 +5,6 @@ import { quadrantOf } from '../../utils/quadrantStyle'
 import { formatScore } from '../../utils/scoreFormat'
 import { InfoPopover } from '../common/InfoPopover'
 import { StockLogo } from '../common/StockLogo'
-import { GRADE_STYLES } from '../score/GradeBadge'
 import { QuadrantSquare } from '../score/QuadrantSquare'
 import { openStockDetail } from './openStockDetail'
 import { WatchButton } from './WatchButton'
@@ -19,7 +18,6 @@ export interface ScoreRow {
   trendScore: number | null
   meanReversionScore: number | null
   compositeScore: number | null
-  grade: string | null
   // 1주 변화 정렬에서만 값이 있다 - 기간 시작 대비 원점수 변화량.
   scoreChange: number | null
   // 아래 셋은 ADMIN에게만 채워진다(showPrices).
@@ -96,8 +94,8 @@ function TableHead({ showPrices, showChange }: ColumnOptions) {
           종합
           <InfoPopover label="종합점수와 순위">
             <GuideItem
-              title="종합점수와 등급"
-              body="두 점수를 합친 절대 기준입니다. 시장이 나쁜 날에는 매수 등급이 줄어듭니다."
+              title="종합점수"
+              body="두 점수의 평균입니다. 두 점수가 반대로 움직이면 50 근처로 모이니 상태와 함께 보세요."
             />
             <GuideItem
               title="상대 순위"
@@ -204,13 +202,6 @@ function Row({
       )}
       <td className="whitespace-nowrap py-2.5 pl-2 text-right">
         <span className="text-sm font-semibold tabular-nums text-gray-900">{formatScore(row.compositeScore)}</span>
-        {row.grade && (
-          <span
-            className={`ml-1.5 inline-block rounded-lg px-1.5 py-0.5 text-[11px] font-semibold ${GRADE_STYLES[row.grade] ?? 'bg-gray-100 text-gray-800'}`}
-          >
-            {row.grade}
-          </span>
-        )}
       </td>
       {showPrices && (
         <td className={`whitespace-nowrap py-2.5 pl-2 text-right text-sm text-gray-900 ${WIDEST_ONLY}`}>

@@ -125,9 +125,6 @@ export function BacktestPage() {
             <p className="mt-3 text-[11px] text-gray-400">
               스코어 자기상관{' '}
               {activeAxisData.scoreAutocorrelation != null ? activeAxisData.scoreAutocorrelation.toFixed(2) : '-'}
-              {' · '}
-              등급 변동률{' '}
-              {activeAxisData.gradeFlipRate != null ? `${(activeAxisData.gradeFlipRate * 100).toFixed(0)}%` : '-'}
             </p>
           </>
         ) : (

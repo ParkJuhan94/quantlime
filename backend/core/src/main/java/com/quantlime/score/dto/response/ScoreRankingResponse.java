@@ -20,6 +20,8 @@ public record ScoreRankingResponse(
     Double meanReversionPercentile,
     Double compositePercentile,
     @Nullable String grade,
+    // 사분면 표시명(Quadrant.label) - 등급 대신 화면·알림에 보여준다. 이 필드가 생기기 전에 저장된 캐시에서는 null이다.
+    @Nullable String quadrant,
     boolean insufficientData,
     @Nullable String logoUrl,
     boolean overseas,
@@ -39,7 +41,7 @@ public record ScoreRankingResponse(
     public ScoreRankingResponse withoutMarketData() {
         return new ScoreRankingResponse(
             stockCode, stockName, sector, scoreDate, trendScore, meanReversionScore, compositeScore,
-            trendPercentile, meanReversionPercentile, compositePercentile, grade, insufficientData,
+            trendPercentile, meanReversionPercentile, compositePercentile, grade, quadrant, insufficientData,
             logoUrl, overseas, null, scoreChange);
     }
 }
