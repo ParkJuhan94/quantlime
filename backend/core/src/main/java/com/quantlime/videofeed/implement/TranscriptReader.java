@@ -3,6 +3,7 @@ package com.quantlime.videofeed.implement;
 import com.quantlime.videofeed.domain.Transcript;
 import com.quantlime.videofeed.domain.Video;
 import com.quantlime.videofeed.repository.TranscriptRepository;
+import java.time.LocalDateTime;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
@@ -20,5 +21,10 @@ public class TranscriptReader {
 
     public Optional<Transcript> findByVideo(Video video) {
         return transcriptRepository.findByVideo(video);
+    }
+
+    /** 가장 최근에 자막이 저장된 시각. 자막이 하나도 없으면(보존 기간이 지나 모두 삭제된 경우 포함) 비어 있다. */
+    public Optional<LocalDateTime> findLatestCreatedAt() {
+        return transcriptRepository.findLatestCreatedAt();
     }
 }
