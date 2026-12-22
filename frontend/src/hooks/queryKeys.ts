@@ -29,6 +29,7 @@ export const queryKeys = {
   dashboardScoresAll: ['dashboard', 'scores'] as const,
   dashboardScores: (watchlistOnly: boolean, limit: number, scope: string, period: string, quadrant?: string) =>
     ['dashboard', 'scores', watchlistOnly, limit, scope, period, quadrant ?? 'all'] as const,
+  scoreMap: (scope: string) => ['dashboard', 'score-map', scope] as const,
   watchlistStates: ['dashboard', 'watchlist-states'] as const,
   marketIndices: ['market', 'indices'] as const,
   hotSectors: (limit: number) => ['market', 'sectors', limit] as const,

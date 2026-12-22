@@ -45,6 +45,11 @@ public class TelegramChannelSeedInitializer implements ApplicationRunner {
             new TelegramFilterConfig(200, DEFAULT_CONTENT_EXCLUDE));
         seedIfAbsent("Donmaek", "돈맥경화 연구소", 30,
             new TelegramFilterConfig(300, DEFAULT_CONTENT_EXCLUDE));
+        // 여의도스토리는 국내 기사 제목과 링크를 옮기는 채널이다. 2026-12-17~20 글 78건 중 제목+링크가 30건
+        // (URL을 뺀 글자 수 29~135), 링크만 있는 글이 27건이라 URL을 뺀 20자를 하한으로 둔다. "광고"·"제휴"는
+        // 하루 정리 글과 기사 제목(광고 매출, 사업 제휴)에 걸려 이 채널에서만 뺀다(2026-12-22).
+        seedIfAbsent("YeouidoStory2", "여의도스토리", 30,
+            new TelegramFilterConfig(20, List.of("이벤트", "쿠폰"), true));
     }
 
     // channelAppender.save() 자체가 Spring Data 리포지토리 프록시를 통해

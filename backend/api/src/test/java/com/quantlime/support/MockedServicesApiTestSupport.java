@@ -11,6 +11,7 @@ import com.quantlime.infra.slack.SlackWebhookClient;
 import com.quantlime.infra.toss.TossApiClient;
 import com.quantlime.infra.tosspayments.TossPaymentsApiClient;
 import com.quantlime.price.service.StockMarketDepthService;
+import com.quantlime.score.service.ScoreMapService;
 import com.quantlime.score.service.ScoreService;
 import com.quantlime.stock.service.StockFundamentalsService;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -31,6 +32,9 @@ public abstract class MockedServicesApiTestSupport extends ApiTestSupport {
 
     @MockitoBean
     protected ScoreService scoreService;
+
+    @MockitoBean
+    protected ScoreMapService scoreMapService;
 
     @MockitoBean
     protected FlowScoreService flowScoreService;

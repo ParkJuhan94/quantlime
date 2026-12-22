@@ -65,6 +65,7 @@ public class SecurityConfig {
         // /search·/popular도 이 패턴에 들어간다.
         "/api/stocks/*",
         "/api/stocks/*/score",
+        "/api/stocks/*/score/history",
         "/api/stocks/*/flow-score",
         // 시총·PER 등 밸류에이션은 토스가 아니라 네이버 금융에서 받는 값이라 공개로 둔다(2026-12-17 결정).
         "/api/stocks/*/fundamentals"
@@ -106,7 +107,7 @@ public class SecurityConfig {
                 // 프론트 인터셉터가 전체 페이지를 리다이렉트시켜버려(로그인
                 // 안 한 사람이 홈에서 스코어 탭만 눌러도 튕기는 문제),
                 // "누구나 요청은 가능하되 응답에서 걸러낸다"는 패턴을 유지한다.
-                .requestMatchers(HttpMethod.GET, "/api/dashboard/scores").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/dashboard/scores", "/api/dashboard/score-map").permitAll()
                 // 판매중인 구독 플랜 목록은 로그인 전에도(가입 유도 목적) 볼 수
                 // 있어야 한다 - 구독 상태/결제/해지 등 나머지 /api/subscription/**
                 // 는 여전히 인증 필요(anyRequest().authenticated()로 커버).

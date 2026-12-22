@@ -6,11 +6,13 @@ import com.quantlime.score.domain.Score;
 import com.quantlime.score.repository.ScoreRepository;
 import com.quantlime.stock.domain.MarketType;
 import java.time.LocalDate;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
+import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Component;
 
 /**
@@ -40,12 +42,27 @@ public class ScoreReader {
         return scoreRepository.findTopByStockCodeOrderByScoreDateDesc(stockCode);
     }
 
+    /** 최신 산출일부터 거슬러 최대 {@code count}개의 스코어를 산출일 오름차순으로 돌려준다. */
+    public List<Score> findRecentScores(String stockCode, int count) {
+        return scoreRepository.findByStockCodeOrderByScoreDateDesc(stockCode, Limit.of(count)).stream()
+            .sorted(Comparator.comparing(Score::getScoreDate))
+            .toList();
+    }
+
     public List<Score> findLatestScoresForNormalization(@Nullable List<MarketType> marketTypes) {
         return scoreRepository.findLatestScoresForNormalization(marketTypes);
     }
 
     public List<Score> findLatestScoresOnOrBefore(List<String> stockCodes, LocalDate date) {
         return scoreRepository.findLatestScoresOnOrBefore(stockCodes, date);
+    }
+
+    public Optional<LocalDate> findLatestScoreDate(List<MarketType> marketTypes, @Nullable LocalDate before) {
+        return Optional.ofNullable(scoreRepository.findLatestScoreDate(marketTypes, before));
+    }
+
+    public List<Score> findRankingTargetScoresOn(List<MarketType> marketTypes, LocalDate scoreDate) {
+        return scoreRepository.findRankingTargetScoresOn(marketTypes, scoreDate);
     }
 
     public List<Score> findTopScoresOrderByCompositeScoreDesc(

@@ -4,6 +4,7 @@ import com.quantlime.price.domain.DomesticDailyPrice;
 import com.quantlime.price.domain.QDomesticDailyPrice;
 import com.quantlime.price.dto.DomesticStockTradingValue;
 import com.quantlime.price.dto.LiquiditySnapshot;
+import com.quantlime.price.dto.PriceHistoryDays;
 import com.querydsl.core.Tuple;
 import com.querydsl.core.types.Projections;
 import com.querydsl.core.types.dsl.CaseBuilder;
@@ -12,6 +13,7 @@ import com.querydsl.core.types.dsl.NumberExpression;
 import com.querydsl.jpa.impl.JPAQuery;
 import com.querydsl.jpa.impl.JPAQueryFactory;
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
@@ -48,6 +50,23 @@ public class DomesticDailyPriceQueryRepositoryImpl implements DomesticDailyPrice
             .where(domesticDailyPrice.tradeDate.goe(since))
             .groupBy(domesticDailyPrice.stockCode)
             .orderBy(domesticDailyPrice.closePrice.multiply(domesticDailyPrice.volume).sum().desc())
+            .fetch();
+    }
+
+    @Override
+    public List<PriceHistoryDays> findShortHistories(Collection<String> stockCodes, LocalDate until, int lessThan) {
+        QDomesticDailyPrice domesticDailyPrice = QDomesticDailyPrice.domesticDailyPrice;
+
+        if (stockCodes.isEmpty()) {
+            return List.of();
+        }
+
+        return queryFactory
+            .select(Projections.constructor(PriceHistoryDays.class, domesticDailyPrice.stockCode, domesticDailyPrice.count()))
+            .from(domesticDailyPrice)
+            .where(domesticDailyPrice.stockCode.in(stockCodes), domesticDailyPrice.tradeDate.loe(until))
+            .groupBy(domesticDailyPrice.stockCode)
+            .having(domesticDailyPrice.count().lt((long) lessThan))
             .fetch();
     }
 

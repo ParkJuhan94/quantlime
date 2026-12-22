@@ -5,9 +5,12 @@ import com.quantlime.auth.resolver.OptionalLoginUser;
 import com.quantlime.common.exception.ForbiddenException;
 import com.quantlime.market.domain.RankingPeriod;
 import com.quantlime.score.domain.Quadrant;
+import com.quantlime.score.dto.response.ScoreHistoryResponse;
+import com.quantlime.score.dto.response.ScoreMapResponse;
 import com.quantlime.score.dto.response.ScoreRankingResponse;
 import com.quantlime.score.dto.response.ScoreResponse;
 import com.quantlime.score.dto.response.WatchlistStateResponse;
+import com.quantlime.score.service.ScoreMapService;
 import com.quantlime.score.service.ScoreService;
 import com.quantlime.subscription.exception.SubscriptionErrorCode;
 import com.quantlime.subscription.service.SubscriptionService;
@@ -37,6 +40,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class ScoreController {
 
     private final ScoreService scoreService;
+    private final ScoreMapService scoreMapService;
     private final SubscriptionService subscriptionService;
 
     @GetMapping("/stocks/{stockCode}/score")
@@ -50,6 +54,23 @@ public class ScoreController {
         @PathVariable String stockCode, @OptionalLoginUser Long userId) {
         requirePremium(userId);
         return ResponseEntity.ok(scoreService.getScore(stockCode));
+    }
+
+    @GetMapping("/stocks/{stockCode}/score/history")
+    @Operation(
+        summary = "종목 스코어 이력 조회(구독자 전용)",
+        description = "최근 days 거래일의 추세추종/평균회귀 스코어와 사분면을 산출일 오름차순으로 조회한다. "
+            + "이력이 없으면 points가 빈 배열이고, 시세는 포함하지 않는다. 구독중(status=ACTIVE)이 아니면 403(SUB_006)."
+    )
+    @ApiResponse(useReturnTypeSchema = true)
+    public ResponseEntity<ScoreHistoryResponse> getScoreHistory(
+        @PathVariable String stockCode,
+        @RequestParam(defaultValue = "60")
+        @Min(value = 1, message = "days는 1 이상이어야 합니다.")
+        @Max(value = 120, message = "days는 120 이하여야 합니다.") int days,
+        @OptionalLoginUser Long userId) {
+        requirePremium(userId);
+        return ResponseEntity.ok(scoreService.getScoreHistory(stockCode, days));
     }
 
     @GetMapping("/dashboard/scores")
@@ -84,6 +105,23 @@ public class ScoreController {
         return ResponseEntity.ok(request.isUserInRole("ADMIN")
             ? ranking
             : ranking.stream().map(ScoreRankingResponse::withoutMarketData).toList());
+    }
+
+    @GetMapping("/dashboard/score-map")
+    @Operation(
+        summary = "신호 지도 좌표 조회(구독자 전용)",
+        description = "랭킹 대상 전 종목의 두 점수를 사분면별로 묶어 준다. points의 각 원소는 객체가 아니라 "
+            + "[종목코드, 종목명, 추세추종, 평균회귀] 배열이고 점수는 소수 첫째 자리까지다. change는 직전 산출일 대비 종목 수 "
+            + "변화이며, 비교할 수 없으면 previousScoreDate와 함께 null. 시세는 포함하지 않는다. "
+            + "구독중(status=ACTIVE)이 아니면 403(SUB_006)."
+    )
+    @ApiResponse(useReturnTypeSchema = true)
+    public ResponseEntity<ScoreMapResponse> getScoreMap(
+        @RequestParam
+        @Pattern(regexp = "domestic|overseas", message = "scope는 domestic, overseas 중 하나여야 합니다.") String scope,
+        @OptionalLoginUser Long userId) {
+        requirePremium(userId);
+        return ResponseEntity.ok(scoreMapService.getScoreMap(scope));
     }
 
     @GetMapping("/dashboard/watchlist-states")

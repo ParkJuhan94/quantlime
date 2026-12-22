@@ -2,6 +2,7 @@ package com.quantlime.batch.common;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentCaptor.forClass;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.BDDMockito.given;
@@ -48,7 +49,7 @@ class BatchFailureNotificationTest extends BatchIntegrationTestSupport {
                 throw open;
             }
             return null;
-        }).when(scoreService).recalculateDomesticScoresChunk(anyList());
+        }).when(scoreService).rebuildDomesticScoresChunk(anyList(), any());
     }
 
     @Test

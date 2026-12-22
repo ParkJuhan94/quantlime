@@ -114,15 +114,59 @@ public class ScoreAppender {
     }
 
     /**
-     * 가격 소급 복구 후 오염된 과거 스코어를 일괄 정리하는 복구 전용 메서드
-     * ({@code ScoreService#rebuildScoresFrom}가 호출). {@code Score}에는
-     * score_version이 없고 unique가 {stock_code, score_date}뿐이라 "지우고
-     * 다시 만들기"가 가장 정확하고 싸다.
+     * 재구성 전용 저장 - {@code from} 이후를 새 계산 결과로 덮어쓴다. {@link #saveAll}과 달리 재확정 윈도우보다 오래된
+     * 날짜도 덮어쓴다({@code Score}에 score_version이 없어, 덮어쓰지 않으면 옛 공식·오염된 가격의 점수가 남는다).
+     * 전체를 먼저 지우지 않으므로 도는 동안에도 랭킹과 상세에 점수가 보이고, 재계산 대상이 아닌 상장폐지 종목의
+     * 이력도 남는다. 종목별 격리와 flush+clear는 {@link #saveAll}과 같은 이유다.
      */
     @Transactional
-    public void deleteFrom(LocalDate from) {
-        int deleted = scoreRepository.deleteByScoreDateGreaterThanEqual(from);
-        log.info("스코어 일괄 삭제 완료: from={}, 삭제건수={}", from, deleted);
+    public void overwriteFrom(List<StockScoreSeriesApiResponse> results, LocalDate from) {
+        for (StockScoreSeriesApiResponse result : results) {
+            try {
+                overwriteSeries(result.stockCode(), result.dailyScores(), from);
+            } catch (Exception e) {
+                log.error("스코어 재구성 저장 실패(해당 종목만 스킵하고 계속): stockCode={}, error={}",
+                    result.stockCode(), e.getMessage(), e);
+            } finally {
+                entityManager.flush();
+                entityManager.clear();
+            }
+        }
+    }
+
+    private void overwriteSeries(String stockCode, List<DailyScoreSeriesApiResponse> dailyScores, LocalDate from) {
+        List<DailyScoreSeriesApiResponse> scored = dailyScores.stream()
+            .filter(row -> !row.insufficientData())
+            .toList();
+        if (scored.isEmpty()) {
+            return;
+        }
+        LocalDate firstScoredDate = scored.stream()
+            .map(row -> LocalDate.parse(row.date()))
+            .min(Comparator.naturalOrder())
+            .orElseThrow();
+        Map<LocalDate, Score> remaining = scoreRepository
+            .findByStockCodeAndScoreDateGreaterThanEqual(stockCode, from).stream()
+            .collect(Collectors.toMap(Score::getScoreDate, score -> score));
+
+        for (DailyScoreSeriesApiResponse row : scored) {
+            LocalDate scoreDate = LocalDate.parse(row.date());
+            if (scoreDate.isBefore(from)) {
+                continue;
+            }
+            Score existing = remaining.remove(scoreDate);
+            if (existing != null) {
+                ScoreMapper.updateScoreFrom(existing, row);
+            } else {
+                create(stockCode, scoreDate, row);
+            }
+        }
+
+        // 새 결과에 없는 날짜의 옛 점수는 지운다. 조회 기간(730일)이나 워밍업보다 앞선 날짜는 다시 만들 수 없으므로 남긴다.
+        List<Score> stale = remaining.values().stream()
+            .filter(score -> !score.getScoreDate().isBefore(firstScoredDate))
+            .toList();
+        scoreRepository.deleteAll(stale);
     }
 
     /**

@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.quantlime.price.domain.DomesticDailyPrice;
 import com.quantlime.price.dto.DomesticStockTradingValue;
 import com.quantlime.price.dto.LiquiditySnapshot;
+import com.quantlime.price.dto.PriceHistoryDays;
 import com.quantlime.support.DataJpaTestSupport;
 import java.time.LocalDate;
 import java.util.List;
@@ -132,5 +133,22 @@ class DomesticDailyPriceQueryRepositoryImplTest extends DataJpaTestSupport {
 
     private DomesticDailyPrice candle(LocalDate tradeDate, long closePrice) {
         return DomesticDailyPrice.of(STOCK_CODE, tradeDate, closePrice, closePrice, closePrice, closePrice, 1000000L);
+    }
+
+    @Test
+    @DisplayName("[일봉 수가 기준 미만인 종목만 기준일까지의 수와 함께 준다]")
+    void findShortHistories_countsUntilDateAndSkipsLongHistories() {
+        LocalDate until = LocalDate.of(2026, 12, 22);
+        for (int i = 0; i < 3; i++) {
+            domesticDailyPriceRepository.save(DomesticDailyPrice.of("LONG", until.minusDays(i), 100L, 100L, 100L, 100L, 1L));
+        }
+        domesticDailyPriceRepository.save(DomesticDailyPrice.of("NEW", until.minusDays(1), 100L, 100L, 100L, 100L, 1L));
+        domesticDailyPriceRepository.save(DomesticDailyPrice.of("NEW", until, 100L, 100L, 100L, 100L, 1L));
+        domesticDailyPriceRepository.save(DomesticDailyPrice.of("NEW", until.plusDays(1), 100L, 100L, 100L, 100L, 1L)); // 기준일 뒤(세지 않음)
+        domesticDailyPriceRepository.save(DomesticDailyPrice.of("OTHER", until, 100L, 100L, 100L, 100L, 1L)); // 묻지 않은 종목
+
+        assertThat(domesticDailyPriceRepository.findShortHistories(List.of("LONG", "NEW"), until, 3))
+            .containsExactly(new PriceHistoryDays("NEW", 2));
+        assertThat(domesticDailyPriceRepository.findShortHistories(List.of(), until, 3)).isEmpty();
     }
 }

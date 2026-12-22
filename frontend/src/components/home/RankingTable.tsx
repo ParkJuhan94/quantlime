@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { StockLogo } from '../common/StockLogo'
 import { changeRateColorClass, formatChangeRate, formatPrice, formatTradingAmount } from '../../utils/priceFormat'
 import { isLivePriceFresh } from '../../utils/livePrice'
-import { formatScore } from '../../utils/scoreFormat'
+import { formatScore, formatTopPercent } from '../../utils/scoreFormat'
 import { QUADRANT_CODES, QUADRANT_DOT_STYLES, QUADRANT_ORDER } from '../../utils/quadrantStyle'
 import { buildStockLogoUrl } from '../../utils/stockLogo'
 import type { RankingPeriodCode } from '../../api/market'
@@ -23,6 +23,10 @@ import { WatchButton } from './WatchButton'
 
 interface RankingTableProps {
   scope: Scope
+  sortKey: SortKey
+  onSortKeyChange: (sortKey: SortKey) => void
+  quadrantFilter: string | null
+  onQuadrantFilterChange: (quadrant: string | null) => void
   watchlistCodes: Set<string>
   onToggleWatch: (stockCode: string) => void
 }
@@ -61,7 +65,7 @@ const PERIOD_OPTIONS: Period[] = ['실시간', '1일', '1주일', '1개월', '3�
 
 // 시세가 없는 화면의 스코어 랭킹은 하루 한 번만 바뀌어 "실시간" 같은 기간 대신 정렬 두 가지만 둔다.
 const SCORE_SORT_OPTIONS: { key: ScoreSort; label: string }[] = [
-  { key: 'rank', label: '상대 순위' },
+  { key: 'rank', label: '종합 순위' },
   { key: 'week', label: '1주 변화' },
 ]
 
@@ -75,7 +79,7 @@ interface DisplayRow {
   changeRate: number | null
   currency: 'KRW' | 'USD' | null
   tradingAmount: number | null
-  // compositePercentile은 같은 날 국내/해외 종목 대비 상대 순위(0~100)라 점수 아래 "상위 N%"로 따로 적는다.
+  // compositePercentile은 compositeScore의 순위가 아니라 두 점수의 순위를 평균 낸 종합 순위라 이름을 붙여 따로 적는다.
   compositeScore?: number | null
   compositePercentile?: number | null
   // 2026-08-01 추가 - 로컬 stock 테이블에 없는 종목(해외 랭킹 상위권이
@@ -167,7 +171,7 @@ function RankingRow({
           <div className="flex flex-col items-end gap-0.5">
             <span className="text-sm font-semibold tabular-nums text-gray-900">{formatScore(row.compositeScore)}</span>
             {row.compositePercentile != null && (
-              <span className="text-[10px] text-gray-400">상위 {formatScore(100 - row.compositePercentile)}%</span>
+              <span className="text-[10px] text-gray-400">종합 순위 {formatTopPercent(row.compositePercentile)}</span>
             )}
           </div>
         ) : (
@@ -201,13 +205,19 @@ function RankingRow({
   )
 }
 
-export function RankingTable({ scope, watchlistCodes, onToggleWatch }: RankingTableProps) {
+export function RankingTable({
+  scope,
+  sortKey: storedSortKey,
+  onSortKeyChange,
+  quadrantFilter,
+  onQuadrantFilterChange,
+  watchlistCodes,
+  onToggleWatch,
+}: RankingTableProps) {
   // 마지막으로 고른 필터를 기억해뒀다가 다음 방문에도 그대로 유지한다
   // (2026-07-16, 새로고침마다 초기화되는 게 불편하다는 피드백).
-  const [storedSortKey, setSortKeyState] = useState<SortKey>(() => rankingFilterStorage.read().sortKey)
   const [period, setPeriodState] = useState<Period>(() => rankingFilterStorage.read().period)
   const [scoreSort, setScoreSortState] = useState<ScoreSort>(() => rankingFilterStorage.read().scoreSort)
-  const [quadrantFilter, setQuadrantFilter] = useState<string | null>(null)
   const [watchlistOnly, setWatchlistOnlyState] = useState<boolean>(() => rankingFilterStorage.read().watchlistOnly)
   const { isAuthenticated } = useAuth()
   const { hasPremiumAccess: isPremium, isResolving } = useIsPremium()
@@ -216,11 +226,7 @@ export function RankingTable({ scope, watchlistCodes, onToggleWatch }: RankingTa
   const { isAdmin: showPrices, isLoading: isRoleLoading } = useIsAdmin()
   const sortKey: SortKey = showPrices ? storedSortKey : 'score'
 
-  // scope는 HomePage가 들고 저장한다 - 덮어쓰지 않도록 저장값을 다시 읽어 바꾼 항목만 갱신한다.
-  function setSortKey(next: SortKey) {
-    setSortKeyState(next)
-    rankingFilterStorage.write({ ...rankingFilterStorage.read(), sortKey: next })
-  }
+  // scope와 sortKey는 HomePage가 들고 저장한다 - 덮어쓰지 않도록 저장값을 다시 읽어 바꾼 항목만 갱신한다.
   function setScoreSort(next: ScoreSort) {
     setScoreSortState(next)
     rankingFilterStorage.write({ ...rankingFilterStorage.read(), scoreSort: next })
@@ -285,7 +291,7 @@ export function RankingTable({ scope, watchlistCodes, onToggleWatch }: RankingTa
     isRealMode && !isLongPeriod ? (rankingQuery.data ?? []).slice(0, LIVE_TOP_ROWS).map((row) => row.stockCode) : []
   const rankingSocketPrices = useStockPriceSocket(liveRankingCodes)
 
-  // 1주 변화는 서버가 이미 변화량 순으로 정렬해 내려주므로 다시 정렬하지 않는다. 상대 순위는 compositePercentile 순이다
+  // 1주 변화는 서버가 이미 변화량 순으로 정렬해 내려주므로 다시 정렬하지 않는다. 종합 순위는 compositePercentile 순이다
   // (절대점수는 40~60 구간에 쏠려 변별력이 없었다, 2026-09 감사 세션).
   const scoreRows: ScoreRow[] = (
     scoreSort === 'week'
@@ -305,6 +311,8 @@ export function RankingTable({ scope, watchlistCodes, onToggleWatch }: RankingTa
       trendScore: item.trendScore,
       meanReversionScore: item.meanReversionScore,
       compositeScore: item.compositeScore,
+      compositePercentile: item.compositePercentile,
+      shortHistoryDays: item.shortHistoryDays,
       scoreChange: item.scoreChange,
       price: livePrice?.currentPrice ?? null,
       changeRate: livePrice?.changeRate ?? null,
@@ -383,7 +391,7 @@ export function RankingTable({ scope, watchlistCodes, onToggleWatch }: RankingTa
               <button
                 key={option.key}
                 type="button"
-                onClick={() => setSortKey(option.key)}
+                onClick={() => onSortKeyChange(option.key)}
                 className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
                   sortKey === option.key ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500'
                 }`}
@@ -431,7 +439,7 @@ export function RankingTable({ scope, watchlistCodes, onToggleWatch }: RankingTa
                 <button
                   key={quadrant ?? 'all'}
                   type="button"
-                  onClick={() => setQuadrantFilter(quadrant)}
+                  onClick={() => onQuadrantFilterChange(quadrant)}
                   aria-pressed={quadrantFilter === quadrant}
                   className={`flex shrink-0 items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition ${
                     quadrantFilter === quadrant

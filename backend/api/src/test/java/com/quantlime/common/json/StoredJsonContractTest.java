@@ -5,6 +5,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.quantlime.market.dto.response.MarketRankingResponse;
 import com.quantlime.price.dto.response.MinuteChartResponse;
 import com.quantlime.price.dto.response.PriceSnapshot;
+import com.quantlime.score.dto.response.ScoreMapResponse;
+import com.quantlime.score.dto.response.ScoreMapResponse.PointResponse;
+import com.quantlime.score.dto.response.ScoreMapResponse.QuadrantStocksResponse;
 import com.quantlime.score.dto.response.ScoreRankingResponse;
 import com.quantlime.subscription.event.SubscriptionRenewalDueEvent;
 import com.quantlime.support.ApiTestSupport;
@@ -153,14 +156,28 @@ class StoredJsonContractTest extends ApiTestSupport {
     void scoreRankingCache() throws Exception {
         List<ScoreRankingResponse> sample = List.of(new ScoreRankingResponse(
             "005930", "삼성전자", "반도체", LocalDate.of(2026, 9, 30), 61.0, 48.5, 55.0, 0.8, 0.4, 0.7,
-            "BUY", "추세 연장·과열", false, null, false, 1.5e12, -2.5));
+            "BUY", "추세 연장·과열", false, null, false, 1.5e12, -2.5, 15));
         String golden = """
             [{"stockCode":"005930","stockName":"삼성전자","sector":"반도체","scoreDate":"2026-09-30",\
             "trendScore":61.0,"meanReversionScore":48.5,"compositeScore":55.0,"trendPercentile":0.8,\
             "meanReversionPercentile":0.4,"compositePercentile":0.7,"grade":"BUY","quadrant":"추세 연장·과열","insufficientData":false,\
-            "logoUrl":null,"overseas":false,"avgTradingValue":1.5E12,"scoreChange":-2.5}]""";
+            "logoUrl":null,"overseas":false,"avgTradingValue":1.5E12,"scoreChange":-2.5,"shortHistoryDays":15}]""";
 
         assertWritesAndReads(sample, golden, new TypeReference<List<ScoreRankingResponse>>() { });
+    }
+
+    @Test
+    @DisplayName("[신호 지도 캐시의 JSON 형태가 고정돼 있다(종목은 [코드, 이름, 추세추종, 평균회귀] 배열)]")
+    void scoreMapCache() throws Exception {
+        ScoreMapResponse sample = new ScoreMapResponse(
+            LocalDate.of(2026, 11, 27), null,
+            List.of(new QuadrantStocksResponse("상승추세 눌림목", 1, null,
+                List.of(new PointResponse("005380", "현대차", 68.1, 53.6)))));
+        String golden = """
+            {"scoreDate":"2026-11-27","previousScoreDate":null,"quadrants":[{"quadrant":"상승추세 눌림목",\
+            "count":1,"change":null,"points":[["005380","현대차",68.1,53.6]]}]}""";
+
+        assertWritesAndReads(sample, golden, ScoreMapResponse.class);
     }
 
     private <T> void assertWritesAndReads(T sample, String golden, Class<T> type) throws Exception {

@@ -242,13 +242,13 @@ export function AdminDataOpsPage() {
 
       <AdminActionCard
         title="7. 스코어 재구성"
-        description="선택한 날짜 이후의 스코어를 전부 지우고 전 상장 종목을 다시 계산합니다. 재구성 중에는 전종목 갱신(15:36 정기 실행 포함)이 시작되지 않고, 재구성이 끝나면 3번(가격과 스코어 채우기)과 같은 갱신이 자동으로 이어서 실행돼 그날 가격과 순위 정규화가 반영됩니다."
+        description="전 상장 종목을 다시 계산해 선택한 날짜 이후의 스코어를 덮어씁니다. 도는 동안에도 기존 점수가 계속 보입니다. 재구성 중에는 전종목 갱신(15:36 정기 실행 포함)이 시작되지 않고, 재구성이 끝나면 3번(가격과 스코어 채우기)과 같은 갱신이 자동으로 이어서 실행돼 그날 가격과 순위 정규화가 반영됩니다."
         buttonLabel="재구성 실행"
         tone="danger"
         disabled={!rebuildFrom}
         confirm={{
-          title: '스코어를 지우고 다시 계산할까요?',
-          description: `${rebuildFrom} 이후 스코어를 먼저 지워요. 계산이 중간에 실패하면 그 구간의 스코어가 비어 있게 되지만, 배치 실행 화면에서 이어서 실행할 수 있어요.`,
+          title: '스코어를 다시 계산해 덮어쓸까요?',
+          description: `${rebuildFrom} 이후 스코어를 새 값으로 바꿔요. 이전 값으로 되돌릴 수 없어요. 계산이 중간에 실패하면 이전 값과 새 값이 섞여 있게 되지만, 배치 실행 화면에서 이어서 실행할 수 있어요.`,
         }}
         run={() => rebuildScores(rebuildFrom)}
         renderResult={(text) => <BatchStartedResult text={text} />}

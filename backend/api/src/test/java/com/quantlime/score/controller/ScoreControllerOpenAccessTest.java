@@ -10,6 +10,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.quantlime.score.dto.response.ScoreHistoryResponse;
+import com.quantlime.score.dto.response.ScoreMapResponse;
 import com.quantlime.score.dto.response.ScoreRankingResponse;
 import com.quantlime.support.MockedServicesApiTestSupport;
 import java.util.List;
@@ -28,7 +30,7 @@ class ScoreControllerOpenAccessTest extends MockedServicesApiTestSupport {
 
     private ScoreRankingResponse ranking(String code) {
         return new ScoreRankingResponse(code, "종목" + code, "섹터", null, 1.0, 2.0, 70.0, 10.0, 20.0, 90.0,
-            "BUY", null, false, null, false, null, null);
+            "BUY", null, false, null, false, null, null, null);
     }
 
     @Test
@@ -42,5 +44,29 @@ class ScoreControllerOpenAccessTest extends MockedServicesApiTestSupport {
             .andExpect(status().isOk())
             .andExpect(jsonPath("$[0].stockCode").value("000001"));
         verify(scoreService, never()).getDashboardScores(anyLong(), anyString(), any());
+    }
+
+    @Test
+    @DisplayName("[공개 체험 모드면 비로그인도 점수 이력을 조회한다]")
+    void anonymous_getsScoreHistory() throws Exception {
+        // given
+        given(scoreService.getScoreHistory("005930", 20)).willReturn(new ScoreHistoryResponse("005930", List.of()));
+
+        // when & then
+        mockMvc.perform(get("/api/stocks/{code}/score/history", "005930").param("days", "20"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.points").isEmpty());
+    }
+
+    @Test
+    @DisplayName("[공개 체험 모드면 비로그인도 신호 지도 좌표를 조회한다]")
+    void anonymous_getsScoreMap() throws Exception {
+        // given
+        given(scoreMapService.getScoreMap("domestic")).willReturn(new ScoreMapResponse(null, null, List.of()));
+
+        // when & then
+        mockMvc.perform(get("/api/dashboard/score-map").param("scope", "domestic"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.quadrants").isEmpty());
     }
 }

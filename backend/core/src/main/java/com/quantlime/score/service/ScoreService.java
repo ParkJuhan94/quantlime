@@ -2,6 +2,7 @@ package com.quantlime.score.service;
 
 import com.quantlime.common.exception.NotFoundException;
 import com.quantlime.infra.python.dto.CrossSectionNormalizeApiResponse.NormalizedItemApiResponse;
+import com.quantlime.infra.python.dto.ScoreSeriesBatchApiResponse.StockScoreSeriesApiResponse;
 import com.quantlime.market.domain.RankingPeriod;
 import com.quantlime.price.domain.DomesticDailyPrice;
 import com.quantlime.price.domain.OverseasDailyPrice;
@@ -15,6 +16,7 @@ import com.quantlime.score.domain.PeerGroup;
 import com.quantlime.score.domain.Quadrant;
 import com.quantlime.score.domain.Score;
 import com.quantlime.score.dto.mapper.ScoreMapper;
+import com.quantlime.score.dto.response.ScoreHistoryResponse;
 import com.quantlime.score.dto.response.ScoreRankingResponse;
 import com.quantlime.score.dto.response.ScoreResponse;
 import com.quantlime.score.dto.response.WatchlistStateResponse;
@@ -39,6 +41,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
@@ -78,6 +81,9 @@ public class ScoreService {
     // 최신 산출일이 이보다 오래된 종목(거래정지·상장폐지 등)은 직전 상태와 비교하지 않는다 - 묵은 변화가 홈 카드
     // 맨 앞에 계속 남는다. QuadrantChangeAlertService.MAX_STALENESS_DAYS와 같은 값으로 유지할 것.
     private static final int STATE_CHANGE_MAX_STALENESS_DAYS = 4;
+
+    // 일봉이 이보다 적은 종목은 점수 옆에 '이력 짧음'을 표시한다(2026-12-23 확정).
+    private static final int SHORT_HISTORY_DAYS = 60;
 
     private final DomesticDailyPriceService domesticDailyPriceService;
     private final DailyPriceReader dailyPriceReader;
@@ -176,25 +182,16 @@ public class ScoreService {
     }
 
     /**
-     * 가격이 소급 복구된 뒤 오염된 과거 스코어를 정리하는 일회성 트리거 -
-     * from 이후 스코어를 전부 지우고 전 상장종목을 다시 계산한다.
-     * {@code Score}엔 score_version이 없고 {@link ScoreAppender#saveSeries}가
-     * "재확정 윈도우 밖 과거는 존재하면 스킵"이라, 가격만 고쳐서는 그
-     * 윈도우보다 오래된 오염 스코어가 영원히 그대로 남는다.
+     * 가격이 소급 복구되거나 점수 공식이 바뀐 뒤 과거 스코어를 다시 만드는 일회성 트리거 - 전 상장종목을 다시 계산해
+     * from 이후를 덮어쓴다({@link ScoreAppender#overwriteFrom}). {@code Score}엔 score_version이 없고 일반 저장은
+     * "재확정 윈도우 밖 과거는 존재하면 스킵"이라, 재계산만으로는 그보다 오래된 스코어가 그대로 남는다.
      *
      * <p>국내/해외 분리는 {@link com.quantlime.market.service.MarketDataRefreshService#refreshAll}
      * 과 동일한 필터를 쓴다 - 레거시 {@link #recalculateAllListedScores}는
      * 시장 구분 없이 전부 {@link #recalculateDomesticScores}로 보내 해외
      * 종목엔 애초에 맞지 않으므로 여기서는 쓰지 않는다.
-     *
-     * <p>OHLCV 조회 + 퀀트 엔진 HTTP 호출을 트랜잭션 밖에서 수행하는 이
-     * 클래스의 원칙(클래스 주석 참고)을 그대로 따르기 위해 이 메서드 자체는
-     * 트랜잭션으로 묶지 않는다 - 삭제만 {@link ScoreAppender#deleteFrom}의
-     * 별도 트랜잭션으로 처리된다.
      */
     public void rebuildScoresFrom(LocalDate from) {
-        scoreAppender.deleteFrom(from);
-
         List<Stock> stocks = stockMasterService.getAllListedStocks();
         List<String> domesticCodes = stocks.stream()
             .filter(stock -> stock.getMarketType().isDomestic())
@@ -205,10 +202,21 @@ public class ScoreService {
             .map(Stock::getStockCode)
             .toList();
 
-        recalculateDomesticScores(domesticCodes);
-        recalculateOverseasScores(overseasCodes);
+        rebuildInChunks(domesticCodes, chunk -> rebuildDomesticScoresChunk(chunk, from));
+        rebuildInChunks(overseasCodes, chunk -> rebuildOverseasScoresChunk(chunk, from));
         log.info("스코어 재구성 완료: from={}, 국내={}종목, 해외={}종목",
             from, domesticCodes.size(), overseasCodes.size());
+    }
+
+    private static void rebuildInChunks(List<String> stockCodes, Consumer<List<String>> rebuildChunk) {
+        for (List<String> chunk : partition(stockCodes, SCORE_BATCH_CHUNK_SIZE)) {
+            try {
+                rebuildChunk.accept(chunk);
+            } catch (Exception e) {
+                log.error("스코어 재구성 청크 실패(다음 청크는 계속 진행): 첫 종목={}, error={}",
+                    chunk.get(0), e.getMessage(), e);
+            }
+        }
     }
 
     private static List<List<String>> partition(List<String> list, int size) {
@@ -223,7 +231,13 @@ public class ScoreService {
     public ScoreResponse getScore(String stockCode) {
         Score score = scoreReader.findTopByStockCodeOrderByScoreDateDesc(stockCode)
             .orElseThrow(() -> new NotFoundException(ScoreErrorCode.NOT_FOUND_SCORE));
-        return ScoreMapper.toScoreResponse(score);
+        return ScoreMapper.toScoreResponse(score, shortHistoryDaysByStockCode(List.of(score)).get(stockCode));
+    }
+
+    /** {@code days}는 달력일이 아니라 산출일(거래일) 수다. 이력이 없으면 빈 목록을 준다. */
+    @Transactional(readOnly = true)
+    public ScoreHistoryResponse getScoreHistory(String stockCode, int days) {
+        return ScoreMapper.toScoreHistoryResponse(stockCode, scoreReader.findRecentScores(stockCode, days));
     }
 
     @Transactional(readOnly = true)
@@ -243,6 +257,7 @@ public class ScoreService {
             .findLatestScores(
                 stockByCode.keySet().stream().toList());
         Map<String, Double> avgTradingValueByCode = avgTradingValueByStockCode(stockByCode.keySet());
+        Map<String, Integer> shortHistoryDaysByCode = shortHistoryDaysByStockCode(latestScores);
 
         return latestScores.stream()
             .filter(score -> matchesQuadrant(score, quadrant))
@@ -251,7 +266,8 @@ public class ScoreService {
                 return ScoreMapper.toScoreRankingResponse(
                     score, stock.getDisplayName(), stock.getSector(), StockMapper.toLogoUrl(stock),
                     !stock.getMarketType().isDomestic(),
-                    avgTradingValueByCode.get(score.getStockCode()));
+                    avgTradingValueByCode.get(score.getStockCode()),
+                    shortHistoryDaysByCode.get(score.getStockCode()));
             })
             .toList();
     }
@@ -399,6 +415,8 @@ public class ScoreService {
         Map<String, Stock> stockByCode = stockMasterService.getStocksByCodesInOrder(topCodes).stream()
             .collect(Collectors.toMap(Stock::getStockCode, stock -> stock));
         Map<String, Double> avgTradingValueByCode = avgTradingValueByStockCode(stockByCode.keySet());
+        Map<String, Integer> shortHistoryDaysByCode =
+            shortHistoryDaysByStockCode(top.stream().map(Change::score).toList());
 
         return top.stream()
             .map(change -> {
@@ -410,7 +428,8 @@ public class ScoreService {
                     change.score(), stock.getDisplayName(), stock.getSector(), StockMapper.toLogoUrl(stock),
                     !stock.getMarketType().isDomestic(),
                     avgTradingValueByCode.get(change.score().getStockCode()),
-                    change.delta());
+                    change.delta(),
+                    shortHistoryDaysByCode.get(change.score().getStockCode()));
             })
             .filter(Objects::nonNull)
             .toList();
@@ -423,6 +442,7 @@ public class ScoreService {
         Map<String, Stock> stockByCode = stockMasterService.getStocksByCodesInOrder(stockCodes).stream()
             .collect(Collectors.toMap(Stock::getStockCode, stock -> stock));
         Map<String, Double> avgTradingValueByCode = avgTradingValueByStockCode(stockByCode.keySet());
+        Map<String, Integer> shortHistoryDaysByCode = shortHistoryDaysByStockCode(latestScores);
 
         // getStocksByCodesInOrder는 stock 테이블에 없는 코드를 조용히 버린다
         // (StockMasterService 주석 참고) - 쿼리 자체가 이제 stock을 이너
@@ -441,7 +461,8 @@ public class ScoreService {
                 return ScoreMapper.toScoreRankingResponse(
                     score, stock.getDisplayName(), stock.getSector(), StockMapper.toLogoUrl(stock),
                     !stock.getMarketType().isDomestic(),
-                    avgTradingValueByCode.get(score.getStockCode()));
+                    avgTradingValueByCode.get(score.getStockCode()),
+                    shortHistoryDaysByCode.get(score.getStockCode()));
             })
             .filter(Objects::nonNull)
             .toList();
@@ -450,6 +471,14 @@ public class ScoreService {
     private Map<String, Double> avgTradingValueByStockCode(Collection<String> stockCodes) {
         return stockLiquidityReader.findAllByStockCodes(List.copyOf(stockCodes)).stream()
             .collect(Collectors.toMap(StockLiquidity::getStockCode, StockLiquidity::getAvgTradingValue20d));
+    }
+
+    // 해외 당일 봉처럼 아직 점수에 쓰지 않은 일봉은 세지 않도록 가장 늦은 산출일까지만 센다.
+    private Map<String, Integer> shortHistoryDaysByStockCode(List<Score> scores) {
+        return scores.stream().map(Score::getScoreDate).max(Comparator.naturalOrder())
+            .map(until -> dailyPriceReader.findShortHistoryDays(
+                scores.stream().map(Score::getStockCode).toList(), until, SHORT_HISTORY_DAYS))
+            .orElse(Map.of());
     }
 
     /**
@@ -520,6 +549,15 @@ public class ScoreService {
      * Job(batch 모듈)이 청크 실패를 retry/skip/restart 정책으로 직접 판단하기 위함이다.
      */
     public void recalculateDomesticScoresChunk(List<String> stockCodes) {
+        calculateDomesticChunk(stockCodes, scoreAppender::saveAll);
+    }
+
+    /** {@link #recalculateDomesticScoresChunk}와 같은 계산을 하되 from 이후를 덮어쓴다 - 재구성 전용. */
+    public void rebuildDomesticScoresChunk(List<String> stockCodes, LocalDate from) {
+        calculateDomesticChunk(stockCodes, results -> scoreAppender.overwriteFrom(results, from));
+    }
+
+    private void calculateDomesticChunk(List<String> stockCodes, Consumer<List<StockScoreSeriesApiResponse>> save) {
         Map<String, List<DomesticDailyPrice>> domesticDailyPricesByStockCode = fetchDomesticOhlcvHistories(stockCodes);
         if (domesticDailyPricesByStockCode.isEmpty()) {
             log.info("스코어 재계산 스킵: OHLCV 이력이 있는 종목 없음, stockCodes={}", stockCodes);
@@ -527,7 +565,7 @@ public class ScoreService {
         }
         warnIfMissingHistory(stockCodes, domesticDailyPricesByStockCode.keySet());
 
-        scoreAppender.saveAll(scoreEngineProcessor.calculateDomestic(domesticDailyPricesByStockCode));
+        save.accept(scoreEngineProcessor.calculateDomestic(domesticDailyPricesByStockCode));
 
         log.info("스코어 재계산 완료: 대상종목수={}", domesticDailyPricesByStockCode.size());
     }
@@ -546,6 +584,15 @@ public class ScoreService {
 
     /** {@link #recalculateDomesticScoresChunk} 해외 버전. */
     public void recalculateOverseasScoresChunk(List<String> stockCodes) {
+        calculateOverseasChunk(stockCodes, scoreAppender::saveAll);
+    }
+
+    /** {@link #rebuildDomesticScoresChunk} 해외 버전. */
+    public void rebuildOverseasScoresChunk(List<String> stockCodes, LocalDate from) {
+        calculateOverseasChunk(stockCodes, results -> scoreAppender.overwriteFrom(results, from));
+    }
+
+    private void calculateOverseasChunk(List<String> stockCodes, Consumer<List<StockScoreSeriesApiResponse>> save) {
         Map<String, List<OverseasDailyPrice>> pricesByStockCode = fetchOverseasOhlcvHistories(stockCodes);
         if (pricesByStockCode.isEmpty()) {
             log.info("해외 스코어 재계산 스킵: OHLCV 이력이 있는 종목 없음, stockCodes={}", stockCodes);
@@ -553,7 +600,7 @@ public class ScoreService {
         }
         warnIfMissingHistory(stockCodes, pricesByStockCode.keySet());
 
-        scoreAppender.saveAll(scoreEngineProcessor.calculateOverseas(pricesByStockCode));
+        save.accept(scoreEngineProcessor.calculateOverseas(pricesByStockCode));
 
         log.info("해외 스코어 재계산 완료: 대상종목수={}", pricesByStockCode.size());
     }
