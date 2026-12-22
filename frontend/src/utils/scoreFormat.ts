@@ -6,6 +6,11 @@ export function formatScore(score: number | null | undefined): string {
   return score != null ? score.toFixed(1) : '-'
 }
 
+// 백분위(0~100, 높을수록 상위)를 "상위 N%"로 바꾼다. 맨 위 종목이 "상위 0.0%"로 보이지 않게 0.1%까지만 내린다.
+export function formatTopPercent(percentile: number | null | undefined): string {
+  return percentile != null ? `상위 ${Math.max(0.1, 100 - percentile).toFixed(1)}%` : '-'
+}
+
 // scoreDate는 "yyyy-MM-dd" 문자열로 내려온다(ScoreResponse.scoreDate,
 // @JsonFormat 고정 - 백엔드 컨벤션). new Date()로 파싱하면 UTC 자정
 // 기준이라 타임존에 따라 하루 밀릴 수 있어 문자열을 직접 쪼갠다.

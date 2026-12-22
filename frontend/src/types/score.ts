@@ -6,6 +6,7 @@ export interface ScoreResponse {
   compositeScore: number | null
   // v3.0부터 도입 - 같은 날짜·같은 모집단(국내/해외) 대비 상대 순위
   // (0~100, 높을수록 상위). 화면에는 "상위 N%"로 원점수와 함께 보여준다.
+  // compositePercentile은 compositeScore의 순위가 아니다 - 두 축 백분위의 평균을 다시 순위로 만든 값이라 순서가 다르다.
   trendPercentile: number | null
   meanReversionPercentile: number | null
   compositePercentile: number | null
@@ -16,6 +17,8 @@ export interface ScoreResponse {
   divergenceFlag: boolean | null
   divergenceMessage: string | null
   insufficientData: boolean
+  // 일봉이 60거래일 미만일 때만 그 일수. 이력이 짧으면 점수가 0점이나 100점으로 쉽게 치우친다.
+  shortHistoryDays: number | null
 }
 
 // 홈 "내 관심종목" 카드 - 최신 스코어의 사분면과 직전 산출일의 사분면. 스코어가 없으면 점수·사분면이 모두 null이다.
@@ -70,4 +73,5 @@ export interface ScoreRankingResponse {
   // 기간 정렬(1주 이상)일 때만 채워지는 "기간 시작 대비 종합점수(원점수) 변화량" -
   // 실시간/1일 정렬에서는 null.
   scoreChange: number | null
+  shortHistoryDays: number | null
 }

@@ -19,6 +19,8 @@ public record ScoreResponse(
     @Nullable String quadrant,
     @Nullable Boolean divergenceFlag,
     @Nullable String divergenceMessage,
-    boolean insufficientData
+    boolean insufficientData,
+    // ScoreRankingResponse.shortHistoryDays와 같다.
+    @Nullable Integer shortHistoryDays
 ) {
 }

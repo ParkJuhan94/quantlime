@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.quantlime.price.domain.OverseasDailyPrice;
 import com.quantlime.price.dto.LiquiditySnapshot;
 import com.quantlime.price.dto.OverseasStockTradingValue;
+import com.quantlime.price.dto.PriceHistoryDays;
 import com.quantlime.support.DataJpaTestSupport;
 import java.time.LocalDate;
 import java.util.List;
@@ -92,5 +93,22 @@ class OverseasDailyPriceQueryRepositoryImplTest extends DataJpaTestSupport {
     @DisplayName("[전일 종가 조회에 종목코드가 비어 있으면 빈 목록이다]")
     void findLatestBeforeDate_emptyCodes_returnsEmpty() {
         assertThat(overseasDailyPriceRepository.findLatestBeforeDate(List.of(), LocalDate.now())).isEmpty();
+    }
+
+    @Test
+    @DisplayName("[일봉 수가 기준 미만인 종목만 기준일까지의 수와 함께 준다]")
+    void findShortHistories_countsUntilDateAndSkipsLongHistories() {
+        LocalDate until = LocalDate.of(2026, 12, 22);
+        for (int i = 0; i < 3; i++) {
+            overseasDailyPriceRepository.save(candle("LONG", until.minusDays(i), 100.0, 1L));
+        }
+        overseasDailyPriceRepository.save(candle("NEW", until.minusDays(1), 100.0, 1L));
+        overseasDailyPriceRepository.save(candle("NEW", until, 100.0, 1L));
+        overseasDailyPriceRepository.save(candle("NEW", until.plusDays(1), 100.0, 1L)); // 기준일 뒤(세지 않음)
+        overseasDailyPriceRepository.save(candle("OTHER", until, 100.0, 1L)); // 묻지 않은 종목
+
+        assertThat(overseasDailyPriceRepository.findShortHistories(List.of("LONG", "NEW"), until, 3))
+            .containsExactly(new PriceHistoryDays("NEW", 2));
+        assertThat(overseasDailyPriceRepository.findShortHistories(List.of(), until, 3)).isEmpty();
     }
 }

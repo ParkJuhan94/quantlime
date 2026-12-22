@@ -58,6 +58,7 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -289,6 +290,22 @@ class ScoreServiceTest {
     }
 
     @Test
+    @DisplayName("[일봉이 60거래일 미만이면 산출일까지의 일수를 응답하고, 충분하면 null이다]")
+    void getScore_shortHistory_returnsDays() {
+        // given
+        LocalDate scoreDate = LocalDate.of(2026, 12, 22);
+        Score score = Score.of("NLST", scoreDate, 100.0, 100.0, 100.0,
+            null, Quadrant.TREND_UP_OVERSOLD, Divergence.of(false, null), false);
+        given(scoreReader.findTopByStockCodeOrderByScoreDateDesc("NLST")).willReturn(Optional.of(score));
+        given(dailyPriceReader.findShortHistoryDays(List.of("NLST"), scoreDate, 60))
+            .willReturn(Map.of("NLST", 15), Map.of());
+
+        // when & then
+        assertThat(scoreService.getScore("NLST").shortHistoryDays()).isEqualTo(15);
+        assertThat(scoreService.getScore("NLST").shortHistoryDays()).isNull();
+    }
+
+    @Test
     @DisplayName("[저장된 스코어가 없으면 예외가 발생한다]")
     void getScore_notFound_throwsNotFoundException() {
         // given
@@ -332,6 +349,8 @@ class ScoreServiceTest {
         // (2026-09 성능 감사 - ScoreRankingCacheStore 참고).
         given(scoreReader.findTopScoresOrderByCompositeScoreDesc(50, null, null)).willReturn(List.of(score));
         given(stockMasterService.getStocksByCodesInOrder(List.of(STOCK_CODE))).willReturn(List.of(stock));
+        given(dailyPriceReader.findShortHistoryDays(List.of(STOCK_CODE), score.getScoreDate(), 60))
+            .willReturn(Map.of(STOCK_CODE, 15));
 
         // when
         var result = scoreService.getAllStocksScoreRanking(10, "all");
@@ -341,6 +360,7 @@ class ScoreServiceTest {
         assertThat(result.get(0).stockCode()).isEqualTo(STOCK_CODE);
         assertThat(result.get(0).stockName()).isEqualTo("삼성전자");
         assertThat(result.get(0).compositeScore()).isEqualTo(90.0);
+        assertThat(result.get(0).shortHistoryDays()).isEqualTo(15);
         verify(scoreRankingCacheStore).save("all", result);
     }
 
@@ -360,6 +380,7 @@ class ScoreServiceTest {
             .willReturn(List.of(baseA, baseB));
         given(stockMasterService.getStocksByCodesInOrder(List.of("A", "B"))).willReturn(List.of(
             StockFixture.createStock("A", "에이"), StockFixture.createStock("B", "비")));
+        given(dailyPriceReader.findShortHistoryDays(List.of("A", "B"), today, 60)).willReturn(Map.of("B", 33));
 
         // when
         var result = scoreService.getScoreChangeRanking(1L, false, 10, "all", RankingPeriod.WEEK, null);
@@ -368,6 +389,7 @@ class ScoreServiceTest {
         assertThat(result).extracting(ScoreRankingResponse::stockCode).containsExactly("A", "B");
         assertThat(result.get(0).scoreChange()).isEqualTo(20.0);
         assertThat(result.get(1).scoreChange()).isEqualTo(5.0);
+        assertThat(result).extracting(ScoreRankingResponse::shortHistoryDays).containsExactly(null, 33);
         verify(scoreRankingCacheStore).save(eq("all:1w"), any());
     }
 

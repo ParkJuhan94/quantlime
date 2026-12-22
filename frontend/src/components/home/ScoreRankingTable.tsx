@@ -2,7 +2,7 @@ import { useNavigate } from 'react-router-dom'
 import { useFlashOnChange } from '../../hooks/useFlashOnChange'
 import { changeRateColorClass, formatChangeRate, formatPrice, formatTradingAmount } from '../../utils/priceFormat'
 import { quadrantOf } from '../../utils/quadrantStyle'
-import { formatScore } from '../../utils/scoreFormat'
+import { formatScore, formatTopPercent } from '../../utils/scoreFormat'
 import { InfoPopover } from '../common/InfoPopover'
 import { StockLogo } from '../common/StockLogo'
 import { QuadrantSquare } from '../score/QuadrantSquare'
@@ -18,6 +18,9 @@ export interface ScoreRow {
   trendScore: number | null
   meanReversionScore: number | null
   compositeScore: number | null
+  compositePercentile: number | null
+  // 일봉이 60거래일 미만일 때만 그 일수.
+  shortHistoryDays: number | null
   // 1주 변화 정렬에서만 값이 있다 - 기간 시작 대비 원점수 변화량.
   scoreChange: number | null
   // 아래 셋은 ADMIN에게만 채워진다(showPrices).
@@ -91,15 +94,15 @@ function TableHead({ showPrices, showChange }: ColumnOptions) {
         {showPrices && <th className={`pb-2 pl-2 text-right ${WIDE_ONLY}`}>현재가</th>}
         {showChange && <th className="pb-2 pl-2 text-right">점수 변화</th>}
         <th className="pb-2 pl-2 text-right">
-          종합
-          <InfoPopover label="종합점수와 순위">
+          {showChange ? '종합' : '종합 순위'}
+          <InfoPopover label="종합 순위와 종합점수">
+            <GuideItem
+              title="종합 순위"
+              body="두 점수가 같은 시장에서 각각 몇 등인지 구해 평균 낸 순위입니다. 한쪽 점수만 아주 높은 종목이 위를 차지하지 않게 하려는 것이라, 종합점수 순서와 다릅니다."
+            />
             <GuideItem
               title="종합점수"
               body="두 점수의 평균입니다. 두 점수가 반대로 움직이면 50 근처로 모이니 상태와 함께 보세요."
-            />
-            <GuideItem
-              title="상대 순위"
-              body="같은 날 국내 또는 해외 종목끼리 비교한 순위라, 종합점수 순서와 조금 다를 수 있습니다."
             />
           </InfoPopover>
         </th>
@@ -150,7 +153,14 @@ function Row({
             <QuadrantSquare trendScore={row.trendScore} meanReversionScore={row.meanReversionScore} />
           </span>
           <div>
-            <p className="text-sm font-semibold text-gray-900">{row.stockName}</p>
+            <p className="text-sm font-semibold text-gray-900">
+              {row.stockName}
+              {row.shortHistoryDays != null && (
+                <span className="ml-1.5 inline-block whitespace-nowrap rounded bg-gray-100 px-1.5 text-[11px] font-medium leading-[18px] text-gray-600">
+                  이력 짧음 · {row.shortHistoryDays}일
+                </span>
+              )}
+            </p>
             <p className="hidden text-xs text-gray-400 @2xl:block">{row.stockCode}</p>
             {quadrant && (
               <p className="text-xs tabular-nums text-gray-500 @2xl:hidden">
@@ -201,7 +211,11 @@ function Row({
         </td>
       )}
       <td className="whitespace-nowrap py-2.5 pl-2 text-right">
-        <span className="text-sm font-semibold tabular-nums text-gray-900">{formatScore(row.compositeScore)}</span>
+        {/* 줄을 세운 기준을 크게 적는다 - 종합 순위 정렬에서 점수를 크게 두면 순서가 뒤섞인 것처럼 보인다. */}
+        <p className="text-sm font-semibold tabular-nums text-gray-900">
+          {showChange ? formatScore(row.compositeScore) : formatTopPercent(row.compositePercentile)}
+        </p>
+        {!showChange && <p className="text-xs tabular-nums text-gray-500">{formatScore(row.compositeScore)}점</p>}
       </td>
       {showPrices && (
         <td className={`whitespace-nowrap py-2.5 pl-2 text-right text-sm text-gray-900 ${WIDEST_ONLY}`}>

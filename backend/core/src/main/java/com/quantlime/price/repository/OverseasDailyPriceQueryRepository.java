@@ -3,7 +3,9 @@ package com.quantlime.price.repository;
 import com.quantlime.price.domain.OverseasDailyPrice;
 import com.quantlime.price.dto.LiquiditySnapshot;
 import com.quantlime.price.dto.OverseasStockTradingValue;
+import com.quantlime.price.dto.PriceHistoryDays;
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
 
 public interface OverseasDailyPriceQueryRepository {
@@ -41,4 +43,7 @@ public interface OverseasDailyPriceQueryRepository {
      * 자체는 항상 제외한다.
      */
     List<OverseasDailyPrice> findLatestBeforeDate(List<String> stockCodes, LocalDate date);
+
+    /** 국내 {@link DomesticDailyPriceQueryRepository#findShortHistories}와 같다. */
+    List<PriceHistoryDays> findShortHistories(Collection<String> stockCodes, LocalDate until, int lessThan);
 }
