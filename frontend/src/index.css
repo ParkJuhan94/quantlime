@@ -36,20 +36,6 @@
   --color-gray-800: #1d2939;
   --color-gray-900: #101828;
   --color-gray-950: #0c111d;
-
-  /* 등급 배지 전용 색(GradeBadge/ScoreSummaryRow/RankingTable 공용). red/blue
-     스케일은 상승·하락 글자색으로도 쓰여 다크에서 밝게 재매핑되는데, 그 값을
-     배지 배경에 쓰면 글자(white)와 대비가 약해 탁해 보여서 따로 뒀다. */
-  --color-grade-sbuy-bg: #fca5a5;
-  --color-grade-sbuy-fg: #991b1b;
-  --color-grade-buy-bg: #fee2e2;
-  --color-grade-buy-fg: #b91c1c;
-  --color-grade-neutral-bg: #eaecf0;
-  --color-grade-neutral-fg: #475467;
-  --color-grade-sell-bg: #dbeafe;
-  --color-grade-sell-fg: #1d4ed8;
-  --color-grade-ssell-bg: #93c5fd;
-  --color-grade-ssell-fg: #1e3a8a;
 }
 
 /* 다크 모드(2026-10-21) - 컴포넌트마다 dark: 클래스를 붙이는 대신 위 팔레트
@@ -78,16 +64,8 @@
   --color-gray-900: #f4f4f5;
   --color-gray-950: #fafafa;
 
-  --color-grade-sbuy-bg: #5c2a2e;
-  --color-grade-sbuy-fg: #ffa8a2;
-  --color-grade-buy-bg: #3a1f22;
-  --color-grade-buy-fg: #ff9690;
-  --color-grade-neutral-bg: #2e2e32;
-  --color-grade-neutral-fg: #b4b4bb;
-  --color-grade-sell-bg: #1b2a44;
-  --color-grade-sell-fg: #8fb8ff;
-  --color-grade-ssell-bg: #254577;
-  --color-grade-ssell-fg: #a5c8ff;
+  --color-orange-100: #3d2413;
+  --color-orange-700: #ffb27a;
 
   --color-red-50: #2b1318;
   --color-red-100: #3a1a21;
@@ -173,8 +151,8 @@ button:not(:disabled):hover,
     shimmer-sweep 1.6s ease-out 1;
 }
 
-/* 스코어 카드의 현재 등급 박스가 "살아있다"는 느낌을 주는 은은한 글로우
-   펄스 - 색상은 등급 톤(매수=빨강/매도=파랑/중립=회색)에 맞춰 각
+/* 스코어 카드의 현재 상태(사분면) 박스가 "살아있다"는 느낌을 주는 은은한 글로우
+   펄스 - 색상은 상태별 톤에 맞춰
    사용처에서 --glow-color CSS 변수로 주입한다. */
 @keyframes glow-pulse {
   0%,

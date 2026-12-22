@@ -5,15 +5,14 @@ export interface ScoreResponse {
   meanReversionScore: number | null
   compositeScore: number | null
   // v3.0부터 도입 - 같은 날짜·같은 모집단(국내/해외) 대비 상대 순위
-  // (0~100, 높을수록 상위). 등급(grade)은 이 값이 아니라 compositeScore
-  // (절대점수) 기준으로 매겨진다(2026-09-16 재검토 - 등급을 백분위 기준
-  // 으로 매기면 시장 전체가 나쁜 날에도 상위 10%가 기계적으로 STRONG_BUY가
-  // 되는 문제가 있었음) - 화면에는 compositeScore/grade와 이 값을
-  // "원점수"/"상위 N%"로 둘 다 동등하게 병기한다.
+  // (0~100, 높을수록 상위). 화면에는 "상위 N%"로 원점수와 함께 보여준다.
   trendPercentile: number | null
   meanReversionPercentile: number | null
   compositePercentile: number | null
+  // 절대점수 등급(매수/매도 5단계). 이후 수익률과의 관계가 확인되지 않아 화면에는 쓰지 않는다(2026-12-22).
   grade: string | null
+  // 추세추종 x 평균회귀 사분면 이름(utils/quadrantStyle 참고).
+  quadrant: string | null
   divergenceFlag: boolean | null
   divergenceMessage: string | null
   insufficientData: boolean
