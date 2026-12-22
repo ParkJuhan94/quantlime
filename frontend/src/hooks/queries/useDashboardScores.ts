@@ -11,19 +11,20 @@ export function useDashboardScoresQuery(
   scope: 'all' | 'domestic' | 'overseas' = 'all',
   enabled = true,
   period: RankingPeriodCode = 'realtime',
+  quadrant?: string,
 ) {
   return useQuery({
-    queryKey: queryKeys.dashboardScores(watchlistOnly, limit, scope, period),
-    queryFn: () => getDashboardScores(watchlistOnly, limit, scope, period),
+    queryKey: queryKeys.dashboardScores(watchlistOnly, limit, scope, period, quadrant),
+    queryFn: () => getDashboardScores(watchlistOnly, limit, scope, period, quadrant),
     staleTime: 60 * 1000,
     enabled,
   })
 }
 
-export function useWatchlistStatesQuery(scope: 'domestic' | 'overseas', enabled: boolean) {
+export function useWatchlistStatesQuery(enabled: boolean) {
   return useQuery({
-    queryKey: queryKeys.watchlistStates(scope),
-    queryFn: () => getWatchlistStates(scope),
+    queryKey: queryKeys.watchlistStates,
+    queryFn: getWatchlistStates,
     staleTime: 60 * 1000,
     enabled,
   })

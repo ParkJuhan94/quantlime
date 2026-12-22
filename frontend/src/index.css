@@ -232,6 +232,43 @@ button:not(:disabled):hover,
   display: none;
 }
 
+/* 랭킹표처럼 안에서 스크롤되는 박스 - 스크롤바 자리는 늘 비워 두고(내용을 가리거나 밀지 않게) 막대는 마우스를
+   올리거나 포커스가 안에 있을 때만 보인다. 터치 기기는 OS 기본 스크롤바를 따른다.
+   막대 색은 :hover::-webkit-scrollbar-thumb로 직접 바꾸지 말고 변수로 바꿀 것 - Chrome이 막대를 다시 그리지 않아
+   마우스를 올려도 안 보인다. */
+.scroll-on-hover {
+  --scroll-thumb: transparent;
+  overflow: auto;
+  overflow-y: scroll;
+}
+
+.scroll-on-hover:hover,
+.scroll-on-hover:focus-within {
+  --scroll-thumb: var(--color-gray-300);
+}
+
+.scroll-on-hover::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+.scroll-on-hover::-webkit-scrollbar-track,
+.scroll-on-hover::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+.scroll-on-hover::-webkit-scrollbar-thumb {
+  border-radius: 4px;
+  background: var(--scroll-thumb);
+}
+
+@supports not selector(::-webkit-scrollbar) {
+  .scroll-on-hover {
+    scrollbar-width: thin;
+    scrollbar-color: var(--scroll-thumb) transparent;
+  }
+}
+
 /* 리퀴드 글래스(SVG feDisplacementMap 굴절) 실험은 진행했다가 2026-07-20
    피드백으로 코드에서는 전부 제거했다 - 구현 방법론(4-layer 구조, 정적
    패널 판단 기준, Safari 폴백 한계, 성능 체크법)은 재사용을 위해

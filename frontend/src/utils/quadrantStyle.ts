@@ -18,6 +18,14 @@ export const QUADRANT_BADGE_STYLES: Record<string, string> = {
 
 export const QUADRANT_ORDER = ['상승추세 눌림목', '추세 연장·과열', '낙폭과대·위험', '하락추세 반등실패']
 
+// 랭킹 API의 quadrant 파라미터 값.
+export const QUADRANT_CODES: Record<string, string> = {
+  '상승추세 눌림목': 'trend_up_oversold',
+  '추세 연장·과열': 'trend_up_overbought',
+  '낙폭과대·위험': 'trend_down_oversold',
+  '하락추세 반등실패': 'trend_down_overbought',
+}
+
 export const QUADRANT_DOT_STYLES: Record<string, string> = {
   '상승추세 눌림목': 'bg-red-600',
   '추세 연장·과열': 'bg-orange-400',

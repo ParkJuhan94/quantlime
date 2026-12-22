@@ -2,7 +2,8 @@ import { useNavigate } from 'react-router-dom'
 import { useFlashOnChange } from '../../hooks/useFlashOnChange'
 import { changeRateColorClass, formatChangeRate, formatPrice, formatTradingAmount } from '../../utils/priceFormat'
 import { quadrantOf } from '../../utils/quadrantStyle'
-import { formatScore, formatTopPercent } from '../../utils/scoreFormat'
+import { formatScore } from '../../utils/scoreFormat'
+import { InfoPopover } from '../common/InfoPopover'
 import { StockLogo } from '../common/StockLogo'
 import { GRADE_STYLES } from '../score/GradeBadge'
 import { QuadrantSquare } from '../score/QuadrantSquare'
@@ -10,7 +11,6 @@ import { openStockDetail } from './openStockDetail'
 import { WatchButton } from './WatchButton'
 
 export interface ScoreRow {
-  // 상태 필터를 걸기 전 목록에서의 순위 - 필터로 행이 빠져도 번호를 다시 매기지 않는다.
   rank: number
   stockCode: string
   stockName: string
@@ -19,7 +19,6 @@ export interface ScoreRow {
   trendScore: number | null
   meanReversionScore: number | null
   compositeScore: number | null
-  compositePercentile: number | null
   grade: string | null
   // 1주 변화 정렬에서만 값이 있다 - 기간 시작 대비 원점수 변화량.
   scoreChange: number | null
@@ -34,9 +33,22 @@ interface ColumnOptions {
   showChange: boolean
 }
 
-// 카드 폭이 좁으면(@2xl 미만 - 모바일, 사이드패널을 편 작은 데스크톱) 상태·점수 막대·상대 순위 열을 숨기고
-// 종목 칸에 "상태 · 추세 / 회귀"로 접어 넣는다. 화면 폭이 아니라 카드 폭 기준이라 패널 접힘에도 맞춰진다.
+// 카드 폭이 좁으면(@2xl 미만 - 모바일, 사이드패널을 편 작은 데스크톱) 상태·점수 막대·시세 열을 숨기고
+// 종목 칸에 "상태 · 추세 / 회귀"와 시세를 접어 넣는다. 화면 폭이 아니라 카드 폭 기준이라 패널 접힘에도 맞춰진다.
 const WIDE_ONLY = 'hidden @2xl:table-cell'
+// 거래대금은 시세까지 넣고도 폭이 남을 때만 보인다 - 좁은 폭에서 표가 옆으로 잘리지 않게 한다.
+const WIDEST_ONLY = 'hidden @min-[800px]:table-cell'
+
+const TREND_GUIDE = '오르는 흐름이 얼마나 뚜렷한지 봅니다. 높을수록 상승추세입니다.'
+const REVERSION_GUIDE = '평소보다 얼마나 눌렸는지 봅니다. 높을수록 많이 눌렸고, 낮을수록 과열입니다.'
+
+function GuideItem({ title, body }: { title: string; body: string }) {
+  return (
+    <p className="mt-2 first:mt-0">
+      <span className="font-semibold text-gray-900">{title}</span> {body}
+    </p>
+  )
+}
 
 function ScoreBar({ value }: { value: number | null }) {
   return (
@@ -58,16 +70,42 @@ function TableHead({ showPrices, showChange }: ColumnOptions) {
         <th className="w-10 pb-2 @2xl:w-16">
           <span className="hidden @2xl:inline">순위</span>
         </th>
-        <th className="pb-2">종목</th>
+        <th className="pb-2">
+          종목
+          <span className="@2xl:hidden">
+            {' '}
+            · 추세추종 / 평균회귀
+            <InfoPopover label="추세추종과 평균회귀">
+              <GuideItem title="추세추종" body={TREND_GUIDE} />
+              <GuideItem title="평균회귀" body={REVERSION_GUIDE} />
+            </InfoPopover>
+          </span>
+        </th>
         <th className={`pb-2 ${WIDE_ONLY}`}>상태</th>
-        <th className={`w-[16%] pb-2 ${WIDE_ONLY}`}>추세추종</th>
-        <th className={`w-[16%] pb-2 ${WIDE_ONLY}`}>평균회귀</th>
-        {showPrices && <th className="pb-2 pl-2 text-right">현재가</th>}
-        {showPrices && <th className="pb-2 pl-2 text-right">등락률</th>}
+        <th className={`${showPrices ? 'w-[12%]' : 'w-[18%]'} pb-2 ${WIDE_ONLY}`}>
+          추세추종
+          <InfoPopover label="추세추종">{TREND_GUIDE}</InfoPopover>
+        </th>
+        <th className={`${showPrices ? 'w-[12%]' : 'w-[18%]'} pb-2 ${WIDE_ONLY}`}>
+          평균회귀
+          <InfoPopover label="평균회귀">{REVERSION_GUIDE}</InfoPopover>
+        </th>
+        {showPrices && <th className={`pb-2 pl-2 text-right ${WIDE_ONLY}`}>현재가</th>}
         {showChange && <th className="pb-2 pl-2 text-right">점수 변화</th>}
-        <th className="pb-2 pl-2 text-right">종합</th>
-        {showPrices && <th className="pb-2 pl-2 text-right">거래대금</th>}
-        <th className={`pb-2 pl-3 text-right ${WIDE_ONLY}`}>상대 순위</th>
+        <th className="pb-2 pl-2 text-right">
+          종합
+          <InfoPopover label="종합점수와 순위">
+            <GuideItem
+              title="종합점수와 등급"
+              body="두 점수를 합친 절대 기준입니다. 시장이 나쁜 날에는 매수 등급이 줄어듭니다."
+            />
+            <GuideItem
+              title="상대 순위"
+              body="같은 날 국내 또는 해외 종목끼리 비교한 순위라, 종합점수 순서와 조금 다를 수 있습니다."
+            />
+          </InfoPopover>
+        </th>
+        {showPrices && <th className={`pb-2 pl-2 text-right ${WIDEST_ONLY}`}>거래대금</th>}
       </tr>
     </thead>
   )
@@ -102,7 +140,7 @@ function Row({
       <td className="py-2.5">
         <div className="flex items-center gap-2">
           <WatchButton stockCode={row.stockCode} isWatched={isWatched} onToggleWatch={onToggleWatch} />
-          <span className="hidden text-xs font-semibold text-gray-300 @2xl:inline">{row.rank}</span>
+          <span className="hidden text-xs font-semibold text-gray-500 @2xl:inline">{row.rank}</span>
         </div>
       </td>
       <td className="py-2.5">
@@ -113,13 +151,18 @@ function Row({
           <span className="flex shrink-0 @2xl:hidden">
             <QuadrantSquare trendScore={row.trendScore} meanReversionScore={row.meanReversionScore} />
           </span>
-          {/* 시세 열이 있는 화면(ADMIN)은 좁으면 이름을 꺾지 않고 표를 가로로 스크롤한다. */}
-          <div className={showPrices ? 'whitespace-nowrap' : ''}>
+          <div>
             <p className="text-sm font-semibold text-gray-900">{row.stockName}</p>
             <p className="hidden text-xs text-gray-400 @2xl:block">{row.stockCode}</p>
             {quadrant && (
               <p className="text-xs tabular-nums text-gray-500 @2xl:hidden">
                 {quadrant} · {Math.round(row.trendScore ?? 0)} / {Math.round(row.meanReversionScore ?? 0)}
+              </p>
+            )}
+            {showPrices && (
+              <p className="text-xs tabular-nums text-gray-900 @2xl:hidden">
+                {formatPrice(row.price, currency)}{' '}
+                <span className={changeRateColorClass(row.changeRate)}>{formatChangeRate(row.changeRate)}</span>
               </p>
             )}
           </div>
@@ -138,18 +181,16 @@ function Row({
         <ScoreBar value={row.meanReversionScore} />
       </td>
       {showPrices && (
-        <>
-          <td className="py-2.5 pl-2 text-right text-sm font-semibold text-gray-900">
-            {formatPrice(row.price, currency)}
-          </td>
-          <td className="py-2.5 pl-2 text-right">
+        <td className={`whitespace-nowrap pl-2 text-right ${WIDE_ONLY}`}>
+          <p className="text-sm font-semibold text-gray-900">{formatPrice(row.price, currency)}</p>
+          <p className="text-xs">
             <span
-              className={`rounded px-1.5 py-0.5 text-sm font-light transition-colors duration-[1500ms] ${changeRateColorClass(row.changeRate)} ${flashClass}`}
+              className={`rounded transition-colors duration-[1500ms] ${changeRateColorClass(row.changeRate)} ${flashClass}`}
             >
               {formatChangeRate(row.changeRate)}
             </span>
-          </td>
-        </>
+          </p>
+        </td>
       )}
       {showChange && (
         <td
@@ -172,7 +213,7 @@ function Row({
         )}
       </td>
       {showPrices && (
-        <td className="py-2.5 pl-2 text-right text-sm text-gray-900">
+        <td className={`whitespace-nowrap py-2.5 pl-2 text-right text-sm text-gray-900 ${WIDEST_ONLY}`}>
           {row.tradingAmount != null ? (
             formatTradingAmount(row.tradingAmount, currency)
           ) : (
@@ -180,9 +221,6 @@ function Row({
           )}
         </td>
       )}
-      <td className={`whitespace-nowrap py-2.5 pl-3 text-right text-sm tabular-nums text-gray-500 ${WIDE_ONLY}`}>
-        {formatTopPercent(row.compositePercentile)}
-      </td>
     </tr>
   )
 }
@@ -255,14 +293,11 @@ export function ScoreRankingSkeletonTable({ showPrices }: { showPrices: boolean 
             <td className={`py-2.5 pr-3 ${WIDE_ONLY}`}>
               <span className="block h-1.5 rounded bg-gray-100" />
             </td>
-            {showPrices && <td colSpan={2} />}
+            {showPrices && <td className={WIDE_ONLY} />}
             <td className="py-2.5 text-right">
               <span className="ml-auto inline-block h-5 w-14 rounded-lg bg-gray-100" />
             </td>
-            {showPrices && <td />}
-            <td className={`py-2.5 text-right ${WIDE_ONLY}`}>
-              <span className="ml-auto inline-block h-3 w-12 rounded bg-gray-100" />
-            </td>
+            {showPrices && <td className={WIDEST_ONLY} />}
           </tr>
         ))}
       </tbody>
