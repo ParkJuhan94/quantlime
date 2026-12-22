@@ -14,10 +14,3 @@ export function formatScoreDate(dateStr: string | null | undefined): string {
   const [, month, day] = dateStr.split('-')
   return `${Number(month)}월 ${Number(day)}일`
 }
-
-// 백분위(0~100, 높을수록 상위)를 "상위 N%"로 - 반올림하면 "상위 0.0%"가 되는 1등권은 "최상위"로 쓴다.
-export function formatTopPercent(percentile: number | null | undefined): string {
-  if (percentile == null) return '-'
-  const top = 100 - percentile
-  return top < 0.1 ? '최상위' : `상위 ${top.toFixed(1)}%`
-}

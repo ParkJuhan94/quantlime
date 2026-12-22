@@ -1,6 +1,7 @@
 package com.quantlime.score.repository;
 
 import com.quantlime.score.domain.PeerGroup;
+import com.quantlime.score.domain.Quadrant;
 import com.quantlime.score.domain.Score;
 import com.quantlime.stock.domain.MarketType;
 import java.time.LocalDate;
@@ -26,8 +27,10 @@ public interface ScoreQueryRepository {
      *                     종목만 대상으로 정렬한다(2026-07-30 추가 - 이
      *                     필터가 없으면 국내/해외 스코어 분포 차이 때문에
      *                     상위 N개가 한쪽 시장으로 쏠리는 문제가 있었음).
+     * @param quadrant    지정하면 그 사분면 종목 중 상위 N개, null이면 전체.
      */
-    List<Score> findTopScoresOrderByCompositeScoreDesc(int limit, @Nullable List<MarketType> marketTypes);
+    List<Score> findTopScoresOrderByCompositeScoreDesc(
+        int limit, @Nullable List<MarketType> marketTypes, @Nullable Quadrant quadrant);
 
     /**
      * {@code marketTypes}(상장·가격지원·유동성 조건을 모두 만족하는

@@ -3,6 +3,7 @@ package com.quantlime.score.repository;
 import com.quantlime.price.domain.QStockLiquidity;
 import com.quantlime.score.domain.PeerGroup;
 import com.quantlime.score.domain.QScore;
+import com.quantlime.score.domain.Quadrant;
 import com.quantlime.score.domain.Score;
 import com.quantlime.stock.domain.ListingStatus;
 import com.quantlime.stock.domain.MarketType;
@@ -47,7 +48,8 @@ public class ScoreQueryRepositoryImpl implements ScoreQueryRepository {
     }
 
     @Override
-    public List<Score> findTopScoresOrderByCompositeScoreDesc(int limit, @Nullable List<MarketType> marketTypes) {
+    public List<Score> findTopScoresOrderByCompositeScoreDesc(
+        int limit, @Nullable List<MarketType> marketTypes, @Nullable Quadrant quadrant) {
         QScore score = QScore.score;
 
         List<String> eligibleStockCodes = eligibleStockCodes(marketTypes);
@@ -63,7 +65,8 @@ public class ScoreQueryRepositoryImpl implements ScoreQueryRepository {
             .selectFrom(score)
             .where(
                 score.stockCode.in(eligibleStockCodes),
-                score.scoreDate.eq(latestBatchDate))
+                score.scoreDate.eq(latestBatchDate),
+                quadrant == null ? null : score.quadrant.eq(quadrant))
             .orderBy(score.compositePercentile.desc().nullsLast())
             .limit(limit)
             .fetch();

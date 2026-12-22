@@ -3,6 +3,8 @@ import { useAuth } from '../../auth/useAuth'
 import { useIsAdmin } from '../../hooks/useIsAdmin'
 import { useRemoveWatchlist, useWatchlistQuery } from '../../hooks/queries/useWatchlist'
 import { useWatchlistGroupsQuery } from '../../hooks/queries/useWatchlistGroups'
+import { useWatchlistStatesQuery } from '../../hooks/queries/useDashboardScores'
+import { useIsPremium } from '../../hooks/queries/useSubscription'
 import { useStockPricesQuery } from '../../hooks/queries/useStockPrices'
 import { useStockPriceSocket } from '../../hooks/useStockPriceSocket'
 import { recentlyViewedStorage } from '../../storage/recentlyViewedStorage'
@@ -25,6 +27,9 @@ export function AppSidePanel({ onWidthChange }: AppSidePanelProps) {
   const watchlistQuery = useWatchlistQuery(isAuthenticated)
   const groupsQuery = useWatchlistGroupsQuery(isAuthenticated)
   const removeWatchlist = useRemoveWatchlist()
+  const { hasPremiumAccess } = useIsPremium()
+  const statesQuery = useWatchlistStatesQuery(isAuthenticated && hasPremiumAccess)
+  const watchlistStates = new Map((statesQuery.data ?? []).map((state) => [state.stockCode, state]))
 
   const [panelTab, setPanelTab] = useState<SidePanelTab>('watch')
   // 비로그인에게 패널은 "로그인이 필요해요"뿐이라 접힌 채로 시작한다. 직접 접고 편 뒤에는 그 선택을 따른다.
@@ -85,6 +90,7 @@ export function AppSidePanel({ onWidthChange }: AppSidePanelProps) {
         watchlistGroups={watchlistGroups}
         watchlistLoading={isAuthenticated && watchlistQuery.isLoading}
         watchlistLivePrices={watchlistLivePrices}
+        watchlistStates={watchlistStates}
         onRemoveWatch={(stockCode) => removeWatchlist.mutate(stockCode)}
         recentlyViewed={recentlyViewed}
         recentlyViewedLivePrices={recentlyViewedLivePrices}

@@ -1,6 +1,7 @@
 package com.quantlime.score.implement;
 
 import com.quantlime.score.domain.PeerGroup;
+import com.quantlime.score.domain.Quadrant;
 import com.quantlime.score.domain.Score;
 import com.quantlime.score.repository.ScoreRepository;
 import com.quantlime.stock.domain.MarketType;
@@ -47,7 +48,8 @@ public class ScoreReader {
         return scoreRepository.findLatestScoresOnOrBefore(stockCodes, date);
     }
 
-    public List<Score> findTopScoresOrderByCompositeScoreDesc(int limit, @Nullable List<MarketType> marketTypes) {
-        return scoreRepository.findTopScoresOrderByCompositeScoreDesc(limit, marketTypes);
+    public List<Score> findTopScoresOrderByCompositeScoreDesc(
+        int limit, @Nullable List<MarketType> marketTypes, @Nullable Quadrant quadrant) {
+        return scoreRepository.findTopScoresOrderByCompositeScoreDesc(limit, marketTypes, quadrant);
     }
 }

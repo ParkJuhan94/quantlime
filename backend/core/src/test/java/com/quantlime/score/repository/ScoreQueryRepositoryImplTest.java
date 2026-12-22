@@ -6,6 +6,7 @@ import com.quantlime.price.domain.StockLiquidity;
 import com.quantlime.price.repository.StockLiquidityRepository;
 import com.quantlime.score.domain.Divergence;
 import com.quantlime.score.domain.PeerGroup;
+import com.quantlime.score.domain.Quadrant;
 import com.quantlime.score.domain.Score;
 import com.quantlime.stock.domain.ListingStatus;
 import com.quantlime.stock.domain.MarketType;
@@ -86,7 +87,7 @@ class ScoreQueryRepositoryImplTest extends DataJpaTestSupport {
         scoreRepository.save(score("035420", LocalDate.of(2026, 7, 18), 70.0));
 
         // when: marketTypes 필터 없음(null) - 전체 대상
-        List<Score> result = scoreRepository.findTopScoresOrderByCompositeScoreDesc(2, null);
+        List<Score> result = scoreRepository.findTopScoresOrderByCompositeScoreDesc(2, null, null);
 
         // then
         assertThat(result).hasSize(2);
@@ -107,7 +108,7 @@ class ScoreQueryRepositoryImplTest extends DataJpaTestSupport {
 
         // when
         List<Score> domesticOnly = scoreRepository
-            .findTopScoresOrderByCompositeScoreDesc(10, MarketType.domesticValues());
+            .findTopScoresOrderByCompositeScoreDesc(10, MarketType.domesticValues(), null);
 
         // then
         assertThat(domesticOnly).extracting(Score::getStockCode).containsExactly("005930");
@@ -129,10 +130,34 @@ class ScoreQueryRepositoryImplTest extends DataJpaTestSupport {
         scoreRepository.save(score("999002", LocalDate.of(2026, 7, 18), 98.0));
 
         // when: marketTypes 필터 없음(scope=all)
-        List<Score> result = scoreRepository.findTopScoresOrderByCompositeScoreDesc(10, null);
+        List<Score> result = scoreRepository.findTopScoresOrderByCompositeScoreDesc(10, null, null);
 
         // then
         assertThat(result).extracting(Score::getStockCode).containsExactly("005930");
+    }
+
+    @Test
+    @DisplayName("[사분면을 지정하면 상위 N개를 자르기 전에 거른다 - 전체 상위권 밖의 종목도 나온다]")
+    void findTopScoresOrderByCompositeScoreDesc_filtersByQuadrantBeforeLimit() {
+        // given: 눌림목 2개가 상위, 반등실패 1개가 최하위
+        LocalDate day = LocalDate.of(2026, 7, 18);
+        saveScoreInQuadrant("005930", day, 90.0, Quadrant.TREND_UP_OVERSOLD);
+        saveScoreInQuadrant("000660", day, 80.0, Quadrant.TREND_UP_OVERSOLD);
+        saveScoreInQuadrant("035420", day, 10.0, Quadrant.TREND_DOWN_OVERBOUGHT);
+
+        // when
+        List<Score> result = scoreRepository
+            .findTopScoresOrderByCompositeScoreDesc(1, null, Quadrant.TREND_DOWN_OVERBOUGHT);
+
+        // then
+        assertThat(result).extracting(Score::getStockCode).containsExactly("035420");
+    }
+
+    private void saveScoreInQuadrant(String stockCode, LocalDate day, double percentile, Quadrant quadrant) {
+        seedEligibleStock(stockCode, MarketType.KOSPI);
+        Score score = Score.of(stockCode, day, 50.0, 50.0, 50.0, null, quadrant, Divergence.of(false, null), false);
+        score.applyNormalization(percentile, percentile, percentile, PeerGroup.DOMESTIC);
+        scoreRepository.save(score);
     }
 
     private Score scoreWithComposite(String stockCode, LocalDate scoreDate, Double compositeScore) {

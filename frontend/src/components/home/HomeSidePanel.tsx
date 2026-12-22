@@ -2,8 +2,11 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import type { WatchlistGroupResponse, WatchlistResponse } from '../../types/watchlist'
 import type { PriceBroadcastMessage } from '../../types/realtime'
+import type { WatchlistStateResponse } from '../../types/score'
 import type { RecentlyViewedStock } from '../../storage/recentlyViewedStorage'
 import { StockLogo } from '../common/StockLogo'
+import { QUADRANT_DOT_STYLES } from '../../utils/quadrantStyle'
+import { isQuadrantChanged } from '../../utils/watchlistState'
 import { changeRateColorClass, currencyForMarketType, formatChangeRate, formatPrice } from '../../utils/priceFormat'
 import { WatchlistGroupMenu } from './WatchlistGroupMenu'
 import { GroupNameDialog } from './GroupNameDialog'
@@ -23,6 +26,7 @@ interface HomeSidePanelProps {
   watchlistGroups: WatchlistGroupResponse[]
   watchlistLoading: boolean
   watchlistLivePrices: Record<string, PriceBroadcastMessage>
+  watchlistStates: Map<string, WatchlistStateResponse>
   onRemoveWatch: (stockCode: string) => void
   recentlyViewed: RecentlyViewedStock[]
   recentlyViewedLivePrices: Record<string, PriceBroadcastMessage>
@@ -36,6 +40,22 @@ const TAB_ICONS: { key: SidePanelTab; label: string }[] = [
   { key: 'recent', label: '최근 본' },
 ]
 
+// 관심종목의 현재 상태(사분면). 직전 거래일과 달라졌을 때만 이전 상태를 한 줄 더 보여준다.
+function StockState({ state }: { state: WatchlistStateResponse }) {
+  if (!state.quadrant) return null
+  return (
+    <>
+      <span className="flex items-center gap-1.5 text-xs text-gray-600">
+        <span className={`h-2 w-2 shrink-0 rounded-full ${QUADRANT_DOT_STYLES[state.quadrant]}`} />
+        <span className="truncate">{state.quadrant}</span>
+      </span>
+      {isQuadrantChanged(state) && (
+        <span className="block truncate text-xs font-medium text-gray-900">직전 {state.previousQuadrant}</span>
+      )}
+    </>
+  )
+}
+
 function StockRow({
   stockCode,
   stockName,
@@ -43,6 +63,7 @@ function StockRow({
   marketType,
   showPrices,
   live,
+  state,
   onRemove,
 }: {
   stockCode: string
@@ -54,6 +75,7 @@ function StockRow({
   marketType?: string
   showPrices: boolean
   live?: PriceBroadcastMessage
+  state?: WatchlistStateResponse
   onRemove?: () => void
 }) {
   return (
@@ -65,7 +87,10 @@ function StockRow({
           overseas={currencyForMarketType(marketType) === 'USD'}
           className="h-7 w-7"
         />
-        <span className="truncate text-sm font-medium text-gray-900">{stockName}</span>
+        <span className="min-w-0">
+          <span className="block truncate text-sm font-medium text-gray-900">{stockName}</span>
+          {state && <StockState state={state} />}
+        </span>
       </Link>
       <div className="flex items-center gap-2">
         {showPrices && (
@@ -132,6 +157,7 @@ function GroupSection({
   items,
   showPrices,
   watchlistLivePrices,
+  watchlistStates,
   onRemoveWatch,
   onTitleClick,
 }: {
@@ -140,6 +166,7 @@ function GroupSection({
   items: WatchlistResponse[]
   showPrices: boolean
   watchlistLivePrices: Record<string, PriceBroadcastMessage>
+  watchlistStates: Map<string, WatchlistStateResponse>
   onRemoveWatch: (stockCode: string) => void
   onTitleClick: () => void
 }) {
@@ -198,6 +225,7 @@ function GroupSection({
                 marketType={item.marketType}
                 showPrices={showPrices}
                 live={watchlistLivePrices[item.stockCode]}
+                state={watchlistStates.get(item.stockCode)}
                 onRemove={() => onRemoveWatch(item.stockCode)}
               />
             ))}
@@ -215,6 +243,7 @@ export function HomeSidePanel({
   watchlistGroups,
   watchlistLoading,
   watchlistLivePrices,
+  watchlistStates,
   onRemoveWatch,
   recentlyViewed,
   recentlyViewedLivePrices,
@@ -262,6 +291,7 @@ export function HomeSidePanel({
                       marketType={item.marketType}
                       showPrices={showPrices}
                       live={watchlistLivePrices[item.stockCode]}
+                      state={watchlistStates.get(item.stockCode)}
                       onRemove={() => onRemoveWatch(item.stockCode)}
                     />
                   ))}
@@ -277,6 +307,7 @@ export function HomeSidePanel({
                       items={watchlist.filter((item) => item.groupId === group.id)}
                       showPrices={showPrices}
                       watchlistLivePrices={watchlistLivePrices}
+                      watchlistStates={watchlistStates}
                       onRemoveWatch={onRemoveWatch}
                       onTitleClick={() => setQuickActionGroup(group)}
                     />

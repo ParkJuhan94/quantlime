@@ -26,7 +26,8 @@ export function RankingHeader({ scope, onScopeChange }: { scope: Scope; onScopeC
           {scope === 'domestic' ? '국내' : '해외'} 종목 {isAdmin ? '랭킹' : '스코어 랭킹'}
         </h1>
         <p className="mt-1 text-xs text-gray-500">
-          {latestDate && `${formatScoreDate(latestDate)} 종가 기준 · `}스코어는 매일 장 마감 뒤 한 번 계산
+          {latestDate && `${formatScoreDate(latestDate)} ${scope === 'domestic' ? '종가' : '시세'} 기준 · `}스코어는
+          매일 장 마감 뒤 한 번 계산
         </p>
       </div>
       <div className="flex rounded-xl bg-gray-200 p-1">

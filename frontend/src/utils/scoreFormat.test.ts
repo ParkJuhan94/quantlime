@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatScore, formatScoreDate, formatTopPercent } from './scoreFormat'
+import { formatScore, formatScoreDate } from './scoreFormat'
 
 describe('formatScore', () => {
   it('소수 1자리로 반올림하고 null/undefined는 "-"다', () => {
@@ -21,13 +21,5 @@ describe('formatScoreDate', () => {
     expect(formatScoreDate(null)).toBe('-')
     expect(formatScoreDate(undefined)).toBe('-')
     expect(formatScoreDate('')).toBe('-')
-  })
-})
-
-describe('formatTopPercent', () => {
-  it('백분위를 "상위 N%"로 바꾸고 1등권은 "최상위", 값이 없으면 "-"다', () => {
-    expect(formatTopPercent(97.3)).toBe('상위 2.7%')
-    expect(formatTopPercent(100)).toBe('최상위')
-    expect(formatTopPercent(null)).toBe('-')
   })
 })

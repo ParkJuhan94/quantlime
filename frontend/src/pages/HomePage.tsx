@@ -6,8 +6,6 @@ import { useWatchlistGroupsQuery } from '../hooks/queries/useWatchlistGroups'
 import { MarketIndexRow } from '../components/home/MarketIndexRow'
 import { RankingTable, type Scope } from '../components/home/RankingTable'
 import { RankingHeader } from '../components/home/RankingHeader'
-import { ScoreGuide } from '../components/home/ScoreGuide'
-import { WatchlistStates } from '../components/home/WatchlistStates'
 import { AddToWatchlistGroupPicker } from '../components/home/AddToWatchlistGroupPicker'
 import { rankingFilterStorage } from '../storage/rankingFilterStorage'
 
@@ -20,7 +18,7 @@ export function HomePage() {
   const [addTargetStockCode, setAddTargetStockCode] = useState<string | null>(null)
   const [scope, setScopeState] = useState<Scope>(() => rankingFilterStorage.read().scope)
 
-  // 국내/해외는 제목·관심종목 상태·랭킹이 함께 따른다.
+  // 국내/해외는 제목과 랭킹이 함께 따른다.
   function setScope(next: Scope) {
     setScopeState(next)
     rankingFilterStorage.write({ ...rankingFilterStorage.read(), scope: next })
@@ -44,8 +42,6 @@ export function HomePage() {
     <div className="space-y-4">
       {isAdmin && <MarketIndexRow />}
       <RankingHeader scope={scope} onScopeChange={setScope} />
-      <ScoreGuide />
-      <WatchlistStates scope={scope} />
       <RankingTable scope={scope} watchlistCodes={watchlistCodes} onToggleWatch={toggleWatch} />
       <p className="px-4 py-3 text-center text-xs leading-relaxed text-gray-400">
         퀀트라임에서 제공되는 스코어·코멘트는 투자 판단을 위한 단순 참고용 정보이며, 투자 제안이나 종목 추천이 아닙니다.

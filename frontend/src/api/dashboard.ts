@@ -7,16 +7,15 @@ export async function getDashboardScores(
   limit = 10,
   scope: 'all' | 'domestic' | 'overseas' = 'all',
   period: RankingPeriodCode = 'realtime',
+  quadrant?: string,
 ): Promise<ScoreRankingResponse[]> {
   const { data } = await apiClient.get<ScoreRankingResponse[]>('/api/dashboard/scores', {
-    params: { watchlistOnly, limit, scope, period },
+    params: { watchlistOnly, limit, scope, period, quadrant },
   })
   return data
 }
 
-export async function getWatchlistStates(scope: 'domestic' | 'overseas'): Promise<WatchlistStateResponse[]> {
-  const { data } = await apiClient.get<WatchlistStateResponse[]>('/api/dashboard/watchlist-states', {
-    params: { scope },
-  })
+export async function getWatchlistStates(): Promise<WatchlistStateResponse[]> {
+  const { data } = await apiClient.get<WatchlistStateResponse[]>('/api/dashboard/watchlist-states')
   return data
 }
