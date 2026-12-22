@@ -118,6 +118,41 @@ class TelegramPostFilterServiceTest {
         assertThat(post3.getStatus()).isEqualTo(TelegramPostStatus.SELECTED);
     }
 
+    @Test
+    @DisplayName("[link_news 채널은 URL을 뺀 글자 수로 판단한다 - 긴 URL만 있는 글은 탈락, 제목이 있으면 통과]")
+    void applyFilters_linkNews_countsWithoutUrl() {
+        // given
+        Channel channel = channelOf(new TelegramFilterConfig(20, List.of(), true));
+        String url = "https://news.test/article/20261217134337637752ef3eec34";
+        TelegramPost linkOnly = postOf(channel, url, LocalDateTime.now());
+        TelegramPost titled = postOf(channel, "지투지바이오, 치매치료제 유럽 라이선스 계약\n" + url, LocalDateTime.now());
+        given(telegramPostReader.findByChannelAndStatus(channel, TelegramPostStatus.DISCOVERED))
+            .willReturn(List.of(linkOnly, titled));
+
+        // when
+        telegramPostFilterService.applyFilters(channel);
+
+        // then
+        assertThat(linkOnly.getStatus()).isEqualTo(TelegramPostStatus.FILTERED_OUT);
+        assertThat(titled.getStatus()).isEqualTo(TelegramPostStatus.SELECTED);
+    }
+
+    @Test
+    @DisplayName("[link_news가 꺼진 채널은 지금처럼 URL까지 센다]")
+    void applyFilters_notLinkNews_countsUrl() {
+        // given
+        Channel channel = channelOf(new TelegramFilterConfig(20, List.of()));
+        TelegramPost post = postOf(channel, "https://news.test/article/20261217134337637752", LocalDateTime.now());
+        given(telegramPostReader.findByChannelAndStatus(channel, TelegramPostStatus.DISCOVERED))
+            .willReturn(List.of(post));
+
+        // when
+        telegramPostFilterService.applyFilters(channel);
+
+        // then
+        assertThat(post.getStatus()).isEqualTo(TelegramPostStatus.SELECTED);
+    }
+
     private Channel channelOf(TelegramFilterConfig filterConfig) {
         return Channel.ofTelegram("testhandle", "테스트 채널", 30, filterConfig);
     }
