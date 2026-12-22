@@ -137,6 +137,31 @@ class ScoreQueryRepositoryImplTest extends DataJpaTestSupport {
     }
 
     @Test
+    @DisplayName("[국내와 해외의 최신 산출일이 달라도 각 시장의 최신 스코어를 돌려준다 - 해외는 보통 하루 늦다]")
+    void latestScores_useLatestDatePerMarket() {
+        // given: 국내 최신 7/18, 해외 최신 7/17. 해외의 더 오래된 행(7/16)은 빠져야 한다
+        LocalDate domesticDay = LocalDate.of(2026, 7, 18);
+        LocalDate overseasDay = domesticDay.minusDays(1);
+        seedEligibleStock("005930", MarketType.KOSPI);
+        seedEligibleStock("AAPL", MarketType.NASDAQ);
+        scoreRepository.save(score("005930", overseasDay, 99.0));
+        scoreRepository.save(score("005930", domesticDay, 60.0));
+        scoreRepository.save(score("AAPL", overseasDay.minusDays(1), 98.0));
+        scoreRepository.save(score("AAPL", overseasDay, 90.0));
+
+        // when
+        List<Score> overseas = scoreRepository
+            .findTopScoresOrderByCompositeScoreDesc(10, MarketType.overseasValues(), null);
+        List<Score> all = scoreRepository.findTopScoresOrderByCompositeScoreDesc(10, null, null);
+        List<Score> normalizationTargets = scoreRepository.findLatestScoresForNormalization(MarketType.overseasValues());
+
+        // then
+        assertThat(overseas).extracting(Score::getScoreDate).containsExactly(overseasDay);
+        assertThat(all).extracting(Score::getCompositePercentile).containsExactly(90.0, 60.0);
+        assertThat(normalizationTargets).extracting(Score::getScoreDate).containsExactly(overseasDay);
+    }
+
+    @Test
     @DisplayName("[사분면을 지정하면 상위 N개를 자르기 전에 거른다 - 전체 상위권 밖의 종목도 나온다]")
     void findTopScoresOrderByCompositeScoreDesc_filtersByQuadrantBeforeLimit() {
         // given: 눌림목 2개가 상위, 반등실패 1개가 최하위

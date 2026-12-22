@@ -462,6 +462,10 @@ class ScoreServiceTest {
         // when
         scoreService.recalculateOverseasScore("AAPL");
 
+        // 고정 시각은 뉴욕 9/30 오전이라 아직 끝나지 않은 9/30 봉은 조회하지 않는다
+        verify(dailyPriceReader).findOverseasByCodesBetweenDesc(
+            eq(List.of("AAPL")), any(), eq(LocalDate.of(2026, 9, 29)));
+
         // then
         verify(scoreAppender).saveAll(response.scores());
     }

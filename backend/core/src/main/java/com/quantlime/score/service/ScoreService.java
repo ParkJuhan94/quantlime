@@ -9,6 +9,7 @@ import com.quantlime.price.domain.StockLiquidity;
 import com.quantlime.price.implement.DailyPriceReader;
 import com.quantlime.price.implement.StockLiquidityReader;
 import com.quantlime.price.service.DomesticDailyPriceService;
+import com.quantlime.price.util.OverseasTradingDayPolicy;
 import com.quantlime.score.cache.ScoreRankingCacheStore;
 import com.quantlime.score.domain.PeerGroup;
 import com.quantlime.score.domain.Quadrant;
@@ -557,8 +558,9 @@ public class ScoreService {
         log.info("해외 스코어 재계산 완료: 대상종목수={}", pricesByStockCode.size());
     }
 
+    // 정규장이 끝나지 않은 미국 당일 봉은 뺀다 - 국내와 달리 배치 시각(15:36 KST)에 그날 정규장이 아직 열리지 않았다.
     private Map<String, List<OverseasDailyPrice>> fetchOverseasOhlcvHistories(List<String> stockCodes) {
-        LocalDate end = LocalDate.now(clock);
+        LocalDate end = OverseasTradingDayPolicy.latestCompletedDate(clock.instant());
         LocalDate start = end.minusDays(OHLCV_LOOKBACK_DAYS);
         return dailyPriceReader
             .findOverseasByCodesBetweenDesc(stockCodes, start, end)
