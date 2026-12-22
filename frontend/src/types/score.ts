@@ -19,6 +19,16 @@ export interface ScoreResponse {
   insufficientData: boolean
 }
 
+// 홈 "내 관심종목" 카드 - 최신 스코어의 사분면과 직전 산출일의 사분면. 스코어가 없으면 점수·사분면이 모두 null이다.
+export interface WatchlistStateResponse {
+  stockCode: string
+  stockName: string
+  trendScore: number | null
+  meanReversionScore: number | null
+  quadrant: string | null
+  previousQuadrant: string | null
+}
+
 export interface ScoreRankingResponse {
   stockCode: string
   stockName: string

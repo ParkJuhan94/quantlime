@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { QUADRANT_BADGE_STYLES, QUADRANT_LINE_COLORS, QUADRANT_ORDER } from './quadrantStyle'
+import {
+  QUADRANT_BADGE_STYLES,
+  QUADRANT_DOT_STYLES,
+  QUADRANT_LINE_COLORS,
+  QUADRANT_ORDER,
+  quadrantOf,
+} from './quadrantStyle'
 
 // 백엔드가 내려주는 사분면 한글 라벨과 이 매핑 키가 어긋나면 화면에서 색이 조용히 빠진다 -
 // 세 상수가 같은 4개 라벨을 빠짐없이 공유하는지 고정한다
@@ -19,5 +25,18 @@ describe('quadrantStyle', () => {
   it('두 매핑에는 표시 순서에 없는 라벨이 섞여 있지 않다', () => {
     expect(Object.keys(QUADRANT_LINE_COLORS).sort()).toEqual([...QUADRANT_ORDER].sort())
     expect(Object.keys(QUADRANT_BADGE_STYLES).sort()).toEqual([...QUADRANT_ORDER].sort())
+    expect(Object.keys(QUADRANT_DOT_STYLES).sort()).toEqual([...QUADRANT_ORDER].sort())
+  })
+
+  it('두 점수가 각각 50을 넘는지로 사분면을 가른다(50은 넘지 않은 것으로 본다)', () => {
+    expect(quadrantOf(60, 60)).toBe('상승추세 눌림목')
+    expect(quadrantOf(60, 50)).toBe('추세 연장·과열')
+    expect(quadrantOf(50, 60)).toBe('낙폭과대·위험')
+    expect(quadrantOf(50, 50)).toBe('하락추세 반등실패')
+  })
+
+  it('점수가 하나라도 없으면 사분면이 없다', () => {
+    expect(quadrantOf(null, 60)).toBeNull()
+    expect(quadrantOf(60, null)).toBeNull()
   })
 })

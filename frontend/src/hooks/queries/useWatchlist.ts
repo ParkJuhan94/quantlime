@@ -18,6 +18,7 @@ export function useAddWatchlist() {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.watchlist })
       void queryClient.invalidateQueries({ queryKey: queryKeys.dashboardScoresAll })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.watchlistStatesAll })
     },
   })
 }
@@ -41,6 +42,7 @@ export function useRemoveWatchlist() {
     },
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.watchlist })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.watchlistStatesAll })
     },
   })
 }

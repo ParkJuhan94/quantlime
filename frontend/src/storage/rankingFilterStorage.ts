@@ -1,15 +1,23 @@
-import type { Period, Scope, SortKey } from '../components/home/RankingTable'
+import type { Period, Scope, ScoreSort, SortKey } from '../components/home/RankingTable'
 
 const KEY = 'ql_ranking_filter'
 
 interface RankingFilter {
   scope: Scope
   sortKey: SortKey
+  // 스코어 랭킹의 정렬(상대 순위/1주 변화). period는 시세 정렬(ADMIN)의 기간 선택에만 쓴다.
+  scoreSort: ScoreSort
   period: Period
   watchlistOnly: boolean
 }
 
-const DEFAULT_FILTER: RankingFilter = { scope: 'domestic', sortKey: 'gainers', period: '실시간', watchlistOnly: false }
+const DEFAULT_FILTER: RankingFilter = {
+  scope: 'domestic',
+  sortKey: 'gainers',
+  scoreSort: 'rank',
+  period: '실시간',
+  watchlistOnly: false,
+}
 
 function read(): RankingFilter {
   const raw = localStorage.getItem(KEY)

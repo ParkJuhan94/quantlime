@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { getDashboardScores } from '../../api/dashboard'
+import { getDashboardScores, getWatchlistStates } from '../../api/dashboard'
 import type { RankingPeriodCode } from '../../api/market'
 import { queryKeys } from '../queryKeys'
 
@@ -15,6 +15,15 @@ export function useDashboardScoresQuery(
   return useQuery({
     queryKey: queryKeys.dashboardScores(watchlistOnly, limit, scope, period),
     queryFn: () => getDashboardScores(watchlistOnly, limit, scope, period),
+    staleTime: 60 * 1000,
+    enabled,
+  })
+}
+
+export function useWatchlistStatesQuery(scope: 'domestic' | 'overseas', enabled: boolean) {
+  return useQuery({
+    queryKey: queryKeys.watchlistStates(scope),
+    queryFn: () => getWatchlistStates(scope),
     staleTime: 60 * 1000,
     enabled,
   })

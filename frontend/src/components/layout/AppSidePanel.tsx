@@ -27,7 +27,9 @@ export function AppSidePanel({ onWidthChange }: AppSidePanelProps) {
   const removeWatchlist = useRemoveWatchlist()
 
   const [panelTab, setPanelTab] = useState<SidePanelTab>('watch')
-  const [panelCollapsed, setPanelCollapsed] = useState(false)
+  // 비로그인에게 패널은 "로그인이 필요해요"뿐이라 접힌 채로 시작한다. 직접 접고 편 뒤에는 그 선택을 따른다.
+  const [userCollapsed, setUserCollapsed] = useState<boolean | null>(null)
+  const panelCollapsed = userCollapsed ?? !isAuthenticated
   const [recentlyViewed, setRecentlyViewed] = useState(() => recentlyViewedStorage.read())
 
   const watchlist = isAuthenticated ? (watchlistQuery.data ?? []) : []
@@ -64,10 +66,10 @@ export function AppSidePanel({ onWidthChange }: AppSidePanelProps) {
   // 같은 탭을 다시 누르면 접고, 다른 탭을 누르면 그 탭으로 펼친다.
   function handleTabClick(tab: SidePanelTab) {
     if (tab === panelTab && !panelCollapsed) {
-      setPanelCollapsed(true)
+      setUserCollapsed(true)
     } else {
       setPanelTab(tab)
-      setPanelCollapsed(false)
+      setUserCollapsed(false)
     }
   }
 
