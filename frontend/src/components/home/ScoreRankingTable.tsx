@@ -10,6 +10,8 @@ import { openStockDetail } from './openStockDetail'
 import { WatchButton } from './WatchButton'
 
 export interface ScoreRow {
+  // 상태 필터를 걸기 전 목록에서의 순위 - 필터로 행이 빠져도 번호를 다시 매기지 않는다.
+  rank: number
   stockCode: string
   stockName: string
   logoUrl: string
@@ -73,14 +75,12 @@ function TableHead({ showPrices, showChange }: ColumnOptions) {
 
 function Row({
   row,
-  index,
   showPrices,
   showChange,
   isWatched,
   onToggleWatch,
 }: ColumnOptions & {
   row: ScoreRow
-  index: number
   isWatched: boolean
   onToggleWatch: (stockCode: string) => void
 }) {
@@ -102,7 +102,7 @@ function Row({
       <td className="py-2.5">
         <div className="flex items-center gap-2">
           <WatchButton stockCode={row.stockCode} isWatched={isWatched} onToggleWatch={onToggleWatch} />
-          <span className="hidden text-xs font-semibold text-gray-300 @2xl:inline">{index + 1}</span>
+          <span className="hidden text-xs font-semibold text-gray-300 @2xl:inline">{row.rank}</span>
         </div>
       </td>
       <td className="py-2.5">
@@ -215,11 +215,10 @@ export function ScoreRankingTable({
           </tr>
         )}
         {!isLoading &&
-          rows.map((row, index) => (
+          rows.map((row) => (
             <Row
               key={row.stockCode}
               row={row}
-              index={index}
               showPrices={showPrices}
               showChange={showChange}
               isWatched={watchlistCodes.has(row.stockCode)}

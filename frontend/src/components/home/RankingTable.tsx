@@ -306,10 +306,11 @@ export function RankingTable({ scope, watchlistCodes, onToggleWatch }: RankingTa
       : [...(scoreQuery.data ?? [])].sort(
           (a, b) => (b.compositePercentile ?? -Infinity) - (a.compositePercentile ?? -Infinity),
         )
-  ).map((item) => {
+  ).map((item, index) => {
     const socketPrice = scoreSocketPrices[item.stockCode]
     const livePrice = isLivePriceFresh(socketPrice) ? socketPrice : (scoreRestPrices[item.stockCode] ?? socketPrice)
     return {
+      rank: index + 1,
       stockCode: item.stockCode,
       stockName: item.stockName,
       logoUrl: item.logoUrl ?? buildStockLogoUrl(item.stockCode),
