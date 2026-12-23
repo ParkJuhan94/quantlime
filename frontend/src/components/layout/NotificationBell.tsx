@@ -132,7 +132,7 @@ export function NotificationBell({ align = 'right' }: NotificationBellProps) {
                     type="button"
                     onClick={retryPushRegistrationFromGesture}
                     disabled={pushRegistration.status === 'registering'}
-                    className="shrink-0 rounded-md bg-primary px-2.5 py-1 text-xs font-semibold text-on-primary hover:bg-primary-hover disabled:opacity-50"
+                    className="shrink-0 rounded-md bg-primary px-2.5 py-1 text-xs font-semibold text-on-primary hover:bg-primary-hover disabled:bg-gray-100 disabled:text-gray-400"
                   >
                     {pushRegistration.status === 'registering' ? '등록 중…' : '다시 시도'}
                   </button>

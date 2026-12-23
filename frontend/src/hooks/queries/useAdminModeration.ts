@@ -36,6 +36,8 @@ function useModerationMutation(mutationFn: (id: number) => Promise<void>) {
     mutationFn,
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.adminModerationAll })
+      // 메뉴의 신고 건수도 바로 줄어들게 한다
+      void queryClient.invalidateQueries({ queryKey: queryKeys.adminStatus('community') })
     },
   })
 }

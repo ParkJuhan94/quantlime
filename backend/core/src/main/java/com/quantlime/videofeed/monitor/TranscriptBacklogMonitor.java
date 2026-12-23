@@ -58,10 +58,14 @@ public class TranscriptBacklogMonitor {
         }
     }
 
-    /** 지금 DB 기준으로 24시간 넘게 자막을 기다리는 영상 수(기준은 클래스 주석). 관리자 화면이 알림과 같은 값을 쓰게 한다. */
     public long countOverdue() {
+        return findOverdueIds().size();
+    }
+
+    /** 지금 DB 기준으로 24시간 넘게 자막을 기다리는 영상(기준은 클래스 주석). 관리자 화면의 건수·목록이 알림과 같은 값을 쓰게 한다. */
+    public List<Long> findOverdueIds() {
         LocalDateTime lastTranscriptAt = transcriptReader.findLatestCreatedAt().orElse(NO_TRANSCRIPT_YET);
-        return videoReader.countWithoutTranscriptCreatedBetween(
+        return videoReader.findIdsWithoutTranscriptCreatedBetween(
             WAITING_STATUSES, lastTranscriptAt, LocalDateTime.now(clock).minus(WAIT_LIMIT));
     }
 }

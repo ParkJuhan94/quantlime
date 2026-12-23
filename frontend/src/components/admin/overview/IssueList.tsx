@@ -13,7 +13,7 @@ import { AdminState } from '../AdminState'
 const LINE_BUTTON =
   'shrink-0 rounded-lg border border-gray-200 px-3 py-1.5 text-xs font-semibold text-gray-700 hover:bg-gray-50'
 const PRIMARY_BUTTON =
-  'shrink-0 rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-on-primary hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50'
+  'shrink-0 rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-on-primary hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-400'
 
 interface IssueListProps {
   issues: OverviewIssue[]

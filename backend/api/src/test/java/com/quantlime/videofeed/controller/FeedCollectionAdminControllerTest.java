@@ -13,14 +13,17 @@ import com.quantlime.videofeed.domain.ChannelFilterConfig;
 import com.quantlime.videofeed.domain.Platform;
 import com.quantlime.videofeed.dto.CollectResult;
 import com.quantlime.videofeed.dto.TranscriptImportResult;
+import com.quantlime.videofeed.dto.response.BacklogVideoResponse;
 import com.quantlime.videofeed.service.ChannelQueryService;
 import com.quantlime.videofeed.service.ChannelVelocityInitializationService;
 import com.quantlime.videofeed.service.FeedCollectionFacade;
 import com.quantlime.videofeed.service.SummaryCollectionFacade;
 import com.quantlime.videofeed.service.TranscriptCollectionFacade;
 import com.quantlime.videofeed.service.TranscriptImportService;
+import com.quantlime.videofeed.service.VideoBacklogService;
 import com.quantlime.videofeed.service.VideoRetentionService;
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
@@ -64,16 +67,36 @@ class FeedCollectionAdminControllerTest {
     @Mock
     private TranscriptImportService transcriptImportService;
 
+    @Mock
+    private VideoBacklogService videoBacklogService;
+
     private MockMvc mockMvc;
 
     @BeforeEach
     void setUp() {
         FeedCollectionAdminController controller = new FeedCollectionAdminController(
             feedCollectionFacade, channelVelocityInitializationService, transcriptCollectionFacade,
-            summaryCollectionFacade, videoRetentionService, channelQueryService, transcriptImportService);
+            summaryCollectionFacade, videoRetentionService, channelQueryService, transcriptImportService,
+            videoBacklogService);
         mockMvc = MockMvcBuilders.standaloneSetup(controller)
             .setControllerAdvice(new GlobalExceptionHandler())
             .build();
+    }
+
+    @Test
+    @DisplayName("[밀린 영상 목록은 상태와 24시간 초과 여부를 돌려준다]")
+    void backlog_returnsVideos() throws Exception {
+        given(videoBacklogService.getBacklog()).willReturn(List.of(new BacklogVideoResponse(7L, "abc123", "제목",
+            "채널", "FAILED", "자막 없음", LocalDateTime.of(2026, 12, 23, 12, 0, 5), true)));
+
+        mockMvc.perform(get("/api/admin/feed/videos/backlog"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$[0].videoId").value(7))
+            .andExpect(jsonPath("$[0].externalVideoId").value("abc123"))
+            .andExpect(jsonPath("$[0].channelName").value("채널"))
+            .andExpect(jsonPath("$[0].status").value("FAILED"))
+            .andExpect(jsonPath("$[0].failReason").value("자막 없음"))
+            .andExpect(jsonPath("$[0].overdue").value(true));
     }
 
     @Test

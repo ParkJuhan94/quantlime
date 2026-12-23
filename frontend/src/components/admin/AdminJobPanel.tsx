@@ -101,6 +101,9 @@ export function AdminJobPanel<T>({
         <p>
           {conflict ? (
             <AdminState tone="run">{jobLabel(conflict.jobName)} 실행 중이라 끝난 뒤에 시작할 수 있어요</AdminState>
+          ) : disabled ? (
+            // 버튼이 잠긴 이유가 입력값인데 "바로 시작할 수 있다"고 하면 안 된다
+            <AdminState tone="none">위 값을 채우면 시작할 수 있어요</AdminState>
           ) : (
             <AdminState tone="ok">겹치는 배치가 없어 바로 시작할 수 있어요</AdminState>
           )}

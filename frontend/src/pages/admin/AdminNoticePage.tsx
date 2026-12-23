@@ -174,7 +174,7 @@ export function AdminNoticePage() {
             type="button"
             onClick={handleSubmitClick}
             disabled={busy}
-            className="rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-on-primary hover:bg-primary-hover disabled:opacity-50"
+            className="rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-on-primary hover:bg-primary-hover disabled:bg-gray-100 disabled:text-gray-400"
           >
             {busy ? '처리 중…' : editing ? '수정 저장' : '공지 등록'}
           </button>

@@ -172,7 +172,7 @@ export function FeedbackModal({ open, onClose }: FeedbackModalProps) {
                 type="button"
                 disabled={!message.trim() || status === 'sending' || uploading}
                 onClick={() => void handleSubmit()}
-                className="flex-1 rounded-lg bg-primary py-2 text-sm font-semibold text-on-primary transition disabled:cursor-not-allowed disabled:opacity-30"
+                className="flex-1 rounded-lg bg-primary py-2 text-sm font-semibold text-on-primary transition disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-400"
               >
                 {uploading ? '이미지 업로드 중...' : status === 'sending' ? '보내는 중...' : '보내기'}
               </button>
