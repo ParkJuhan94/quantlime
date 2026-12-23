@@ -165,11 +165,13 @@ groups:
           summary: "Toss API 429(Rate Limit) 급증"
           description: "최근 5분간 초당 0.5건 이상의 Toss 429 응답이 발생했습니다 - MarketPriceSweepScheduler 청크 딜레이(현재 120ms)를 늘리는 것을 검토하세요."
 
+      # 요약(summarize)·자막(transcribe)은 뺀다. Gemini 하루 예산이 없어 부르지 않은 요청도 failure로 집계돼, 엔진이 멀쩡한데
+      # 재기동 뒤 요약 재시도만으로 실패율 75%가 됐다(2026-12-23). 이 둘의 최종 실패는 Kafka DLT 알림이 맡는다.
       - alert: QuantEngineFailureRate
         expr: |
-          sum(rate(python_engine_calls_total{outcome="failure"}[15m]))
+          sum(rate(python_engine_calls_total{outcome="failure", endpoint!~"summarize|transcribe"}[15m]))
           /
-          sum(rate(python_engine_calls_total[15m]))
+          sum(rate(python_engine_calls_total{endpoint!~"summarize|transcribe"}[15m]))
           > 0.2
         for: 5m
         labels:
