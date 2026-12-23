@@ -74,7 +74,7 @@ export function AdminPaymentPage() {
         <button
           type="submit"
           disabled={emailInput.trim() === '' || query.isFetching}
-          className="shrink-0 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-on-primary hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50"
+          className="shrink-0 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-on-primary hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-400"
         >
           조회
         </button>

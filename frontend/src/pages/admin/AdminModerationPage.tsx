@@ -10,6 +10,7 @@ import {
   useRestoreComment,
   useRestorePost,
 } from '../../hooks/queries/useAdminModeration'
+import { useAdminCommunityStatus } from '../../hooks/queries/useAdminStatus'
 import { describeAdminError } from '../../utils/adminError'
 import type { AdminReportReasonCount } from '../../types/admin'
 import { NOTIFICATION_TONE_CLASSES } from '../../utils/notificationType'
@@ -65,7 +66,8 @@ function RowActions({ busy, onRestore, onDelete }: { busy: boolean; onRestore: (
 }
 
 export function AdminModerationPage() {
-  const [tab, setTab] = useState<Tab>('posts')
+  // 고르기 전에는 null. 숨긴 댓글만 있을 때 빈 글 탭을 먼저 보여주지 않으려고 목록을 보고 정한다
+  const [selectedTab, setSelectedTab] = useState<Tab | null>(null)
   const [pendingDelete, setPendingDelete] = useState<PendingDelete | null>(null)
   const [toast, setToast] = useState<string | null>(null)
 
@@ -77,9 +79,13 @@ export function AdminModerationPage() {
   const deleteComment = useDeleteComment()
 
   const busy = restorePost.isPending || restoreComment.isPending || deletePost.isPending || deleteComment.isPending
-  const query = tab === 'posts' ? postsQuery : commentsQuery
   const posts = postsQuery.data?.pages.flatMap((page) => page.content) ?? []
   const comments = commentsQuery.data?.pages.flatMap((page) => page.content) ?? []
+  const onlyComments = postsQuery.isSuccess && posts.length === 0 && comments.length > 0
+  const tab = selectedTab ?? (onlyComments ? 'comments' : 'posts')
+  const query = tab === 'posts' ? postsQuery : commentsQuery
+  const { data: status } = useAdminCommunityStatus()
+  const counts = { posts: status?.hiddenPosts, comments: status?.hiddenComments }
   const isEmpty = !query.isLoading && (tab === 'posts' ? posts.length === 0 : comments.length === 0)
 
   function run(action: Promise<unknown>, success: string) {
@@ -109,12 +115,13 @@ export function AdminModerationPage() {
               type="button"
               role="tab"
               aria-selected={tab === item.value}
-              onClick={() => setTab(item.value)}
+              onClick={() => setSelectedTab(item.value)}
               className={`rounded-lg px-4 py-1.5 text-sm font-semibold transition ${
                 tab === item.value ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700'
               }`}
             >
               {item.label}
+              {counts[item.value] !== undefined && <span className="ml-1 tabular-nums">{counts[item.value]}</span>}
             </button>
           ))}
         </div>

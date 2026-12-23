@@ -59,7 +59,6 @@ export function AdminOverviewPage() {
       >
         {koreaNowText(now)} 기준 · 1분마다 새로 확인해요
       </AdminPageHeader>
-      <DayTimeline lanes={buildDayLanes(input, now)} nowMinutes={now.minutes} />
       <div className="grid gap-4 lg:grid-cols-5">
         <IssueList
           issues={issues}
@@ -68,6 +67,7 @@ export function AdminOverviewPage() {
         />
         <CoverageCard scores={input.scores} contents={input.contents} />
       </div>
+      <DayTimeline lanes={buildDayLanes(input, now)} nowMinutes={now.minutes} />
     </div>
   )
 }

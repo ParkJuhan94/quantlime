@@ -39,6 +39,19 @@ export interface AdminChannel {
   medianVelocity?: number | null
 }
 
+// 아직 요약까지 끝나지 않은 영상. status는 백엔드 VideoStatus 이름이다
+export interface AdminBacklogVideo {
+  videoId: number
+  externalVideoId: string
+  title: string
+  channelName: string
+  status: 'SELECTED' | 'TRANSCRIBED' | 'FAILED'
+  failReason: string | null
+  collectedAt: string
+  // 24시간 넘게 자막을 기다리는 영상(메뉴 건수와 같은 기준)
+  overdue: boolean
+}
+
 export interface CollectResult {
   channelName: string
   discoveredCount: number

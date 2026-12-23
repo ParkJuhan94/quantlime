@@ -5,6 +5,7 @@ import com.quantlime.infra.sync.dto.TranscriptImportRequest;
 import com.quantlime.videofeed.dto.CollectResult;
 import com.quantlime.videofeed.dto.TranscriptImportResult;
 import com.quantlime.videofeed.dto.mapper.VideoFeedMapper;
+import com.quantlime.videofeed.dto.response.BacklogVideoResponse;
 import com.quantlime.videofeed.dto.response.ChannelResponse;
 import com.quantlime.videofeed.exception.VideoFeedErrorCode;
 import com.quantlime.videofeed.service.ChannelQueryService;
@@ -13,6 +14,7 @@ import com.quantlime.videofeed.service.FeedCollectionFacade;
 import com.quantlime.videofeed.service.SummaryCollectionFacade;
 import com.quantlime.videofeed.service.TranscriptCollectionFacade;
 import com.quantlime.videofeed.service.TranscriptImportService;
+import com.quantlime.videofeed.service.VideoBacklogService;
 import com.quantlime.videofeed.service.VideoRetentionService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -47,6 +49,7 @@ public class FeedCollectionAdminController {
     private final VideoRetentionService videoRetentionService;
     private final ChannelQueryService channelQueryService;
     private final TranscriptImportService transcriptImportService;
+    private final VideoBacklogService videoBacklogService;
 
     @GetMapping("/channels")
     @Operation(summary = "채널 목록 조회",
@@ -57,6 +60,15 @@ public class FeedCollectionAdminController {
         return ResponseEntity.ok(channelQueryService.findAllOrderByPriority().stream()
             .map(VideoFeedMapper::toChannelResponse)
             .toList());
+    }
+
+    @GetMapping("/videos/backlog")
+    @Operation(summary = "밀린 영상 목록 조회",
+        description = "아직 요약까지 끝나지 않은 영상(자막 대기·요약 대기·실패)을 최근에 수집한 순서로 50개까지 조회한다. "
+            + "overdue는 24시간 넘게 자막을 기다리는 영상이며 운영 상태의 건수와 기준이 같다.")
+    @ApiResponse(useReturnTypeSchema = true)
+    public ResponseEntity<List<BacklogVideoResponse>> backlog() {
+        return ResponseEntity.ok(videoBacklogService.getBacklog());
     }
 
     @PostMapping("/collect")

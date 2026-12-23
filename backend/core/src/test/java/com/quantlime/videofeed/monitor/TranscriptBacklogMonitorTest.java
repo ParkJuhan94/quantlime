@@ -1,6 +1,7 @@
 package com.quantlime.videofeed.monitor;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.BDDMockito.given;
@@ -13,11 +14,13 @@ import com.quantlime.videofeed.domain.ChannelFilterConfig;
 import com.quantlime.videofeed.domain.Platform;
 import com.quantlime.videofeed.domain.Transcript;
 import com.quantlime.videofeed.domain.Video;
+import com.quantlime.videofeed.dto.response.BacklogVideoResponse;
 import com.quantlime.videofeed.implement.TranscriptReader;
 import com.quantlime.videofeed.implement.VideoReader;
 import com.quantlime.videofeed.repository.ChannelRepository;
 import com.quantlime.videofeed.repository.TranscriptRepository;
 import com.quantlime.videofeed.repository.VideoRepository;
+import com.quantlime.videofeed.service.VideoBacklogService;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.time.Clock;
 import java.time.LocalDateTime;
@@ -120,8 +123,8 @@ class TranscriptBacklogMonitorTest extends DataJpaTestSupport {
         TranscriptBacklogMonitor failing = new TranscriptBacklogMonitor(
             videoReader, new TranscriptReader(transcriptRepository), registry, clock);
         assertThat(registry.get(TranscriptBacklogMonitor.WAITING).gauge().value()).isNaN();
-        given(videoReader.countWithoutTranscriptCreatedBetween(anyList(), any(), any()))
-            .willReturn(3L).willThrow(new IllegalStateException("db down"));
+        given(videoReader.findIdsWithoutTranscriptCreatedBetween(anyList(), any(), any()))
+            .willReturn(List.of(1L, 2L, 3L)).willThrow(new IllegalStateException("db down"));
 
         // when
         failing.refresh();
@@ -129,6 +132,29 @@ class TranscriptBacklogMonitorTest extends DataJpaTestSupport {
 
         // then
         assertThat(registry.get(TranscriptBacklogMonitor.WAITING).gauge().value()).isEqualTo(3);
+    }
+
+    @Test
+    @DisplayName("[밀린 영상 목록은 자막·요약 대기와 실패만 최근 수집순으로 주고, 24시간 초과 표시는 지표와 같은 영상에 붙는다]")
+    void backlog_marksSameVideosAsGauge() {
+        // given
+        Video overdue = seedVideo("selected-old", NOW.minusHours(25), Video::markSelected);
+        Video fresh = seedVideo("selected-new", NOW.minusHours(1), Video::markSelected);
+        Video failed = seedVideo("failed-new", NOW.minusHours(2), video -> video.markFailed("자막 없음"));
+        seedVideo("filtered", NOW.minusHours(3), Video::markFilteredOut);
+        entityManager.clear();
+
+        // when
+        List<BacklogVideoResponse> backlog =
+            new VideoBacklogService(new VideoReader(videoRepository), monitor).getBacklog();
+
+        // then
+        assertThat(backlog).extracting(BacklogVideoResponse::videoId, BacklogVideoResponse::status,
+                BacklogVideoResponse::failReason, BacklogVideoResponse::overdue)
+            .containsExactly(tuple(fresh.getId(), "SELECTED", null, false),
+                tuple(failed.getId(), "FAILED", "자막 없음", false),
+                tuple(overdue.getId(), "SELECTED", null, true));
+        assertThat(monitor.countOverdue()).isEqualTo(1);
     }
 
     private double gauge() {

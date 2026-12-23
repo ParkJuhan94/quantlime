@@ -135,7 +135,7 @@ export function AdminNotificationPage() {
               type="button"
               onClick={handleBroadcastClick}
               disabled={sending !== 'idle'}
-              className="rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-on-primary hover:bg-primary-hover disabled:opacity-50"
+              className="rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-on-primary hover:bg-primary-hover disabled:bg-gray-100 disabled:text-gray-400"
             >
               {sending === 'broadcast' ? '발송 중…' : '전체 사용자에게 발송'}
             </button>

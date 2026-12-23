@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Slice;
 import org.springframework.stereotype.Component;
@@ -48,6 +49,11 @@ public class VideoReader {
         return videoRepository.countByChannelAndStatusAndPublishedAtBetween(channel, status, start, end);
     }
 
+    /** 이 상태들의 영상을 최근에 수집한 순서로 {@code limit}개까지, 채널과 함께 가져온다. */
+    public List<Video> findRecentWithChannel(List<VideoStatus> statuses, int limit) {
+        return videoRepository.findRecentWithChannelByStatusIn(statuses, PageRequest.of(0, limit));
+    }
+
     public long countByStatus(VideoStatus status) {
         return videoRepository.countByStatus(status);
     }
@@ -60,8 +66,8 @@ public class VideoReader {
         return videoRepository.findTranscribeCandidates(statuses, maxRetryCount, pageable);
     }
 
-    public long countWithoutTranscriptCreatedBetween(List<VideoStatus> statuses, LocalDateTime after, LocalDateTime before) {
-        return videoRepository.countWithoutTranscriptCreatedBetween(statuses, after, before);
+    public List<Long> findIdsWithoutTranscriptCreatedBetween(List<VideoStatus> statuses, LocalDateTime after, LocalDateTime before) {
+        return videoRepository.findIdsWithoutTranscriptCreatedBetween(statuses, after, before);
     }
 
     public Slice<Video> findSummarizeCandidates(List<VideoStatus> statuses, int maxRetryCount, Pageable pageable) {

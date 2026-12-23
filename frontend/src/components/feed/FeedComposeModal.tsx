@@ -244,7 +244,7 @@ export function FeedComposeModal({ open, onClose, editingPost }: FeedComposeModa
                 type="button"
                 disabled={!canSubmit || activeMutation.isPending || uploading}
                 onClick={() => void handleSubmit()}
-                className="rounded-lg bg-primary px-5 py-2 text-sm font-semibold text-on-primary transition hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-30"
+                className="rounded-lg bg-primary px-5 py-2 text-sm font-semibold text-on-primary transition hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-400"
               >
                 {uploading
                   ? '이미지 업로드 중...'

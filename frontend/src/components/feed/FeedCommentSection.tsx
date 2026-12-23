@@ -82,7 +82,7 @@ export function FeedCommentSection({ postId }: { postId: number }) {
           type="button"
           onClick={() => void handleSubmit()}
           disabled={createComment.isPending}
-          className="shrink-0 rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-on-primary transition hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-40"
+          className="shrink-0 rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-on-primary transition hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-400"
         >
           등록
         </button>

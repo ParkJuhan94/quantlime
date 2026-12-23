@@ -139,7 +139,7 @@ export function SubscribePage() {
         type="button"
         disabled={!selectedPlan || !customerKey || submitting}
         onClick={handleSubscribe}
-        className="mt-6 w-full rounded-lg bg-primary py-2.5 text-sm font-semibold text-on-primary transition hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-30"
+        className="mt-6 w-full rounded-lg bg-primary py-2.5 text-sm font-semibold text-on-primary transition hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-400"
       >
         {submitting ? '카드 등록창을 여는 중...' : '카드 등록하고 구독 시작'}
       </button>

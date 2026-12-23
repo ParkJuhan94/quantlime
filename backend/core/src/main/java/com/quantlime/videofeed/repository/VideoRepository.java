@@ -43,6 +43,10 @@ public interface VideoRepository extends JpaRepository<Video, Long> {
 
     long countByStatus(VideoStatus status);
 
+    // 관리자 영상 수집 화면의 밀린 영상 목록
+    @Query("select v from Video v join fetch v.channel where v.status in :statuses order by v.createdAt desc, v.id desc")
+    List<Video> findRecentWithChannelByStatusIn(@Param("statuses") List<VideoStatus> statuses, Pageable pageable);
+
     List<Video> findByStatusAndPublishedAtBefore(VideoStatus status, LocalDateTime publishedAt);
 
     // SELECTED(retryCount=0, 최초 시도)와 FAILED(재시도 대상, retryCount<maxRetryCount)를
@@ -64,10 +68,10 @@ public interface VideoRepository extends JpaRepository<Video, Long> {
 
     // TranscriptBacklogMonitor - (after, before) 사이에 수집됐는데 아직 자막이 없는 선별 영상 수. FAILED는 요약 단계 실패와
     // 공유하는 상태라 위 findTranscribeCandidates와 같은 이유로 "자막이 없는" 조건을 함께 건다.
-    @Query("select count(v) from Video v where v.status in :statuses "
+    @Query("select v.id from Video v where v.status in :statuses "
         + "and v.createdAt > :after and v.createdAt < :before "
         + "and not exists (select 1 from Transcript t where t.video = v)")
-    long countWithoutTranscriptCreatedBetween(
+    List<Long> findIdsWithoutTranscriptCreatedBetween(
         @Param("statuses") List<VideoStatus> statuses, @Param("after") LocalDateTime after,
         @Param("before") LocalDateTime before);
 

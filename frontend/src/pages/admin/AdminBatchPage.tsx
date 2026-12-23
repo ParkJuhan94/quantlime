@@ -33,7 +33,9 @@ export function AdminBatchPage() {
   })
 
   const executions = data ?? []
-  const running = hasRunning(executions)
+  // 목록을 못 불러왔을 때 실행 중인 작업이 없다고 말하지 않는다
+  const runningText =
+    !data || isError ? '최근 실행' : hasRunning(executions) ? '실행 중인 작업이 있어요' : '실행 중인 작업이 없어요'
   const restartableIds = restartableExecutionIds(executions)
 
   function toggle(executionId: number) {
@@ -54,22 +56,21 @@ export function AdminBatchPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <AdminPageHeader title="실행 이력">
-        점수 재구성과 백테스트처럼 오래 걸리는 작업의 최근 실행이에요. 시각은 서버(한국 시간) 기준이고, 실행 중인 작업이
-        있으면 5초, 없으면 30초마다 자동으로 갱신해요.
+      <AdminPageHeader
+        title="실행 이력"
+        action={
+          <button
+            type="button"
+            onClick={() => void refetch()}
+            disabled={isFetching}
+            className="rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-xs font-semibold text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {isFetching ? '확인하는 중…' : '새로고침'}
+          </button>
+        }
+      >
+        {runningText} · 한국 시간 기준 · 자동으로 갱신해요
       </AdminPageHeader>
-
-      <div className="flex items-center justify-between gap-3">
-        <p className="text-xs text-gray-500">{running ? '실행 중인 작업이 있어요' : '실행 중인 작업이 없어요'}</p>
-        <button
-          type="button"
-          onClick={() => void refetch()}
-          disabled={isFetching}
-          className="rounded-lg border border-gray-200 px-3 py-1.5 text-xs font-semibold text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          {isFetching ? '불러오는 중…' : '새로고침'}
-        </button>
-      </div>
 
       <div aria-live="polite" className="empty:hidden">
         {notice?.kind === 'done' && (

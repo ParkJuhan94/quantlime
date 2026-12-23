@@ -24,7 +24,9 @@ const DOT_CLASSES: Record<DayEventState, string> = {
   unknown: 'border-2 border-dashed border-gray-400 bg-white',
 }
 
-const LEGEND: DayEventState[] = ['done', 'planned', 'unrecorded']
+// 범례에 늘 보이는 상태. 나머지(실행 중, 실패, 확인 못 함)는 오늘 시간표에 있을 때만 더한다
+const BASE_LEGEND: DayEventState[] = ['done', 'planned', 'unrecorded']
+const EXTRA_LEGEND: DayEventState[] = ['running', 'failed', 'unknown']
 
 function position(minutes: number): string {
   const clamped = Math.min(AXIS_END, Math.max(AXIS_START, minutes))
@@ -42,6 +44,7 @@ function TimelineEvent({ event, above }: { event: DayEvent; above: boolean }) {
   return (
     <>
       <span
+        title={`${clockText(event.at)} ${event.label} · ${DAY_EVENT_STATE_LABELS[event.state]}`}
         className={`absolute top-1/2 h-3 min-w-3 -translate-y-1/2 rounded-full ${DOT_CLASSES[event.state]} ${hasBar ? '' : '-translate-x-1/2'}`}
         style={{ left, width: hasBar ? `calc(${position(event.to ?? event.at)} - ${left})` : undefined }}
       />
@@ -62,13 +65,17 @@ function isCrowded(events: DayEvent[], index: number): boolean {
 }
 
 export function DayTimeline({ lanes, nowMinutes }: { lanes: DayLane[]; nowMinutes: number }) {
+  const legend = [
+    ...BASE_LEGEND,
+    ...EXTRA_LEGEND.filter((state) => lanes.some(({ events }) => events.some((event) => event.state === state))),
+  ]
   const showNow = nowMinutes >= AXIS_START && nowMinutes <= AXIS_END
   return (
     <section className="rounded-2xl border border-gray-100 bg-white p-5">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-sm font-bold text-gray-900">오늘 하루</h2>
         <div aria-hidden="true" className="hidden gap-4 text-xs text-gray-600 md:flex">
-          {LEGEND.map((state) => (
+          {legend.map((state) => (
             <span key={state} className="flex items-center gap-1.5">
               <Dot state={state} />
               {DAY_EVENT_STATE_LABELS[state]}

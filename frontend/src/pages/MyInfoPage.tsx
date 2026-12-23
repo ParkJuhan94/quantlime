@@ -84,7 +84,7 @@ export function MyInfoPage() {
                     type="button"
                     disabled={linkedQuery.isLoading}
                     onClick={() => window.location.assign(buildAuthorizeUrl(provider.key, 'link'))}
-                    className="rounded-lg bg-primary px-3 py-1 text-xs font-semibold text-on-primary hover:bg-primary-hover disabled:opacity-30"
+                    className="rounded-lg bg-primary px-3 py-1 text-xs font-semibold text-on-primary hover:bg-primary-hover disabled:bg-gray-100 disabled:text-gray-400"
                   >
                     연결
                   </button>

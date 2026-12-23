@@ -1,5 +1,6 @@
 import { apiClient } from './client'
 import type {
+  AdminBacklogVideo,
   AdminChannel,
   AdminCommunityStatus,
   AdminContentStatus,
@@ -84,6 +85,11 @@ export async function deleteComment(commentId: number): Promise<void> {
 }
 
 // ---- 영상(유튜브) 수집 ----
+
+export async function getVideoBacklog(): Promise<AdminBacklogVideo[]> {
+  const { data } = await apiClient.get<AdminBacklogVideo[]>('/api/admin/feed/videos/backlog')
+  return data
+}
 
 export async function getVideoChannels(): Promise<AdminChannel[]> {
   const { data } = await apiClient.get<AdminChannel[]>('/api/admin/feed/channels')

@@ -102,7 +102,7 @@ export function AdminLayout() {
       )}
 
       <main className="min-w-0 flex-1 px-4 py-6 lg:px-8">
-        <div className="max-w-6xl">
+        <div className="max-w-[90rem]">
           {/* 한 화면이 깨져도 메뉴로 다른 화면에 갈 수 있게 본문만 감싼다(App.tsx와 같은 방식) */}
           <ErrorBoundary key={pathname}>
             <Outlet />

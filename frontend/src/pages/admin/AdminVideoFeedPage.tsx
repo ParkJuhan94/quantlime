@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { initializeVelocity } from '../../api/admin'
 import { AdminPageHeader } from '../../components/admin/AdminPageHeader'
 import { AdminChannelList } from '../../components/admin/AdminChannelList'
+import { VideoBacklogList, VideoPipeline } from '../../components/admin/VideoBacklog'
 import { useAdminVideoChannelsQuery } from '../../hooks/queries/useAdminChannels'
 import { describeAdminError } from '../../utils/adminError'
 
@@ -60,6 +61,8 @@ export function AdminVideoFeedPage() {
         유튜브 채널의 새 영상을 모아 자막과 AI 요약까지 처리합니다.
       </AdminPageHeader>
 
+      <VideoPipeline />
+      <VideoBacklogList />
       <AdminChannelList
         title="채널"
         channels={channelsQuery.data}
@@ -67,14 +70,6 @@ export function AdminVideoFeedPage() {
         isError={channelsQuery.isError}
         renderAction={(channel) => <VelocityButton channelId={channel.channelId} onDone={refreshChannels} />}
       />
-
-      <p className="rounded-xl bg-white px-4 py-3 text-sm text-gray-500">
-        자막 수동 임포트는 화면에 두지 않았어요. 운영 서버 IP를 유튜브가 막아 자막을 직접 못 가져올 때는, 로컬에서{' '}
-        <code className="rounded bg-gray-100 px-1 py-0.5 text-xs text-gray-700">
-          scripts/sync-transcripts-to-prod.sh
-        </code>
-        를 실행해 로컬에 수집한 자막을 운영으로 올리세요.
-      </p>
     </div>
   )
 }
