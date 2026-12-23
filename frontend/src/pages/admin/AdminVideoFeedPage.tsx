@@ -7,7 +7,7 @@ import { VideoBacklogList, VideoPipeline } from '../../components/admin/VideoBac
 import { useAdminVideoChannelsQuery } from '../../hooks/queries/useAdminChannels'
 import { describeAdminError } from '../../utils/adminError'
 
-// 채널 한 줄의 "속도 초기화" - 최근 30개 업로드의 views/hours 중앙값을 다시 계산해 저장한다.
+// 채널 한 줄의 "조회 속도 다시 계산" - 최근 30개 업로드의 views/hours 중앙값을 다시 계산해 저장한다.
 function VelocityButton({ channelId, onDone }: { channelId: number; onDone: () => void }) {
   const [state, setState] = useState<{ kind: 'idle' | 'running' } | { kind: 'done' | 'error'; text: string }>({
     kind: 'idle',
@@ -17,7 +17,7 @@ function VelocityButton({ channelId, onDone }: { channelId: number; onDone: () =
     setState({ kind: 'running' })
     try {
       const velocity = await initializeVelocity(channelId)
-      setState({ kind: 'done', text: `중앙값 ${velocity}` })
+      setState({ kind: 'done', text: `시간당 ${velocity}회로 저장했어요` })
       onDone()
     } catch (error) {
       setState({ kind: 'error', text: describeAdminError(error) })
@@ -35,7 +35,7 @@ function VelocityButton({ channelId, onDone }: { channelId: number; onDone: () =
         disabled={state.kind === 'running'}
         className="rounded-lg border border-gray-200 px-3 py-1.5 text-xs font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-50"
       >
-        {state.kind === 'running' ? '계산 중…' : '속도 초기화'}
+        {state.kind === 'running' ? '계산 중…' : '조회 속도 다시 계산'}
       </button>
     </div>
   )
@@ -58,7 +58,7 @@ export function AdminVideoFeedPage() {
           </Link>
         }
       >
-        유튜브 채널의 새 영상을 모아 자막과 AI 요약까지 처리합니다.
+        유튜브 채널의 새 영상을 모아 자막과 AI 요약까지 처리해요.
       </AdminPageHeader>
 
       <VideoPipeline />

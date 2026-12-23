@@ -37,7 +37,7 @@ export function DomesticStockPanel(props: JobPanelProps) {
   return (
     <AdminJobPanel
       {...props}
-      description="국내 신규 상장과 상장 폐지를 반영합니다."
+      description="국내 신규 상장과 상장 폐지를 반영해요."
       buttonLabel="국내 동기화"
       run={syncDomesticStockMaster}
     />
@@ -48,7 +48,7 @@ export function OverseasStockPanel(props: JobPanelProps) {
   return (
     <AdminJobPanel
       {...props}
-      description="NASDAQ과 NYSE 종목을 동기화합니다."
+      description="NASDAQ과 NYSE 종목을 동기화해요."
       buttonLabel="해외 동기화"
       run={syncOverseasStockMaster}
     />
@@ -71,7 +71,7 @@ export function PriceResettlePanel(props: JobPanelProps) {
       disabled={!from}
       confirm={{
         title: '가격을 다시 조회해 덮어쓸까요?',
-        description: `${from}부터 오늘까지 전 상장 종목을 다시 조회해요. 25분 넘게 걸리고 외부 시세 호출을 많이 써요. 배치로 돌아서 화면을 닫아도 계속됩니다.`,
+        description: `${from}부터 오늘까지 전 상장 종목을 다시 조회해요. 25분 넘게 걸리고 외부 시세 호출을 많이 써요. 배치로 돌아서 화면을 닫아도 계속돼요.`,
       }}
       run={() => resettlePrices(market, from)}
       renderResult={(text) => <BatchStartedResult text={text} />}
@@ -99,7 +99,7 @@ export function PriceRepairPanel(props: JobPanelProps) {
   return (
     <AdminJobPanel
       {...props}
-      description="액면 분할이나 병합으로 종가가 가격제한폭을 넘어 튄 종목을 찾습니다. 점검만 하는 모드가 기본이고, 끄면 걸린 종목의 가격을 전 구간 다시 채웁니다."
+      description="액면 분할이나 병합으로 종가가 가격제한폭을 넘어 튄 종목을 찾아요. 점검만 하는 모드가 기본이고, 끄면 걸린 종목의 가격을 전 구간 다시 채워요."
       facts={[
         ['대상', `국내 종목, ${from || '시작일'}부터 오늘까지`],
         ['이어지는 작업', '복구한 종목은 종가 확정이 풀려요. 결과의 종목 코드로 "정규장 종가 확정"을 실행하세요'],
@@ -123,7 +123,7 @@ export function PriceRepairPanel(props: JobPanelProps) {
           <p>튄 종목이 없어요.</p>
         ) : (
           <ul className="flex flex-col gap-1">
-            <li className="text-xs text-gray-400">{jumps.length}건 발견</li>
+            <li className="text-xs text-gray-500">{jumps.length}건 발견</li>
             {repaired && (
               <li className="font-semibold text-gray-900">
                 다음 단계: 아래 종목 코드로 "정규장 종가 확정"을 실행하세요.
@@ -153,7 +153,7 @@ export function RegularClosePanel(props: JobPanelProps) {
   return (
     <AdminJobPanel
       {...props}
-      description="아직 확정되지 않은 국내 종가를 1분봉으로 정규장 마감가에 맞춥니다. 전종목은 오래 걸리니 먼저 종목 몇 개로 확인하세요."
+      description="아직 확정되지 않은 국내 종가를 1분봉으로 정규장 마감가에 맞춰요. 전종목은 오래 걸리니 먼저 종목 몇 개로 확인하세요."
       facts={[
         ['대상', targets.length > 0 ? `국내 ${targets.length}종목` : '국내 전종목'],
         ['영향', REFRESH_DEFERRED],
@@ -167,7 +167,7 @@ export function RegularClosePanel(props: JobPanelProps) {
           : {
               title: '국내 전종목을 소급 확정할까요?',
               description:
-                '약 1.5시간이 걸려요. 배치로 돌아서 화면을 닫아도 계속됩니다. 서버를 막 켠 직후라면 따라잡기 작업이 끝난 뒤에 실행하고, 끝나면 한 번 더 실행하세요.',
+                '약 1.5시간이 걸려요. 배치로 돌아서 화면을 닫아도 계속돼요. 서버를 막 켠 직후라면 따라잡기 작업이 끝난 뒤에 실행하고, 끝나면 한 번 더 실행하세요.',
             }
       }
       run={() => backfillRegularClose(targets, days)}
@@ -199,7 +199,7 @@ export function RefreshPanel(props: JobPanelProps) {
   return (
     <AdminJobPanel
       {...props}
-      description="마지막 저장일 다음 날부터 오늘까지 비어 있는 가격과 점수를 채웁니다."
+      description="마지막 저장일 다음 날부터 오늘까지 비어 있는 가격과 점수를 채워요."
       facts={[
         ['대상', code ? `${code} 한 종목` : '국내와 해외 전종목(약 9천 개)'],
         ['진행', code ? '끝날 때까지 이 화면에서 기다려요' : '배치로 돌아서 화면을 닫아도 계속돼요'],
@@ -212,7 +212,7 @@ export function RefreshPanel(props: JobPanelProps) {
           : {
               title: '전종목을 채울까요?',
               description:
-                '국내와 해외 약 9천 종목이라 1시간 넘게 걸리고 외부 시세 호출을 많이 써요. 배치로 돌아서 화면을 닫아도 계속됩니다.',
+                '국내와 해외 약 9천 종목이라 1시간 넘게 걸리고 외부 시세 호출을 많이 써요. 배치로 돌아서 화면을 닫아도 계속돼요.',
             }
       }
       run={() => refreshPricesAndScores(code || undefined)}
@@ -278,7 +278,7 @@ export function TradingBackfillPanel(props: JobPanelProps) {
   return (
     <AdminJobPanel
       {...props}
-      description="국내 전 종목의 과거 수급 이력을 받아 저장합니다. 수급 점수를 과거로 채우기 전에 먼저 끝내 두세요."
+      description="국내 전 종목의 과거 수급 이력을 받아 저장해요. 수급 점수를 과거로 채우기 전에 먼저 끝내 두세요."
       facts={[
         ['대상', `국내 전 종목, 최근 ${shownDays}거래일`],
         ['다시 실행', '이미 저장된 행은 건너뛰어 안전해요'],
@@ -313,7 +313,7 @@ export function FlowScorePanel(props: JobPanelProps) {
   return (
     <AdminJobPanel
       {...props}
-      description="선택한 기간의 종목별 수급 점수를 계산해 저장합니다. 매일 저녁 그날치는 자동으로 계산되니, 과거를 채우거나 수급을 다시 받은 뒤에만 쓰세요."
+      description="선택한 기간의 종목별 수급 점수를 계산해 저장해요. 매일 저녁 그날치는 자동으로 계산되니, 과거를 채우거나 수급을 다시 받은 뒤에만 쓰세요."
       facts={[
         ['먼저 할 일', '점수 하나에 앞선 수급 약 120거래일이 필요해요. 수급 이력이 채워져 있어야 해요'],
         ['다시 실행', '있는 날짜는 덮어써서 안전해요'],

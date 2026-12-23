@@ -93,7 +93,7 @@ export function AdminActionCard<T>({
       <div aria-live="polite" className="mt-3 empty:hidden">
         {phase.kind === 'done' && (
           <div className="rounded-lg bg-gray-50 px-3 py-2 text-sm text-gray-700">
-            <p className="mb-1 text-xs text-gray-400">{formatTime(phase.at)} 완료</p>
+            <p className="mb-1 text-xs text-gray-500">{formatTime(phase.at)} 완료</p>
             {renderResult ? renderResult(phase.value as T) : <p className="break-words">{String(phase.value)}</p>}
           </div>
         )}

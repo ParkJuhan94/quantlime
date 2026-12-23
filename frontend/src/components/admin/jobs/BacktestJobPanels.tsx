@@ -11,7 +11,7 @@ export function BacktestDatasetPanel(props: JobPanelProps) {
   return (
     <AdminJobPanel
       {...props}
-      description="백테스트에 쓸 종목을 정하고 과거 가격과 벤치마크 지수를 한 번에 채웁니다."
+      description="백테스트에 쓸 종목을 정하고 과거 가격과 벤치마크 지수를 한 번에 채워요."
       facts={[
         ['대상', '국내와 해외 거래대금 상위 500개'],
         ['지수', 'KOSPI, KOSDAQ, NASDAQ, S&P500'],
@@ -32,7 +32,7 @@ export function BacktestStockPanel(props: JobPanelProps) {
   return (
     <AdminJobPanel
       {...props}
-      description="종목 하나의 백테스트를 실행합니다. 국내(KOSPI, KOSDAQ)와 해외(NASDAQ, NYSE)를 지원해요."
+      description="종목 하나의 백테스트를 실행해요. 국내(KOSPI, KOSDAQ)와 해외(NASDAQ, NYSE)를 지원해요."
       facts={[['진행', '끝날 때까지 이 화면에서 기다려요']]}
       buttonLabel="종목 실행"
       disabled={!stockCode.trim()}
@@ -54,7 +54,7 @@ export function BacktestUniversePanel(props: JobPanelProps) {
   return (
     <AdminJobPanel
       {...props}
-      description="국내와 해외 상위 500개 종목 전체를 돌며 실행합니다. 오늘 이미 실행한 종목은 건너뛰어요."
+      description="국내와 해외 상위 500개 종목 전체를 돌며 실행해요. 오늘 이미 실행한 종목은 건너뛰어요."
       buttonLabel="전체 실행"
       confirm={{
         title: '유니버스 전체 백테스트를 실행할까요?',
@@ -78,7 +78,7 @@ export function BacktestCrossPanel(props: JobPanelProps) {
   return (
     <AdminJobPanel
       {...props}
-      description="같은 날짜의 여러 종목을 점수로 줄 세워 이후 수익률과 비교합니다(Rank IC)."
+      description="같은 날짜의 여러 종목을 점수로 줄 세워 이후 수익률과 비교해요(Rank IC)."
       facts={[['먼저 할 일', '유니버스 백테스트가 끝나 있어야 해요']]}
       buttonLabel="횡단면 실행"
       disabled={!scoreVersion.trim() || nullRepeats < 1}

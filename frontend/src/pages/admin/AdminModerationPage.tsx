@@ -126,14 +126,14 @@ export function AdminModerationPage() {
           ))}
         </div>
 
-        {query.isLoading && <p className="py-10 text-center text-sm text-gray-400">불러오는 중…</p>}
+        {query.isLoading && <p className="py-10 text-center text-sm text-gray-500">불러오는 중…</p>}
         {query.isError && (
           <p role="alert" className="py-10 text-center text-sm text-red-600">
             목록을 불러오지 못했어요. 새로고침해 주세요.
           </p>
         )}
         {isEmpty && (
-          <p className="py-10 text-center text-sm text-gray-400">
+          <p className="py-10 text-center text-sm text-gray-500">
             숨겨진 {tab === 'posts' ? '글이' : '댓글이'} 없어요. 깨끗해요.
           </p>
         )}
