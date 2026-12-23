@@ -12,8 +12,10 @@ import {
 import { useStockPriceSocket } from '../hooks/useStockPriceSocket'
 import { useAuth } from '../auth/useAuth'
 import { useIsAdmin } from '../hooks/useIsAdmin'
+import { useSectionOpen } from '../hooks/useSectionOpen'
 import { useRemoveWatchlist, useWatchlistQuery } from '../hooks/queries/useWatchlist'
 import { useWatchlistGroupsQuery } from '../hooks/queries/useWatchlistGroups'
+import { CollapsibleSection } from '../components/common/CollapsibleSection'
 import { LoadingSpinner } from '../components/common/LoadingSpinner'
 import { ErrorState } from '../components/common/ErrorState'
 import { EmptyState } from '../components/common/EmptyState'
@@ -22,7 +24,6 @@ import { MinuteCandleChart } from '../components/chart/MinuteCandleChart'
 import { IndicatorControls } from '../components/chart/IndicatorControls'
 import { StockFlowScoreCard } from '../components/stock/StockFlowScoreCard'
 import { StockInvestorTradingSection } from '../components/stock/StockInvestorTradingSection'
-import { StockMarketDepth } from '../components/stock/StockMarketDepth'
 import { OverlayIndicatorLegend, SubPanelIndicatorLegend } from '../components/chart/IndicatorLegend'
 import type { CandleChartHandle } from '../components/chart/CandleChart'
 import { QuadrantTrail } from '../components/score/QuadrantTrail'
@@ -94,15 +95,18 @@ export function StockDetailPage() {
   }
 
   const detailQuery = useStockDetailQuery(stockCode)
-  // 현재가·차트·매매동향·호가는 관리자만 본다 - 그 외에는 요청도 보내지 않는다(useIsAdmin 참고).
+  // 현재가·차트·매매동향은 관리자만 본다 - 그 외에는 요청도 보내지 않는다(useIsAdmin 참고).
   const { isAdmin } = useIsAdmin()
+  // 차트는 접혀 있으면 요청도 보내지 않는다.
+  const { open: chartOpen, toggle: toggleChart } = useSectionOpen('stock-chart')
+  const showChart = isAdmin && chartOpen
   const priceQuery = useStockPriceQuery(stockCode, isAdmin)
-  const chartQuery = useStockChartQuery(stockCode, MAX_CHART_DAYS, isAdmin)
+  const chartQuery = useStockChartQuery(stockCode, MAX_CHART_DAYS, showChart)
   const minuteUnit = minuteUnitOf(chartInterval)
   // 분봉 모드일 땐 일봉 쿼리/집계를 쓰지 않으므로 일봉으로 고정해 둔다(타입 좁히기 겸용).
   const dailyInterval: ChartInterval = isMinuteInterval(chartInterval) ? 'daily' : chartInterval
   const isMinuteMode = minuteUnit != null
-  const minuteQuery = useStockMinuteChartQuery(stockCode, isAdmin && isMinuteMode)
+  const minuteQuery = useStockMinuteChartQuery(stockCode, showChart && isMinuteMode)
   const minuteCandles = useMemo(
     () =>
       aggregateMinuteCandles(
@@ -117,12 +121,12 @@ export function StockDetailPage() {
   const isFillingMinute = useFillPages(minuteQuery, minuteCandles.length, {
     minBars: MIN_BARS.minute,
     maxPages: MAX_AUTO_MINUTE_PAGES,
-    enabled: isAdmin && isMinuteMode,
+    enabled: showChart && isMinuteMode,
   })
   const isFillingDaily = useFillPages(chartQuery, chartData.length, {
     minBars: MIN_BARS[dailyInterval],
     maxPages: MAX_AUTO_PAGES,
-    enabled: isAdmin && !isMinuteMode,
+    enabled: showChart && !isMinuteMode,
   })
 
   function loadOlderMinute() {
@@ -268,7 +272,7 @@ export function StockDetailPage() {
         <div className="@container min-w-0 border-t border-line pt-7 empty:hidden @min-[880px]:border-0 @min-[880px]:pt-0">
           {isAdmin && (
             <div className={SECTION}>
-              <section className="rounded-xl border border-gray-200 bg-white p-4">
+              <CollapsibleSection title="차트" open={chartOpen} onToggle={toggleChart}>
                 <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                   {/* 분봉은 지표 없이 캔들+거래량만 보여준다(MinuteCandleChart 주석 참고) - 지표 UI는 숨긴다. */}
                   {isMinuteMode ? (
@@ -336,7 +340,7 @@ export function StockDetailPage() {
                     <SubPanelIndicatorLegend indicators={indicators} />
                   </>
                 )}
-              </section>
+              </CollapsibleSection>
             </div>
           )}
           {score && hasHistory && (
@@ -353,10 +357,10 @@ export function StockDetailPage() {
               <StockContentCard stockCode={stockCode} />
             </div>
           )}
-          {isAdmin && (
-            <div className="mt-9 space-y-6 empty:hidden">
+          {/* 해외 종목은 투자자별 매매동향이 없다. */}
+          {isAdmin && currencyForMarketType(stock.marketType) === 'KRW' && (
+            <div className="mt-9">
               <StockInvestorTradingSection stockCode={stockCode} />
-              <StockMarketDepth stockCode={stockCode} />
             </div>
           )}
         </div>

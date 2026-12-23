@@ -7,6 +7,8 @@ import {
   useMarketIndicesQuery,
 } from '../../hooks/queries/useMarketIndices'
 import { formatChangeRate, formatPrice } from '../../utils/priceFormat'
+import { useSectionOpen } from '../../hooks/useSectionOpen'
+import { CollapsibleSection } from '../common/CollapsibleSection'
 import { InfoPopover } from '../common/InfoPopover'
 import type { IndexQuote, WorldIndexCode } from '../../types/market'
 
@@ -378,12 +380,12 @@ function UsdCard({ rate, changeRate }: { rate: number | null; changeRate: number
 // TradingView 공개 스캐너 API로 보완했다(인베스팅닷컴은 Cloudflare
 // 봇 차단으로 서버 간 호출이 아예 불가능해 제외). 프론트는 8초
 // 주기로 재조회한다(백엔드 캐시 TTL과 동일, useMarketIndicesQuery 참고).
-export function MarketIndexRow() {
+function IndexCards() {
   const { data } = useMarketIndicesQuery()
 
   return (
-    <section className="rounded-2xl border border-gray-100 bg-gradient-to-br from-white to-gray-50 p-3">
-      <p className="mb-2 text-xs font-medium text-gray-400">주요 지수 · 전부 실시간 데이터예요</p>
+    <>
+      <p className="mb-2 text-xs text-gray-500">전부 실시간 데이터예요</p>
       {/* 지수류(국내→해외)를 먼저 묶고 환율·코인은 뒤로 - 2026-07-16,
           이전엔 환율·코인이 맨 앞이라 "지수 카드"라는 제목과 안 맞았음. */}
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -400,6 +402,15 @@ export function MarketIndexRow() {
         <UsdCard rate={data?.usdKrwRate ?? null} changeRate={data?.usdKrwChangeRate ?? null} />
         <BitcoinCard priceKrw={data?.bitcoinPriceKrw ?? null} changeRate={data?.bitcoinChangeRate ?? null} />
       </div>
-    </section>
+    </>
+  )
+}
+
+export function MarketIndexRow() {
+  const { open, toggle } = useSectionOpen('home-indices')
+  return (
+    <CollapsibleSection title="주요 지수" open={open} onToggle={toggle}>
+      <IndexCards />
+    </CollapsibleSection>
   )
 }

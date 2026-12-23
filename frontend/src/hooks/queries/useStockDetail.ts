@@ -6,13 +6,9 @@ import {
   getFundamentals,
   getInvestorTrading,
   getMinuteChart,
-  getOrderbook,
-  getPriceLimit,
   getScore,
   getScoreHistory,
   getStock,
-  getStockWarnings,
-  getTrades,
 } from '../../api/stocks'
 import { queryKeys } from '../queryKeys'
 import { nextDailyPageEnd } from '../../utils/candleAggregation'
@@ -77,44 +73,6 @@ export function useStockScoreHistoryQuery(stockCode: string, days: number, enabl
     staleTime: 5 * 60 * 1000,
     retry: false,
     enabled,
-  })
-}
-
-// 호가/체결은 서버가 2초 캐싱하므로 프론트도 3초 폴링(탭이 백그라운드면 React Query가
-// 기본으로 멈춘다). 실패해도 이전 값을 유지해 화면이 깜빡이지 않게 retry는 1회만.
-export function useStockOrderbookQuery(stockCode: string) {
-  return useQuery({
-    queryKey: queryKeys.stockOrderbook(stockCode),
-    queryFn: () => getOrderbook(stockCode),
-    refetchInterval: 3_000,
-    retry: 1,
-  })
-}
-
-export function useStockTradesQuery(stockCode: string) {
-  return useQuery({
-    queryKey: queryKeys.stockTrades(stockCode),
-    queryFn: () => getTrades(stockCode),
-    refetchInterval: 3_000,
-    retry: 1,
-  })
-}
-
-export function useStockPriceLimitQuery(stockCode: string) {
-  return useQuery({
-    queryKey: queryKeys.stockPriceLimit(stockCode),
-    queryFn: () => getPriceLimit(stockCode),
-    staleTime: 60 * 1000,
-    retry: 1,
-  })
-}
-
-export function useStockWarningsQuery(stockCode: string) {
-  return useQuery({
-    queryKey: queryKeys.stockWarnings(stockCode),
-    queryFn: () => getStockWarnings(stockCode),
-    staleTime: 5 * 60 * 1000,
-    retry: 1,
   })
 }
 
