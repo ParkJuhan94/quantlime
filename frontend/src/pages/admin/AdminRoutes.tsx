@@ -1,8 +1,7 @@
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { AdminRoute } from '../../auth/AdminRoute'
-import { AdminBacktestPage } from './AdminBacktestPage'
 import { AdminBatchPage } from './AdminBatchPage'
-import { AdminDataOpsPage } from './AdminDataOpsPage'
+import { AdminJobsPage } from './AdminJobsPage'
 import { AdminLayout } from './AdminLayout'
 import { AdminModerationPage } from './AdminModerationPage'
 import { AdminNoticePage } from './AdminNoticePage'
@@ -24,9 +23,11 @@ export function AdminRoutes() {
           <Route path="payments" element={<AdminPaymentPage />} />
           <Route path="video-feed" element={<AdminVideoFeedPage />} />
           <Route path="telegram-feed" element={<AdminTelegramFeedPage />} />
-          <Route path="backtest" element={<AdminBacktestPage />} />
+          <Route path="jobs" element={<AdminJobsPage />} />
           <Route path="batch" element={<AdminBatchPage />} />
-          <Route path="data-ops" element={<AdminDataOpsPage />} />
+          {/* 작업 실행 화면으로 합치기 전 주소. 문서와 북마크에 남아 있을 수 있다 */}
+          <Route path="data-ops" element={<Navigate to="/admin/jobs" replace />} />
+          <Route path="backtest" element={<Navigate to="/admin/jobs?tab=backtest" replace />} />
           <Route path="*" element={<Navigate to="/admin" replace />} />
         </Route>
       </Route>

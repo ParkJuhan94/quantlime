@@ -54,9 +54,9 @@ export function AdminBatchPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <AdminPageHeader title="배치 실행">
-        스코어 재구성과 백테스트처럼 오래 걸리는 작업의 최근 실행이에요. 시각은 서버(한국 시간) 기준이고, 실행 중인
-        작업이 있으면 5초, 없으면 30초마다 자동으로 갱신해요.
+      <AdminPageHeader title="실행 이력">
+        점수 재구성과 백테스트처럼 오래 걸리는 작업의 최근 실행이에요. 시각은 서버(한국 시간) 기준이고, 실행 중인 작업이
+        있으면 5초, 없으면 30초마다 자동으로 갱신해요.
       </AdminPageHeader>
 
       <div className="flex items-center justify-between gap-3">
