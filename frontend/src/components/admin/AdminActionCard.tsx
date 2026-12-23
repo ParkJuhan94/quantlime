@@ -16,6 +16,10 @@ interface AdminActionCardProps<T> {
   renderResult?: (result: T) => ReactNode
   // 실행에 필요한 입력 필드
   children?: ReactNode
+  // panel: 작업 실행 화면의 옆 패널 - 화면의 주 내용이라 제목을 키우고 버튼을 폭에 맞춘다
+  variant?: 'card' | 'panel'
+  // 결과 아래에 이어 붙일 내용(예: 지난 실행)
+  footer?: ReactNode
   // 실패 문구를 화면별로 바꿀 때(기본은 관리자 공통 문구)
   describeError?: (error: unknown) => string
 }
@@ -40,11 +44,15 @@ export function AdminActionCard<T>({
   run,
   renderResult,
   children,
+  variant = 'card',
+  footer,
   describeError = describeAdminError,
 }: AdminActionCardProps<T>) {
   const [phase, setPhase] = useState<Phase>({ kind: 'idle' })
   const [confirmOpen, setConfirmOpen] = useState(false)
   const running = phase.kind === 'running'
+  const isPanel = variant === 'panel'
+  const Heading = isPanel ? 'h2' : 'h3'
 
   async function execute() {
     setConfirmOpen(false)
@@ -70,14 +78,14 @@ export function AdminActionCard<T>({
 
   return (
     <section className="rounded-2xl border border-gray-100 bg-white p-5">
-      <h3 className="mb-1 text-sm font-bold text-gray-900">{title}</h3>
+      <Heading className={`mb-1 font-bold text-gray-900 ${isPanel ? 'text-base' : 'text-sm'}`}>{title}</Heading>
       <p className="mb-3 max-w-prose text-sm text-gray-500">{description}</p>
       {children && <div className="mb-3 flex flex-col gap-3">{children}</div>}
       <button
         type="button"
         onClick={handleClick}
         disabled={running || disabled}
-        className={`rounded-lg px-4 py-2 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50 ${buttonClass}`}
+        className={`rounded-lg px-4 py-2 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50 ${isPanel ? 'w-full' : ''} ${buttonClass}`}
       >
         {running ? '실행 중…' : buttonLabel}
       </button>
@@ -96,6 +104,8 @@ export function AdminActionCard<T>({
           </div>
         )}
       </div>
+
+      {footer}
 
       {confirm && (
         <ConfirmDialog

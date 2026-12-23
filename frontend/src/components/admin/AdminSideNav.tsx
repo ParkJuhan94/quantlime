@@ -6,9 +6,8 @@ const ADMIN_MENU_GROUPS = [
   {
     title: '운영',
     menus: [
-      { to: '/admin/batch', label: '배치 실행' },
-      { to: '/admin/data-ops', label: '데이터 복구' },
-      { to: '/admin/backtest', label: '백테스트' },
+      { to: '/admin/jobs', label: '작업 실행' },
+      { to: '/admin/batch', label: '실행 이력' },
     ],
   },
   {

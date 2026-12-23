@@ -15,13 +15,13 @@ const STATUS_LABELS: Record<string, string> = {
 }
 
 const JOB_LABELS: Record<string, string> = {
-  scoreRebuildJob: '스코어 재구성',
+  scoreRebuildJob: '점수 재구성',
   flowScoreJob: '수급 점수 계산',
   backtestWeeklyJob: '주간 백테스트',
   backtestDatasetJob: '백테스트 데이터 준비',
   backtestUniverseJob: '유니버스 백테스트',
   crossSectionalBacktestJob: '횡단면 백테스트',
-  marketRefreshJob: '전종목 가격·스코어 갱신',
+  marketRefreshJob: '가격과 점수 채우기',
   priceResettleJob: '가격 재확정',
   regularCloseBackfillJob: '정규장 종가 확정',
 }
