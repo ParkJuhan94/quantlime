@@ -49,6 +49,7 @@ import {
 } from '../utils/candleAggregation'
 import { pricePrecisionFor } from '../utils/chartFormat'
 import { SCORE_HISTORY_DAYS, describeStateDuration, recentTrail } from '../utils/scoreHistory'
+import { formatSectorName } from '../utils/sectorName'
 import { useFillPages } from '../hooks/useFillPages'
 import { recentlyViewedStorage } from '../storage/recentlyViewedStorage'
 import { indicatorSettingsStorage } from '../storage/indicatorSettingsStorage'
@@ -249,7 +250,7 @@ export function StockDetailPage() {
               </button>
             </div>
             <p className="text-sm text-gray-500">
-              {stock.stockCode} · {stock.marketType} · {stock.sector}
+              {[stock.stockCode, stock.marketType, formatSectorName(stock.sector)].filter(Boolean).join(' · ')}
             </p>
             <div className="mt-1.5">
               <FundamentalsRow fundamentals={fundamentalsQuery.data} />

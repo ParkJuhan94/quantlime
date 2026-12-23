@@ -4,6 +4,7 @@ import { StockLogo } from '../common/StockLogo'
 import { changeRateColorClass, formatChangeRate, formatPrice, formatTradingAmount } from '../../utils/priceFormat'
 import { isLivePriceFresh } from '../../utils/livePrice'
 import { formatScore, formatTopPercent } from '../../utils/scoreFormat'
+import { formatSectorName } from '../../utils/sectorName'
 import { QUADRANT_CODES, QUADRANT_DOT_STYLES, QUADRANT_ORDER } from '../../utils/quadrantStyle'
 import { buildStockLogoUrl } from '../../utils/stockLogo'
 import type { RankingPeriodCode } from '../../api/market'
@@ -332,7 +333,7 @@ export function RankingTable({
         return {
           stockCode: row.stockCode,
           stockName: row.stockName,
-          sector: row.sector,
+          sector: formatSectorName(row.sector),
           logoUrl: row.logoUrl ?? buildStockLogoUrl(row.stockCode),
           overseas: row.currency === 'USD',
           currency: row.currency,
