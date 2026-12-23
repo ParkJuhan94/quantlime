@@ -20,20 +20,11 @@ import { SubscribePage } from './pages/SubscribePage'
 import { PaymentResultPage } from './pages/PaymentResultPage'
 import { ProtectedRoute } from './auth/ProtectedRoute'
 import { AdminRoute } from './auth/AdminRoute'
-import { AdminLayout } from './pages/admin/AdminLayout'
-import { AdminBacktestPage } from './pages/admin/AdminBacktestPage'
-import { AdminBatchPage } from './pages/admin/AdminBatchPage'
-import { AdminDataOpsPage } from './pages/admin/AdminDataOpsPage'
-import { AdminModerationPage } from './pages/admin/AdminModerationPage'
-import { AdminNoticePage } from './pages/admin/AdminNoticePage'
-import { AdminNotificationPage } from './pages/admin/AdminNotificationPage'
-import { AdminPaymentPage } from './pages/admin/AdminPaymentPage'
-import { AdminTelegramFeedPage } from './pages/admin/AdminTelegramFeedPage'
-import { AdminVideoFeedPage } from './pages/admin/AdminVideoFeedPage'
+import { AdminRoutes } from './pages/admin/AdminRoutes'
 import { logoutToast } from './auth/logoutToast'
 
 // OAuth 콜백/결제 체크아웃 화면에는 관심종목 패널을 띄우지 않는다.
-const ROUTE_PREFIXES_WITHOUT_SIDE_PANEL = ['/oauth/callback', '/subscribe', '/admin']
+const ROUTE_PREFIXES_WITHOUT_SIDE_PANEL = ['/oauth/callback', '/subscribe']
 
 function App() {
   const [panelWidth, setPanelWidth] = useState(0)
@@ -55,6 +46,15 @@ function App() {
       setShowLogoutToast(true)
     }
   }, [])
+
+  // 관리자 화면은 서비스 헤더와 사이드패널이 없는 전용 틀(AdminLayout)을 쓴다.
+  if (/^\/admin(\/|$)/.test(location.pathname)) {
+    return (
+      <div className="min-h-screen bg-page">
+        <AdminRoutes />
+      </div>
+    )
+  }
 
   return (
     <div className="min-h-screen bg-page">
@@ -86,18 +86,6 @@ function App() {
               <Route element={<AdminRoute />}>
                 {/* 화면 전체가 시세라 관리자만 연다(주소로 직접 들어오면 홈으로) */}
                 <Route path="/indices/:code" element={<IndexDetailPage />} />
-                <Route path="/admin" element={<AdminLayout />}>
-                  <Route index element={<Navigate to="notifications" replace />} />
-                  <Route path="notices" element={<AdminNoticePage />} />
-                  <Route path="notifications" element={<AdminNotificationPage />} />
-                  <Route path="moderation" element={<AdminModerationPage />} />
-                  <Route path="payments" element={<AdminPaymentPage />} />
-                  <Route path="video-feed" element={<AdminVideoFeedPage />} />
-                  <Route path="telegram-feed" element={<AdminTelegramFeedPage />} />
-                  <Route path="backtest" element={<AdminBacktestPage />} />
-                  <Route path="batch" element={<AdminBatchPage />} />
-                  <Route path="data-ops" element={<AdminDataOpsPage />} />
-                </Route>
               </Route>
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>

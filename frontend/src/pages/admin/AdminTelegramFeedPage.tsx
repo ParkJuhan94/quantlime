@@ -1,4 +1,5 @@
 import { cleanupTelegram, collectTelegram, republishDigest } from '../../api/admin'
+import { AdminPageHeader } from '../../components/admin/AdminPageHeader'
 import { AdminActionCard } from '../../components/admin/AdminActionCard'
 import { AdminChannelList } from '../../components/admin/AdminChannelList'
 import { CollectResultTable } from '../../components/admin/CollectResultTable'
@@ -10,12 +11,9 @@ export function AdminTelegramFeedPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div>
-        <h2 className="text-base font-bold text-gray-900">텔레그램 수집</h2>
-        <p className="text-sm text-gray-500">
-          텔레그램 채널 글을 모아 채널과 날짜 단위로 AI 다이제스트를 만드는 파이프라인을 수동으로 돌립니다.
-        </p>
-      </div>
+      <AdminPageHeader title="텔레그램 수집">
+        텔레그램 채널 글을 모아 채널과 날짜 단위로 AI 다이제스트를 만드는 파이프라인을 수동으로 돌립니다.
+      </AdminPageHeader>
 
       <AdminChannelList
         title="채널"

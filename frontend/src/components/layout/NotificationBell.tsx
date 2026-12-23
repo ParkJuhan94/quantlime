@@ -16,7 +16,12 @@ import { splitContentByStocks } from '../../utils/notificationContent'
 import { getNotificationTypeStyle, NOTIFICATION_TONE_CLASSES } from '../../utils/notificationType'
 import { formatRelativeTime } from '../../utils/relativeTime'
 
-export function NotificationBell() {
+interface NotificationBellProps {
+  // 목록을 버튼의 어느 쪽 끝에 맞춰 펼칠지 - 화면 왼쪽에 있는 벨(관리자 메뉴)은 left여야 잘리지 않는다
+  align?: 'left' | 'right'
+}
+
+export function NotificationBell({ align = 'right' }: NotificationBellProps) {
   const [open, setOpen] = useState(false)
   const containerRef = useRef<HTMLDivElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
@@ -85,7 +90,9 @@ export function NotificationBell() {
       </button>
 
       {open && (
-        <div className="absolute right-0 top-11 z-50 w-80 rounded-2xl border border-gray-100 bg-white p-3 shadow-lg">
+        <div
+          className={`absolute top-11 z-50 w-80 rounded-2xl border border-gray-100 bg-white p-3 shadow-lg ${align === 'left' ? 'left-0' : 'right-0'}`}
+        >
           <div className="flex items-center justify-between px-1 pb-2">
             <span className="text-sm font-semibold text-gray-900">알림</span>
             {unreadCount > 0 && (

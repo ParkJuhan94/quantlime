@@ -20,7 +20,7 @@ const navLinkClassName = ({ isActive }: { isActive: boolean }) =>
 interface AppHeaderProps {
   onLoggedOut: () => void
   // 테마 토글은 평소엔 오른쪽 사이드 레일(의견 버튼 위)에 있다. 레일이 없는 화면
-  // (모바일, 구독/관리자/로그인 콜백)에서만 헤더에 대신 보여준다.
+  // (모바일, 구독/로그인 콜백)에서만 헤더에 대신 보여준다.
   showThemeToggle?: boolean
 }
 

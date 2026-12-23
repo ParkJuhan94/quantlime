@@ -2,7 +2,7 @@ import { useTheme } from '../../hooks/useTheme'
 
 interface ThemeToggleProps {
   // rail: 오른쪽 사이드 레일의 관심/최근 본/의견 버튼과 같은 세로 아이콘+라벨 모양
-  // header: 레일이 없는 화면(모바일, 구독/관리자 등)에서 헤더에 두는 아이콘 버튼
+  // header: 레일이 없는 화면(모바일, 구독 등)에서 헤더에 두는 아이콘 버튼
   variant: 'rail' | 'header'
 }
 

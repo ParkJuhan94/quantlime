@@ -1,63 +1,114 @@
-import { NavLink, Outlet } from 'react-router-dom'
+import { useEffect, useRef, useState } from 'react'
+import { Outlet, useLocation } from 'react-router-dom'
+import { AdminSideNav } from '../../components/admin/AdminSideNav'
+import { ErrorBoundary } from '../../components/common/ErrorBoundary'
+import { NotificationBell } from '../../components/layout/NotificationBell'
+import { useMediaQuery } from '../../hooks/useMediaQuery'
+import { useFcmRegistration } from '../../notification/useFcmRegistration'
 
-// 관리 기능이 늘어나면 그룹과 항목만 추가한다.
-const ADMIN_MENU_GROUPS = [
-  {
-    title: '커뮤니티',
-    menus: [
-      { to: '/admin/notices', label: '공지 관리' },
-      { to: '/admin/notifications', label: '알림 발송' },
-      { to: '/admin/moderation', label: '신고 관리' },
-    ],
-  },
-  {
-    title: '결제',
-    menus: [{ to: '/admin/payments', label: '결제·환불' }],
-  },
-  {
-    title: '데이터',
-    menus: [
-      { to: '/admin/video-feed', label: '영상 수집' },
-      { to: '/admin/telegram-feed', label: '텔레그램 수집' },
-      { to: '/admin/backtest', label: '백테스트' },
-      { to: '/admin/batch', label: '배치 실행' },
-      { to: '/admin/data-ops', label: '데이터 복구' },
-    ],
-  },
-]
-
-// 선택된 메뉴는 글자색이 아니라 배경색으로 표시한다(frontend/CLAUDE.md 디자인 규칙).
-function menuClass(isActive: boolean) {
-  return `rounded-lg px-3 py-2 text-sm font-semibold transition ${
-    isActive ? 'bg-gray-100 text-gray-900' : 'text-gray-500 hover:bg-gray-50 hover:text-gray-700'
-  }`
+function AdminLogo() {
+  return (
+    <div className="flex items-center gap-2">
+      <img src="/favicon.svg" alt="" className="h-6 w-6" />
+      <span className="flex items-baseline gap-1.5 whitespace-nowrap">
+        <span className="font-logo text-base font-bold tracking-tight text-gray-900">퀀트라임</span>
+        <span className="text-xs font-semibold text-gray-500">관리자</span>
+      </span>
+    </div>
+  )
 }
 
+// 관리자 전용 틀 - 서비스 헤더 없이 왼쪽 메뉴와 본문만 둔다. 좁은 화면에서는 위쪽 버튼으로 메뉴를 연다.
 export function AdminLayout() {
+  const { pathname } = useLocation()
+  const isDesktop = useMediaQuery('(min-width: 1024px)')
+  const [menuOpen, setMenuOpen] = useState(false)
+  const menuButtonRef = useRef<HTMLButtonElement>(null)
+
+  // 서비스에서는 AppHeader가 하는 푸시 등록 - 관리자 화면에는 그 헤더가 없어 여기서 한다.
+  useFcmRegistration()
+
+  function closeMenu() {
+    setMenuOpen(false)
+    menuButtonRef.current?.focus()
+  }
+
+  useEffect(() => {
+    if (!menuOpen) return
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') closeMenu()
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [menuOpen])
+
   return (
-    <div className="mx-auto max-w-5xl">
-      <h1 className="mb-4 text-lg font-bold text-gray-900">관리자</h1>
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
-        {/* 넓은 화면은 왼쪽 고정 메뉴, 좁은 화면은 가로로 스크롤되는 한 줄 메뉴 */}
-        <nav
-          aria-label="관리자 메뉴"
-          className="flex gap-4 overflow-x-auto rounded-2xl border border-gray-100 bg-white p-2 lg:sticky lg:top-6 lg:w-52 lg:shrink-0 lg:flex-col lg:gap-3 lg:overflow-visible lg:p-3"
-        >
-          {ADMIN_MENU_GROUPS.map((group) => (
-            <div key={group.title} className="flex shrink-0 items-center gap-1 lg:flex-col lg:items-stretch">
-              <span className="px-3 text-xs font-semibold text-gray-400 lg:pb-1">{group.title}</span>
-              {group.menus.map((menu) => (
-                <NavLink key={menu.to} to={menu.to} className={({ isActive }) => menuClass(isActive)}>
-                  {menu.label}
-                </NavLink>
-              ))}
+    <div className="min-h-dvh lg:flex">
+      {isDesktop ? (
+        <aside className="sticky top-0 z-20 flex h-dvh w-56 shrink-0 flex-col border-r border-gray-200 bg-admin-nav px-3 py-4">
+          <div className="mb-4 flex items-center justify-between pl-3">
+            <AdminLogo />
+            <NotificationBell align="left" />
+          </div>
+          <AdminSideNav />
+        </aside>
+      ) : (
+        <header className="sticky top-0 z-20 flex items-center gap-2 border-b border-gray-200 bg-admin-nav px-4 py-2">
+          <button
+            ref={menuButtonRef}
+            type="button"
+            onClick={() => setMenuOpen(true)}
+            aria-label="관리자 메뉴 열기"
+            aria-expanded={menuOpen}
+            className="flex h-9 w-9 items-center justify-center rounded-lg text-gray-600 hover:bg-gray-100"
+          >
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <path d="M3 6h18M3 12h18M3 18h18" strokeLinecap="round" />
+            </svg>
+          </button>
+          <AdminLogo />
+          <div className="ml-auto">
+            <NotificationBell />
+          </div>
+        </header>
+      )}
+
+      {!isDesktop && menuOpen && (
+        <div className="fixed inset-0 z-40 bg-black/35" onClick={closeMenu}>
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="관리자 메뉴"
+            onClick={(event) => event.stopPropagation()}
+            className="flex h-full w-64 flex-col bg-admin-nav px-3 py-4 shadow-2xl"
+          >
+            <div className="mb-4 flex items-center justify-between pl-3">
+              <AdminLogo />
+              <button
+                type="button"
+                autoFocus
+                onClick={closeMenu}
+                aria-label="관리자 메뉴 닫기"
+                className="flex h-9 w-9 items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100"
+              >
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <path d="M6 6l12 12M18 6 6 18" strokeLinecap="round" />
+                </svg>
+              </button>
             </div>
-          ))}
-        </nav>
-        <div className="min-w-0 flex-1">
-          <Outlet />
+            <AdminSideNav onNavigate={() => setMenuOpen(false)} />
+          </div>
         </div>
-      </div>
+      )}
+
+      <main className="min-w-0 flex-1 px-4 py-6 lg:px-8">
+        <div className="max-w-6xl">
+          {/* 한 화면이 깨져도 메뉴로 다른 화면에 갈 수 있게 본문만 감싼다(App.tsx와 같은 방식) */}
+          <ErrorBoundary key={pathname}>
+            <Outlet />
+          </ErrorBoundary>
+        </div>
+      </main>
     </div>
   )
 }
