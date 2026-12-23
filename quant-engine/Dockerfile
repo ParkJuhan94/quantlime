@@ -7,7 +7,6 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 COPY calculator calculator
-COPY transcript transcript
 COPY summary summary
 COPY main.py schemas.py ./
 

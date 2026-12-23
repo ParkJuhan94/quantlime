@@ -70,7 +70,7 @@ class PythonEngineClientTest {
 
             // when
             SummarizeApiResponse response = pythonEngineClient.summarize(
-                new SummarizeApiRequest("제목", "채널", "자막"));
+                new SummarizeApiRequest("채널", "본문"));
 
             // then
             assertThat(response.summary()).isEqualTo("요약");
@@ -97,7 +97,7 @@ class PythonEngineClientTest {
             sleepUtil.when(() -> SleepUtil.sleepMillis(60_000L)).thenReturn(true);
 
             // when & then
-            assertThatThrownBy(() -> pythonEngineClient.summarize(new SummarizeApiRequest("제목", "채널", "자막")))
+            assertThatThrownBy(() -> pythonEngineClient.summarize(new SummarizeApiRequest("채널", "본문")))
                 .isInstanceOf(ExternalApiException.class)
                 .hasFieldOrPropertyWithValue("code", PythonEngineErrorCode.SUMMARY_RATE_LIMIT_EXCEEDED.getCode());
             mockServer.verify();
@@ -111,7 +111,7 @@ class PythonEngineClientTest {
         Mockito.when(geminiDailyQuotaGate.isExceeded()).thenReturn(true);
 
         // when & then
-        assertThatThrownBy(() -> pythonEngineClient.summarize(new SummarizeApiRequest("제목", "채널", "자막")))
+        assertThatThrownBy(() -> pythonEngineClient.summarize(new SummarizeApiRequest("채널", "본문")))
             .isInstanceOf(ExternalApiException.class)
             .hasFieldOrPropertyWithValue("code", PythonEngineErrorCode.SUMMARY_DAILY_QUOTA_EXCEEDED.getCode());
         mockServer.verify(); // 아무 요청도 기대하지 않았으므로, 실제로 호출됐다면 여기서 실패한다
@@ -128,7 +128,7 @@ class PythonEngineClientTest {
             .andRespond(withStatus(HttpStatus.INTERNAL_SERVER_ERROR));
 
         // when & then
-        assertThatThrownBy(() -> pythonEngineClient.summarize(new SummarizeApiRequest("제목", "채널", "자막")))
+        assertThatThrownBy(() -> pythonEngineClient.summarize(new SummarizeApiRequest("채널", "본문")))
             .isInstanceOf(ExternalApiException.class)
             .hasFieldOrPropertyWithValue("code", PythonEngineErrorCode.SUMMARY_GENERATION_FAILED.getCode());
         mockServer.verify();
@@ -143,7 +143,7 @@ class PythonEngineClientTest {
             .andRespond(withStatus(HttpStatus.SERVICE_UNAVAILABLE));
 
         // when & then
-        assertThatThrownBy(() -> pythonEngineClient.summarize(new SummarizeApiRequest("제목", "채널", "자막")))
+        assertThatThrownBy(() -> pythonEngineClient.summarize(new SummarizeApiRequest("채널", "본문")))
             .isInstanceOf(ExternalApiException.class)
             .hasFieldOrPropertyWithValue("code", PythonEngineErrorCode.SUMMARY_MODEL_OVERLOADED.getCode());
         mockServer.verify();

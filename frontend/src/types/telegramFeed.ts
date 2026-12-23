@@ -1,5 +1,4 @@
-// videofeed/types/videoFeed.ts와 구조적으로 대응하되(Phase 8 P7-F2), 텔레그램
-// 요약은 글 1건이 아니라 채널×날짜 단위 다이제스트다(2026-08-15 재설계 -
+// 텔레그램 요약은 글 1건이 아니라 채널×날짜 단위 다이제스트다(2026-08-15 재설계 -
 // 하루 수십 건씩 올라오는 채널을 개별 요약하면 정보 밀도가 낮다는 판단).
 export interface TelegramFeedChannel {
   channelId: number

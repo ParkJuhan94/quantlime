@@ -5,7 +5,6 @@ import com.quantlime.event.payment.PaymentTopics;
 import com.quantlime.event.score.ScoreTopics;
 import com.quantlime.event.subscription.SubscriptionTopics;
 import com.quantlime.event.telegramfeed.TelegramFeedTopics;
-import com.quantlime.event.videofeed.VideoFeedTopics;
 import java.util.Map;
 
 /**
@@ -24,8 +23,6 @@ public final class DltTopicCatalog {
     public static final String UNKNOWN = "unknown";
 
     private static final Map<String, String> DOMAIN_BY_TOPIC = Map.of(
-        VideoFeedTopics.VIDEO_SELECTED, "videofeed-transcript",
-        VideoFeedTopics.VIDEO_TRANSCRIBED, "videofeed-summary",
         MarketTopics.PRICE_REFRESH_REQUESTED, "market-price-refresh",
         SubscriptionTopics.SUBSCRIPTION_RENEWAL_DUE, "subscription-renewal",
         PaymentTopics.PAYMENT_WEBHOOK_RECEIVED, "payment-webhook",

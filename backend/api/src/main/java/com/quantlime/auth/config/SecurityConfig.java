@@ -2,7 +2,6 @@ package com.quantlime.auth.config;
 
 import com.quantlime.auth.exception.AuthErrorCode;
 import com.quantlime.auth.filter.JwtAuthenticationFilter;
-import com.quantlime.auth.filter.SyncApiKeyAuthenticationFilter;
 import com.quantlime.common.exception.ErrorResponseTemplate;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
@@ -72,7 +71,6 @@ public class SecurityConfig {
     };
 
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
-    private final SyncApiKeyAuthenticationFilter syncApiKeyAuthenticationFilter;
     private final ObjectMapper objectMapper;
 
     @Value("${app.cors.allowed-origin:http://localhost:3001}")
@@ -115,12 +113,8 @@ public class SecurityConfig {
                 // 공지 열람은 로그인 없이도 가능해야 한다(알림 링크·비로그인 방문자) - 등록·수정·삭제는
                 // /api/admin/notices/**로 아래 hasRole("ADMIN") 규칙에 막혀 있고 여기서 여는 건 GET뿐이다.
                 .requestMatchers(HttpMethod.GET, "/api/notices/**").permitAll()
-                // 투자 콘텐츠 요약 피드(영상 요약) 열람은 커뮤니티 피드 글 조회와
-                // 동일하게 누구나 볼 수 있어야 한다 - 수집/요약 트리거는 여전히
-                // /api/admin/**로 막혀 있고 이건 조회 전용 GET만 연다.
-                .requestMatchers(HttpMethod.GET, "/api/video-feed/**").permitAll()
-                // 텔레그램 요약 피드(Phase 8 P7-5) 열람도 위 video-feed와 동일
-                // 이유로 GET만 연다 - 수집/요약 트리거는 /api/admin/telegram-feed/**로 막혀 있음.
+                // 텔레그램 요약과 전문가 의견은 누구나 읽는다 - 수집·요약 트리거는 /api/admin/**로 막혀 있고 여기서 여는 건
+                // 조회 전용 GET뿐이다.
                 .requestMatchers(HttpMethod.GET, "/api/telegram-feed/**").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/expert-opinions").permitAll()
                 // 투자 콘텐츠 요약 피드 수집 수동 트리거 등 관리자 전용
@@ -135,8 +129,7 @@ public class SecurityConfig {
                 .accessDeniedHandler((request, response, e) ->
                     writeErrorResponse(response, HttpServletResponse.SC_FORBIDDEN,
                         AuthErrorCode.INVALID_TOKEN)))
-            .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
-            .addFilterBefore(syncApiKeyAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
+            .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
         return http.build();
     }
 

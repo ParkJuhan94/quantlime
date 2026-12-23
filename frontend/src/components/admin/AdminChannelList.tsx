@@ -1,4 +1,3 @@
-import type { ReactNode } from 'react'
 import type { AdminChannel } from '../../types/admin'
 import { NOTIFICATION_TONE_CLASSES } from '../../utils/notificationType'
 import { formatRelativeTime } from '../../utils/relativeTime'
@@ -8,11 +7,9 @@ interface AdminChannelListProps {
   channels: AdminChannel[] | undefined
   isLoading: boolean
   isError: boolean
-  // 채널 한 줄 오른쪽에 붙일 동작(예: 조회 속도 다시 계산)
-  renderAction?: (channel: AdminChannel) => ReactNode
 }
 
-export function AdminChannelList({ title, channels, isLoading, isError, renderAction }: AdminChannelListProps) {
+export function AdminChannelList({ title, channels, isLoading, isError }: AdminChannelListProps) {
   return (
     <section className="rounded-2xl border border-gray-100 bg-white p-5">
       <h2 className="mb-2 text-sm font-bold text-gray-900">{title}</h2>
@@ -41,10 +38,8 @@ export function AdminChannelList({ title, channels, isLoading, isError, renderAc
                 <p className="mt-0.5 text-xs text-gray-500">
                   우선순위 {channel.priority} · 마지막 수집{' '}
                   {channel.lastCollectedAt ? `${formatRelativeTime(channel.lastCollectedAt)} 전` : '없음'}
-                  {channel.medianVelocity != null && ` · 조회 속도(중앙값) 시간당 ${channel.medianVelocity}회`}
                 </p>
               </div>
-              {renderAction?.(channel)}
             </li>
           ))}
         </ul>

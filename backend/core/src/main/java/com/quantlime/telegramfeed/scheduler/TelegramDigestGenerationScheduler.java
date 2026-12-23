@@ -7,10 +7,8 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 /**
- * SummaryCollectionScheduler(유튜브, 08:00/13:00/20:00)보다 늦춰
- * (08:30/13:30/20:05) 실행한다 - 같은 Gemini 무료 티어 일일 쿼터를 공유하므로
- * RPM 경합을 원천 차단한다(2026-08-15 다이제스트 재설계 이후에도 이 스케줄은
- * 유지 - TelegramCollectionScheduler(수집)가 1시간마다로 상향됐다고 해서 이
+ * 하루 3회(08:30/13:30/20:05) 다이제스트 생성을 요청한다. Gemini 무료 티어
+ * 일일 쿼터 때문에 횟수를 늘리지 않는다(TelegramCollectionScheduler(수집)가 1시간마다로 상향됐다고 해서 이
  * 스케줄까지 따라가면 쿼터를 초과한다. "수집 사이클마다 누적 재요약"의 의미는
  * 수집이 촘촘히 돌아 이 스케줄이 실행되는 시점엔 이미 최신 글까지 반영돼
  * 있다는 뜻이지, 다이제스트 재생성 자체가 1시간마다라는 뜻이 아니다).

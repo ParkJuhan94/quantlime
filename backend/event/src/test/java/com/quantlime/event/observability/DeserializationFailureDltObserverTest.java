@@ -106,14 +106,14 @@ class DeserializationFailureDltObserverTest {
     void onDltRecord_deserializationExceptionAsTopLevel_notifies() {
         // given
         ConsumerRecord<String, byte[]> record = dltRecord("not-json");
-        header(record, KafkaHeaders.DLT_ORIGINAL_TOPIC, "video.selected");
+        header(record, KafkaHeaders.DLT_ORIGINAL_TOPIC, "price.refresh.requested");
         header(record, KafkaHeaders.DLT_EXCEPTION_FQCN, DESERIALIZATION_EXCEPTION);
 
         // when
         observer.onDltRecord(record);
 
         // then
-        verify(dltNotifier).notify(eq("videofeed-transcript"), eq("video.selected"), any());
+        verify(dltNotifier).notify(eq("market-price-refresh"), eq("price.refresh.requested"), any());
     }
 
     @Test

@@ -72,7 +72,7 @@ groups:
           severity: critical
         annotations:
           summary: "Redpanda(Kafka 브로커) 컨테이너가 실행 중이 아님"
-          description: "redpanda 컨테이너가 3분 이상 정지(또는 목록에서 사라짐) 상태입니다 - 이벤트 발행이 조용히 유실되고 컨슈머(가격 갱신/구독 갱신/결제 웹훅/자막·요약/텔레그램 다이제스트)가 멈춘 상태일 수 있습니다."
+          description: "redpanda 컨테이너가 3분 이상 정지(또는 목록에서 사라짐) 상태입니다 - 이벤트 발행이 조용히 유실되고 컨슈머(가격 갱신/구독 갱신/결제 웹훅/텔레그램 다이제스트)가 멈춘 상태일 수 있습니다."
 
       # restart: on-failure:5(도커 자체 재시작)와 autoheal(healthcheck 기반
       # 강제 재시작)이 반복적으로 발동하는 상황 - 둘 다 "복구는 됐지만
@@ -165,13 +165,13 @@ groups:
           summary: "Toss API 429(Rate Limit) 급증"
           description: "최근 5분간 초당 0.5건 이상의 Toss 429 응답이 발생했습니다 - MarketPriceSweepScheduler 청크 딜레이(현재 120ms)를 늘리는 것을 검토하세요."
 
-      # 요약(summarize)·자막(transcribe)은 뺀다. Gemini 하루 예산이 없어 부르지 않은 요청도 failure로 집계돼, 엔진이 멀쩡한데
-      # 재기동 뒤 요약 재시도만으로 실패율 75%가 됐다(2026-12-23). 이 둘의 최종 실패는 Kafka DLT 알림이 맡는다.
+      # 요약(summarize)은 뺀다. Gemini 하루 예산이 없어 부르지 않은 요청도 failure로 집계돼, 엔진이 멀쩡한데
+      # 재기동 뒤 요약 재시도만으로 실패율 75%가 됐다(2026-12-23). 요약의 최종 실패는 Kafka DLT 알림이 맡는다.
       - alert: QuantEngineFailureRate
         expr: |
-          sum(rate(python_engine_calls_total{outcome="failure", endpoint!~"summarize|transcribe"}[15m]))
+          sum(rate(python_engine_calls_total{outcome="failure", endpoint!="summarize"}[15m]))
           /
-          sum(rate(python_engine_calls_total{endpoint!~"summarize|transcribe"}[15m]))
+          sum(rate(python_engine_calls_total{endpoint!="summarize"}[15m]))
           > 0.2
         for: 5m
         labels:
@@ -269,8 +269,7 @@ groups:
 
   # --- 서킷브레이커(2026-08-17 도입, resilience4j-micrometer가 노출) ---
   # 인스턴스 목록은 application.yml resilience4j.circuitbreaker.instances가 원본이다
-  # (quant-engine 계열: quant-engine(백테스트)/quant-engine-score/quant-engine-transcript/
-  # quant-engine-summarize, 2026-10-26 스코어 분리). name 라벨 필터가 없어
+  # (quant-engine 계열: quant-engine(백테스트)/quant-engine-score/quant-engine-summarize, 2026-10-26 스코어 분리). name 라벨 필터가 없어
   # 새 인스턴스가 추가돼도 이 알림이 자동으로 커버한다.
   - name: quantlime-resilience
     rules:
@@ -438,22 +437,6 @@ groups:
         annotations:
           summary: "스코어 신선도 수집 중단"
           description: "스코어 신선도 수집(10분 주기)이 30분 넘게 실패하고 있습니다 - 그동안 커버리지·지연 알림은 낡은 값을 봅니다. 백엔드 로그의 '스코어 신선도 수집 실패'와 MysqlDown을 확인하세요."
-
-  # --- 유튜브 자막 공급(2026-12-22, TranscriptBacklogMonitor가 10분마다 갱신) ---
-  # 운영은 자막을 직접 받지 않고(YouTube가 클라우드 IP 차단) 로컬 백엔드의 동기화를 기다린다. 로컬이 꺼져 있어도 에러나
-  # DLT가 없어, 12-04에 끊긴 것을 요약 목록이 다 빈 12-22에야 알았다. 게이지가 "마지막 자막 입수 뒤에 수집돼 24시간을
-  # 넘긴 영상"만 세므로 로컬을 한 번 켜서 자막이 들어오면 자막 없는 영상이 남아 있어도 풀린다.
-  # for 30m은 월요일 아침 기동 때 로컬도 곧 켜는 경우를 위한 여유다.
-  - name: quantlime-videofeed
-    rules:
-      - alert: TranscriptSyncStalled
-        expr: quantlime_videofeed_transcript_waiting_videos > 0
-        for: 30m
-        labels:
-          severity: warning
-        annotations:
-          summary: "유튜브 자막 동기화 중단: 영상 {{ $value }}개가 24시간 넘게 대기"
-          description: "마지막 자막이 들어온 뒤 수집된 영상이 24시간 넘게 자막을 기다리고 있어 새 요약이 만들어지지 않습니다. 로컬 인프라와 백엔드를 켜면 자막이 운영으로 동기화되고, 로컬이 이미 받아 둔 자막은 scripts/sync-transcripts-to-prod.sh로 보냅니다. 발행 14일이 지난 영상은 삭제되니 그 전에 동기화하세요."
 
   # --- 리소스: JVM 힙 + 호스트 메모리/디스크 ---
   # 호스트 메모리/디스크 알림은 원래 CloudWatch 커스텀 메트릭+SNS로 별도

@@ -7,9 +7,8 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 /**
- * VideoRetentionScheduler(새벽 3시)보다 10분 늦춰(03:10) 실행한다 - 다른 텔레그램
- * 스케줄러들과 동일하게 유튜브 파이프라인과 로그를 시간순으로 구분하기 위함
- * (동시 실행 자체는 락 키가 서로 달라 문제없지만 관례를 맞춘다).
+ * 매일 03:10에 보존 기간이 지난 글을 지운다. 운영 서버는 이 시각에 꺼져 있어 기동 캐치업
+ * (StartupCatchUpRunner)이 대신 부른다.
  */
 @Slf4j
 @Component

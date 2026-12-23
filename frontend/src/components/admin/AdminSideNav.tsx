@@ -1,5 +1,5 @@
 import { NavLink } from 'react-router-dom'
-import { useAdminCommunityStatus, useAdminContentStatus } from '../../hooks/queries/useAdminStatus'
+import { useAdminCommunityStatus } from '../../hooks/queries/useAdminStatus'
 import { useBatchExecutions } from '../../hooks/queries/useBatchExecutions'
 import { useTheme } from '../../hooks/useTheme'
 import { menuBadges, STATUS_EXECUTION_LIMIT } from '../../utils/adminOverview'
@@ -17,7 +17,6 @@ const ADMIN_MENU_GROUPS = [
   {
     title: '콘텐츠',
     menus: [
-      { to: '/admin/video-feed', icon: 'M3 6h18v12H3zM10 9.5v5l4.5-2.5z', label: '영상 수집' },
       {
         to: '/admin/telegram-feed',
         icon: 'M21 4 3 11l6 2.5M21 4l-4 16-8-6.5M21 4 9 13.5V19l3-3',
@@ -57,7 +56,6 @@ export function AdminSideNav({ onNavigate }: { onNavigate?: () => void }) {
   // 못 불러온 영역은 배지를 비운다 - 0건이라는 뜻이 아니며, 실패 안내는 운영 상태 화면이 맡는다
   const badges = menuBadges({
     executions: useBatchExecutions(STATUS_EXECUTION_LIMIT).data,
-    contents: useAdminContentStatus().data,
     community: useAdminCommunityStatus().data,
   })
 

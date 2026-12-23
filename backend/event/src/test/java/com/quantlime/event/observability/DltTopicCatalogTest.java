@@ -28,8 +28,8 @@ class DltTopicCatalogTest {
         // given
         List<String> topics = retryableListenerTopics();
 
-        // then - 스캔이 아무것도 못 찾아 조용히 통과하는 일을 막는 하한(현재 6개)
-        assertThat(topics).hasSizeGreaterThanOrEqualTo(6);
+        // then - 스캔이 아무것도 못 찾아 조용히 통과하는 일을 막는 하한(현재 4개)
+        assertThat(topics).hasSizeGreaterThanOrEqualTo(4);
         assertThat(DltTopicCatalog.domainByTopic().keySet()).containsAll(topics);
     }
 

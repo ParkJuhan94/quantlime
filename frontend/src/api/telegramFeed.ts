@@ -2,7 +2,7 @@ import { apiClient } from './client'
 import type { TelegramFeedChannel, TelegramFeedDigest, TelegramFeedDigestDetail } from '../types/telegramFeed'
 import type { PageResponse } from '../types/stock'
 
-// api/videoFeed.ts와 구조적으로 동일(Phase 8 P7-F2). 2026-08-15부로 글 단위
+// 2026-08-15부로 글 단위
 // (/posts)가 아니라 채널×날짜 다이제스트 단위(/digests)로 조회한다.
 export async function getTelegramDigests(
   tickerCode?: string,

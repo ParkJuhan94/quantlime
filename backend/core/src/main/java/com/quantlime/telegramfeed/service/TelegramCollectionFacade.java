@@ -53,9 +53,7 @@ public class TelegramCollectionFacade {
     }
 
     public List<TelegramCollectResult> runAll() {
-        // Platform.TELEGRAM으로 한정 - FeedCollectionFacade가 P7-0에서
-        // Platform.YOUTUBE로 한정한 것과 대칭. 이 파사드는 TelegramPostCollector만
-        // 쓰므로 유튜브 채널이 섞여 들어오면 안 된다.
+        // channel 테이블에 예전 유튜브 채널 행이 남아 있어 플랫폼으로 한정한다.
         List<Channel> channels = channelReader.findActive(Platform.TELEGRAM);
         List<TelegramCollectResult> results = new ArrayList<>();
         for (Channel channel : channels) {
@@ -80,11 +78,10 @@ public class TelegramCollectionFacade {
 
     // updateChannelMeta(Long, TelegramChannelMeta)가 collectChannel -> runAll
     // -> runAllExclusively로 self-invocation되는 경로뿐이라 이 메서드의
-    // @Transactional은 프록시를 안 타 무시된다(FeedCollectionFacade
-    // .updateLastCollectedAt과 동일 원인) - findById는 내장 메서드라 그
+    // @Transactional은 프록시를 안 타 무시된다 - findById는 내장 메서드라 그
     // 자체로 트랜잭셔널이지만 반환된 엔티티는 곧바로 detached되므로 save()를
     // 명시적으로 호출해야 변경분이 실제로 반영된다. 프로필 사진은 값이 없을
-    // 때만 채우는 유튜브식 백필이 아니라 매 수집마다 갱신한다 - telesco.pe
+    // 때만 채우지 않고 매 수집마다 갱신한다 - telesco.pe
     // CDN URL이 회전될 수 있는데 "없을 때만"이면 만료된 URL이 영구히
     // 깨진 채로 남기 때문(값이 실제로 바뀐 경우에만 write).
     @Transactional

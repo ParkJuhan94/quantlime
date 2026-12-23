@@ -45,15 +45,13 @@ spring:
       # PriceCacheStore/RefreshTokenStore/RedisLockService 전부 무방비였음).
       timeout: 2s
       connect-timeout: 1s
-  # 이벤트 브로커(Redpanda, Kafka 와이어 프로토콜 호환). 영상 피드(2026-09-14)에서 시작해
-  # 시장/구독/결제/텔레그램까지 event 모듈이 쓴다. 로컬은 docker-compose.yml의 redpanda
+  # 이벤트 브로커(Redpanda, Kafka 와이어 프로토콜 호환). 시장/구독/결제/텔레그램까지 event 모듈이 쓴다. 로컬은 docker-compose.yml의 redpanda
   # (localhost:9092), 운영은 docker-compose.prod.yml의 redpanda(redpanda:9092,
   # KAFKA_BOOTSTRAP_SERVERS)를 가리킨다.
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
     consumer:
-      # 그룹 id는 리스너별로 @KafkaListener(groupId=...)에서 직접 지정한다
-      # (transcript-collector/summary-collector) - 여기 공통값을 두면 나중에
+      # 그룹 id는 리스너별로 @KafkaListener(groupId=...)에서 직접 지정한다 - 여기 공통값을 두면 나중에
       # 컨슈머가 늘어도 실수로 같은 그룹을 공유하는 걸 방지하기 위해 일부러
       # 비워둔다.
       auto-offset-reset: earliest
@@ -64,7 +62,7 @@ spring:
       value-deserializer: org.springframework.kafka.support.serializer.ErrorHandlingDeserializer
       properties:
         spring.deserializer.value.delegate.class: org.springframework.kafka.support.serializer.JacksonJsonDeserializer
-        spring.json.trusted.packages: com.quantlime.event.videofeed,com.quantlime.event.market,com.quantlime.event.subscription,com.quantlime.event.payment,com.quantlime.event.telegramfeed,com.quantlime.event.score
+        spring.json.trusted.packages: com.quantlime.event.market,com.quantlime.event.subscription,com.quantlime.event.payment,com.quantlime.event.telegramfeed,com.quantlime.event.score
     producer:
       key-serializer: org.apache.kafka.common.serialization.StringSerializer
       value-serializer: org.springframework.kafka.support.serializer.JacksonJsonSerializer
@@ -136,7 +134,7 @@ management:
 
 # 서킷브레이커/벌크헤드(2026-08-17 도입) - toss/quant-engine/upbit/naver-finance
 # 4개 핵심 외부 클라이언트에 우선 적용(docs/00-sre/SRE.md "외부 의존성 격리" 참고). 나머지 9개
-# 클라이언트(youtube/telegram/kis/kind/tradingview/oauth/slack/tosspayments)는
+# 클라이언트(telegram/kis/kind/tradingview/oauth/slack/tosspayments)는
 # 배치 전용 경로라 타임아웃(위 HttpClientFactorySupport)만 적용하고 이번
 # 범위에서는 제외했다.
 resilience4j:
@@ -180,21 +178,8 @@ resilience4j:
         minimum-number-of-calls: 5
         wait-duration-in-open-state: 60s
         record-failure-predicate: com.quantlime.common.resilience.PythonEngineFailurePredicate
-      # 자막 조회(fetchTranscript)만 별도 인스턴스로 분리(2026-09-14) - 유튜브
-      # 자막 스크래핑(IP 차단 등)이 실패 원인일 때 quant-engine 인스턴스를 같이
-      # 쓰면 무관한 스코어/백테스트/요약 호출까지 fail-fast로 막힌다(2026-09-13
-      # 실제 발생 - 자막 500 5연속으로 CB가 열려 국내 스코어 재계산 26개 청크 중
-      # 20개가 즉시 차단됨). read timeout(60초)은 quant-engine과 동일한 RestClient를
-      # 공유해 같이 적용한다.
-      quant-engine-transcript:
-        base-config: default
-        sliding-window-size: 10
-        minimum-number-of-calls: 5
-        wait-duration-in-open-state: 60s
-      # summarize도 위와 동일한 이유로 분리(2026-09-29, videoId=5101/5117
-      # 재발 검토 중 결정) - 쿼터 소진은 PythonEngineFailurePredicate가
-      # 실패 집계에서 걸러주지만, 그 외 진짜 장애는 여전히 quant-engine
-      # 인스턴스를 열어 스코어/백테스트까지 막을 수 있었다.
+      # 요약 쪽 장애(Gemini 5xx, 네트워크 오류)가 스코어/백테스트까지 막지 않게 분리한다(2026-09-29).
+      # 쿼터 소진은 아래 PythonEngineFailurePredicate가 실패 집계에서 뺀다.
       quant-engine-summarize:
         base-config: default
         sliding-window-size: 10
@@ -208,8 +193,8 @@ resilience4j:
         base-config: default
       # 2026-09-24 서킷브레이커 확장 검토 - 결제(tosspayments)는 §결제 도메인
       # 정합성(멱등성 키 부재·웹훅 미처리 등, SRE.md 부록 B)이 먼저 해결돼야
-      # CB를 얹는 의미가 있어 이번 범위에서 제외. dart/kis/youtube/telegram/
-      # sync는 전부 배치 전용·저빈도라 SafeExecutor로 이미 충분히 격리돼 있고
+      # CB를 얹는 의미가 있어 이번 범위에서 제외. dart/kis/telegram은
+      # 전부 배치 전용·저빈도라 SafeExecutor로 이미 충분히 격리돼 있고
       # 실제 장애 사례도 없어 보류. 아래 5개만 추가한다.
       oauth-google:
         base-config: default
@@ -252,13 +237,7 @@ resilience4j:
       quant-engine-score:
         base-config: default
         max-concurrent-calls: 6
-      # circuitbreaker와 동일한 이유로 분리(위 참고). 2026-09-14 이벤트화 이후
-      # 자막 조회는 Kafka 컨슈머(transcript-collector, 파티션 1개)가 순차
-      # 처리해 동시 호출이 사실상 없으므로 별도 상한 없이 기본값을 쓴다.
-      quant-engine-transcript:
-        base-config: default
-      # circuitbreaker와 동일한 이유로 분리(위 참고). summary-collector도
-      # 파티션 1개로 순차 처리해 동시 호출이 사실상 없다.
+      # circuitbreaker와 동일한 이유로 분리(위 참고). 다이제스트 컨슈머가 파티션 1개로 순차 처리해 동시 호출이 사실상 없다.
       quant-engine-summarize:
         base-config: default
       upbit:
@@ -311,13 +290,10 @@ resilience4j:
         base-config: default
       kis:
         base-config: default
-      youtube:
-        base-config: default
       telegram:
         base-config: default
   # 요약 생성(2026-09-14) - Gemini 무료 티어 분당 한도(RPM=15, gemini-3.5-flash-lite
-  # 실측)에 여유를 둔 값. 이 인스턴스도 PythonEngineClient.summarize() 하나에 걸려
-  # 있어 유튜브/텔레그램 두 경로가 함께 보호받는다. circuitbreaker/bulkhead는
+  # 실측)에 여유를 둔 값. circuitbreaker/bulkhead는
   # 2026-09-29부로 위 quant-engine-summarize 인스턴스로 별도 분리됨(더 이상
   # quant-engine과 공유하지 않음).
   ratelimiter:
@@ -408,13 +384,6 @@ naver-finance:
 tradingview:
   base-url: ${TRADINGVIEW_BASE_URL:https://scanner.tradingview.com}
 
-# 투자 콘텐츠 요약 피드 모듈(유튜브 채널 수집) - Data API v3, search.list는
-# 일 쿼터(10,000u)를 순식간에 소모해 절대 쓰지 않고 playlistItems/videos만
-# 사용한다(1u씩).
-youtube:
-  api-key: ${YOUTUBE_API_KEY:}
-  base-url: ${YOUTUBE_BASE_URL:https://www.googleapis.com/youtube/v3}
-
 upload:
   dir: ${UPLOAD_DIR:./uploads}
   max-size-bytes: ${UPLOAD_MAX_SIZE_BYTES:5242880}
@@ -425,14 +394,6 @@ s3:
   bucket: ${BACKUP_S3_BUCKET:}
   region: ${AWS_REGION:ap-northeast-2}
 
-# 로컬↔운영 자막 동기화(2026-09-15, youtube-transcript-api의 운영 IP 차단
-# 우회) 전용 설정 - api-key는 로컬/운영 양쪽에 같은 값을 넣어야 하는
-# 대칭키(SyncApiKeyAuthenticationFilter/SyncApiClient 참고). prod-api-base는
-# 로컬에서만 채운다(운영은 자기 자신을 호출하지 않음).
-sync:
-  api-key: ${SYNC_API_KEY:}
-  prod-api-base: ${SYNC_PROD_API_BASE:}
-
 slack:
   # 사이드패널 "의견 보내기" 기능이 전송할 Incoming Webhook URL. 비어
   # 있으면 SlackWebhookClient가 조용히 실패하지 않고 명시적으로
@@ -440,16 +401,14 @@ slack:
   # 구분하기 위함).
   feedback-webhook-url: ${SLACK_FEEDBACK_WEBHOOK_URL:}
   # Kafka DLT 개별 알림 등 정보성 운영 신호 전용. 처음(2026-09-24)엔 Alertmanager와 같은 채널
-  # (SLACK_ALERT_WEBHOOK_URL)을 재사용했으나, 2026-10-08 자막 수집 실패 DLT가 영상마다 쏟아져
+  # (SLACK_ALERT_WEBHOOK_URL)을 재사용했으나, 2026-10-08 DLT 알림이 한꺼번에 쏟아져
   # critical 채널을 덮어(34건/48h) critical/warning/info 3채널로 나누면서 정보성 채널
   # (SLACK_INFO_WEBHOOK_URL)로 옮겼다. 비어 있으면 기존 SLACK_ALERT_WEBHOOK_URL로 대체돼 동작은 그대로다.
   ops-webhook-url: ${SLACK_INFO_WEBHOOK_URL:${SLACK_ALERT_WEBHOOK_URL:}}
 
 python-engine:
   base-url: ${PYTHON_ENGINE_URL:http://localhost:8000}
-  # Gemini 무료 티어 일일 쿼터 게이트(2026-09-14, GeminiDailyQuotaGate) - 유튜브
-  # 요약(SummaryCollectionFacade)과 텔레그램 다이제스트(TelegramDigestGenerationFacade)가
-  # PythonEngineClient.summarize() 하나를 공유해서 쓰므로 이 값도 둘이 공유한다.
+  # Gemini 무료 티어 일일 쿼터 게이트(GeminiDailyQuotaGate) - 텔레그램 다이제스트가 쓴다.
   # "일 20회"는 이전 모델(gemini-3.6-flash, 2026-07-29 실측)의 값이고, 지금 쓰는
   # gemini-3.5-flash-lite의 실제 RPD는 미검증이다(quant-engine/summary/generator.py
   # 주석 참고) - 그래서 20이 아니라 안전마진을 둔 18을 기본값으로 둔다. 실제 429
@@ -578,7 +537,7 @@ spring:
 logging:
   pattern:
     console: "%clr(%d{HH:mm:ss.SSS}){faint} %clr(%5p) %clr([%15.15t]){faint} %clr(%-40.40logger{40}){cyan} %clr(:){faint} %m%n${LOG_EXCEPTION_CONVERSION_WORD:-%wEx}"
-  # IntelliJ 콘솔은 재시작하면 사라지고, 새벽 3시 영상 정리·16:00 배치처럼
+  # IntelliJ 콘솔은 재시작하면 사라지고, 새벽 3시 글 정리·16:00 배치처럼
   # 사람이 안 보고 있을 때 도는 스케줄러 실패는 콘솔만으로 사후 확인이
   # 불가능하다 - 콘솔과 별개로 파일에도 남겨 재시작 후에도 grep 가능하게
   # 한다. logging.file.name을 주면 Spring Boot 기본 logback 설정이 FILE

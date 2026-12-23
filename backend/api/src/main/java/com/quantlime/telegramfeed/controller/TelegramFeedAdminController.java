@@ -26,9 +26,7 @@ import org.springframework.web.bind.annotation.RestController;
  * 정규 실행 경로는 TelegramCollectionScheduler(수집, 1시간마다)와
  * TelegramDigestGenerationScheduler(다이제스트 생성, 하루 3회)이고, 이
  * 엔드포인트는 그 사이에 수동으로 즉시 실행하고 싶을 때 쓴다.
- * FeedCollectionAdminController(유튜브)와 대응하되 /transcribe,
- * /channels/{id}/velocity/initialize는 없다(자막 단계·velocity 개념
- * 자체가 없음). 2026-08-15 다이제스트 재설계로 /summarize를
+ * 2026-08-15 다이제스트 재설계로 /summarize를
  * /digest/generate로 개편했다(글 단위 요약이 아니라 채널×날짜 다이제스트
  * 생성이므로).
  */

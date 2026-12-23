@@ -27,7 +27,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
-/** {@link com.quantlime.videofeed.controller.FeedCollectionAdminControllerTest}와 같은 이유로 standalone 방식이다. */
 @Tag("unit")
 @ExtendWith(MockitoExtension.class)
 class TelegramFeedAdminControllerTest {

@@ -18,7 +18,6 @@ from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException
 from google.genai.errors import ClientError, ServerError
 from prometheus_fastapi_instrumentator import Instrumentator
-from youtube_transcript_api import RequestBlocked
 
 from calculator.backtest import run_backtest
 from calculator.cross_sectional import run_cross_sectional_backtest
@@ -54,22 +53,19 @@ from schemas import (
     SummarizeRequest,
     SummarizeResponse,
     TickerMentionResponse,
-    TranscribeRequest,
-    TranscribeResponse,
 )
 from summary.generator import generate_summary
-from transcript.fetcher import fetch_transcript
 
 load_dotenv()
 
 # 2026-09-27 - GEMINI_API_KEY 누락이 기동 시점엔 드러나지 않고 첫 /summarize
 # 호출에서야 500으로 조용히 실패해, 몇 시간 뒤 CircuitBreaker가 열리고 나서야
-# 알아채는 일이 실제로 있었다. 스코어/백테스트/자막 조회는 이 키와 무관하므로
+# 알아채는 일이 실제로 있었다. 스코어/백테스트는 이 키와 무관하므로
 # 기동 자체를 막지는 않고, 로그만 즉시 눈에 띄게 남긴다.
 if not os.getenv("GEMINI_API_KEY"):
     logging.error(
         "[STARTUP] GEMINI_API_KEY가 설정되지 않았습니다 - quant-engine/.env를 확인할 것. "
-        "/summarize 호출은 전부 500으로 실패한다(스코어/백테스트/자막 조회는 이 키와 무관해 영향 없음)."
+        "/summarize 호출은 전부 500으로 실패한다(스코어/백테스트는 이 키와 무관해 영향 없음)."
     )
 
 app = FastAPI(title="QuantLime Quant Engine", version="0.1.0")
@@ -324,25 +320,10 @@ def normalize_cross_section_endpoint(
     )
 
 
-@app.post("/transcribe", response_model=TranscribeResponse)
-def transcribe(request: TranscribeRequest) -> TranscribeResponse:
-    """자막이 아예 없는 영상은 정상적인 비즈니스 결과이므로 200 +
-    available=false로 응답한다(§6 현재가 API의 "404 아니라 200+null"
-    컨벤션과 동일). 유튜브가 이 IP를 막은 경우(RequestBlocked, IpBlocked 포함)는
-    429로 구분한다 - 500으로 뭉뚱그리면 Spring이 일시 장애로 보고 재시도해
-    차단된 IP로 요청을 더 보내게 된다. 그 외 예외는 그대로 올라가 500이 되고
-    Spring 쪽에서 재시도 대상으로 처리한다."""
-    try:
-        result = fetch_transcript(request.video_id)
-    except RequestBlocked as e:
-        raise HTTPException(status_code=429, detail="YouTube blocked transcript requests from this IP") from e
-    return TranscribeResponse(**vars(result))
-
-
 @app.post("/summarize", response_model=SummarizeResponse)
 def summarize(request: SummarizeRequest) -> SummarizeResponse:
     """API 키 미설정이나 호출 실패는 여기서 폴백하지 않고 그대로 예외를
-    올려 500으로 응답한다 - Summary.model에 "어떤 모델이 분석했는지"가
+    올려 500으로 응답한다 - 다이제스트의 model에 "어떤 모델이 분석했는지"가
     영속화되므로, 가짜 폴백 문구를 진짜 분석 결과처럼 저장하면 안 된다
     (summary/generator.py 모듈 docstring 참고).
 
@@ -350,12 +331,10 @@ def summarize(request: SummarizeRequest) -> SummarizeResponse:
     구분해서 429로 응답한다 - 그 외 예외와 뭉뚱그려 500으로 내려가면 Spring
     쪽(PythonEngineClient)이 재시도해도 되는 일시적 상황인지 구분할 수 없어
     매번 즉시 실패 처리된다(2026-08-09, 신규 채널 백로그 재처리 중 실제 발견).
-    Gemini 과부하(503 UNAVAILABLE)도 같은 이유로 503으로 구분한다 - 영상 탓이 아닌데
+    Gemini 과부하(503 UNAVAILABLE)도 같은 이유로 503으로 구분한다 - 글 탓이 아닌데
     실패로 세면 몇 분 이어진 과부하만으로 재시도 대상에서 빠진다(2026-12-23 운영 2건)."""
     try:
-        result = generate_summary(
-            request.video_title, request.channel_name, request.transcript_content, request.source_kind
-        )
+        result = generate_summary(request.channel_name, request.content)
     except ClientError as e:
         if e.code == 429:
             raise HTTPException(status_code=429, detail="Gemini API rate limit exceeded") from e

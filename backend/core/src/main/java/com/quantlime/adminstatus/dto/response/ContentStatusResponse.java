@@ -3,22 +3,8 @@ package com.quantlime.adminstatus.dto.response;
 import java.time.LocalDateTime;
 import org.jspecify.annotations.Nullable;
 
-/** 운영 상태 - 영상·텔레그램 처리와 AI 호출 한도. */
-public record ContentStatusResponse(VideoStatusSummary video, TelegramStatusSummary telegram, GeminiQuota gemini) {
-
-    /**
-     * 영상 처리 단계별 건수.
-     *
-     * @param overdueTranscript 24시간 넘게 자막을 기다리는 영상 수(Grafana 알림과 같은 기준)
-     * @param lastCollectedAt   켜져 있는 채널 중 가장 최근 수집 시각
-     */
-    public record VideoStatusSummary(
-        long waitingTranscript,
-        long overdueTranscript,
-        long waitingSummary,
-        long failed,
-        @Nullable LocalDateTime lastCollectedAt) {
-    }
+/** 운영 상태 - 텔레그램 처리와 AI 호출 한도. */
+public record ContentStatusResponse(TelegramStatusSummary telegram, GeminiQuota gemini) {
 
     /**
      * 오늘 텔레그램 다이제스트 현황.

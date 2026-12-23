@@ -6,7 +6,6 @@ import { TickerChip } from '../common/TickerChip'
 import type { TelegramFeedDigest } from '../../types/telegramFeed'
 import { formatDayLabel, formatUpdatedTimeLabel } from '../../utils/dateFilter'
 
-// VideoFeedCard(유튜브 요약)와 구조적으로 동일(Phase 8 P7-F2)하되, 텔레그램은
 // 채널×날짜 다이제스트(여러 글을 합친 요약, 2026-08-15 재설계)라 원문이
 // 하나가 아니다 - 목록 단계에서는 "게시물 N개 종합" 배지만 보여주고, 펼쳤을
 // 때(상세 조회) 그날 재료가 된 원문 링크 전부를 핵심포인트 아래에 나열한다.

@@ -111,9 +111,7 @@ public class MarketDataRefreshService {
      * 다운스트림 쓰기(gap-fill/스코어 재계산/벤치마크 갱신)는 대부분
      * "이미 최신이면 스킵" 방식이라 두 번 돌아도 데이터가 깨지진 않지만,
      * 외부 API 호출이 그대로 두 배로 나가 레이트리밋 예산을 낭비한다.
-     * videofeed 모듈의 runXxxExclusively 패턴({@link
-     * com.quantlime.videofeed.service.FeedCollectionFacade} 등)을 그대로
-     * 따른다 - 락을 이미 다른 실행이 쥐고 있으면 refreshAll()을 실행하지
+     * 락을 이미 다른 실행이 쥐고 있으면 refreshAll()을 실행하지
      * 않고 빈 Optional을 반환한다.
      */
     public Optional<RefreshResult> refreshAllExclusively() {

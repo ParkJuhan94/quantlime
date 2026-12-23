@@ -98,7 +98,7 @@
     },
     {
       "id": 6,
-      "title": "퀀트 엔진 호출 실패율(요약·자막 제외)",
+      "title": "퀀트 엔진 호출 실패율(요약 제외)",
       "type": "timeseries",
       "gridPos": { "h": 8, "w": 6, "x": 18, "y": 8 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
@@ -117,7 +117,7 @@
       },
       "targets": [
         {
-          "expr": "sum(rate(python_engine_calls_total{job=\"backend\", outcome=\"failure\", endpoint!~\"summarize|transcribe\"}[15m])) / sum(rate(python_engine_calls_total{job=\"backend\", endpoint!~\"summarize|transcribe\"}[15m]))",
+          "expr": "sum(rate(python_engine_calls_total{job=\"backend\", outcome=\"failure\", endpoint!=\"summarize\"}[15m])) / sum(rate(python_engine_calls_total{job=\"backend\", endpoint!=\"summarize\"}[15m]))",
           "legendFormat": "failure ratio"
         }
       ]

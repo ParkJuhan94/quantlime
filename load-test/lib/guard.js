@@ -11,7 +11,7 @@ import { BASE_URL, HTTP_TIMEOUT, RUN_TAGS } from './config.js';
 // 던져 시나리오를 죽인다 - "실수로 맞았는데 배치가 돌았다"를 원천 차단.
 //   /dev/**       : 전종목 갱신/백테스트 등 수십 분짜리 배치 트리거
 //                   (@Profile("dev")라 prod엔 없지만 로컬 8081엔 있다)
-//   /api/admin/** : 피드 수집/요약 관리자 트리거 - 유튜브 쿼터/LLM 비용 소모
+//   /api/admin/** : 피드 수집/요약 관리자 트리거 - LLM 비용 소모
 //   /api/auth/**  : reissue/logout이 Redis의 리프레시 토큰을 무효화함 -
 //                   부하테스트용 토큰은 오프라인 서명이라 이 경로 자체가 불필요
 //   /api/feedback : 실제 Slack 웹훅으로 메시지가 나감

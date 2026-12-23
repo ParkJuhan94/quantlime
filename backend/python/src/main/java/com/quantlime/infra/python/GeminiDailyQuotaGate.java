@@ -9,7 +9,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * Gemini 무료 티어 일일 쿼터 게이트(2026-09-14) - {@code PythonEngineClient.summarize()}
- * 하나에 걸려 있어 유튜브 요약과 텔레그램 다이제스트가 같은 예산을 공유한다.
+ * 하나에 걸려 있다. 지금은 텔레그램 다이제스트만 쓴다.
  *
  * <p>키에 오늘 날짜(KST)를 박아 넣는 방식이라 자정마다 자연히 새 키로
  * 넘어간다 - 정확한 자정 만료 계산 대신 TTL을 넉넉히(2일) 둬서 옛 키가

@@ -24,12 +24,10 @@ COPY tradingview/build.gradle tradingview/build.gradle
 COPY upbit/build.gradle upbit/build.gradle
 COPY slack/build.gradle slack/build.gradle
 COPY telegram/build.gradle telegram/build.gradle
-COPY youtube/build.gradle youtube/build.gradle
 COPY naver/build.gradle naver/build.gradle
 COPY python/build.gradle python/build.gradle
 COPY firebase/build.gradle firebase/build.gradle
 COPY toss/build.gradle toss/build.gradle
-COPY sync/build.gradle sync/build.gradle
 COPY oauth/build.gradle oauth/build.gradle
 COPY s3/build.gradle s3/build.gradle
 RUN ./gradlew --version
@@ -47,12 +45,10 @@ COPY tradingview tradingview
 COPY upbit upbit
 COPY slack slack
 COPY telegram telegram
-COPY youtube youtube
 COPY naver naver
 COPY python python
 COPY firebase firebase
 COPY toss toss
-COPY sync sync
 COPY oauth oauth
 COPY s3 s3
 RUN ./gradlew :api:bootJar -x test --no-daemon

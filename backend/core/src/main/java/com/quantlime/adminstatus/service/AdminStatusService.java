@@ -4,7 +4,6 @@ import com.quantlime.adminstatus.dto.response.CommunityStatusResponse;
 import com.quantlime.adminstatus.dto.response.ContentStatusResponse;
 import com.quantlime.adminstatus.dto.response.ContentStatusResponse.GeminiQuota;
 import com.quantlime.adminstatus.dto.response.ContentStatusResponse.TelegramStatusSummary;
-import com.quantlime.adminstatus.dto.response.ContentStatusResponse.VideoStatusSummary;
 import com.quantlime.adminstatus.dto.response.ScoreStatusResponse;
 import com.quantlime.adminstatus.dto.response.ScoreStatusResponse.GroupStatus;
 import com.quantlime.adminstatus.dto.response.ScoreStatusResponse.MarketStatus;
@@ -21,10 +20,7 @@ import com.quantlime.telegramfeed.implement.TelegramDigestReader;
 import com.quantlime.tradingflow.implement.StockInvestorTradingReader;
 import com.quantlime.videofeed.domain.Channel;
 import com.quantlime.videofeed.domain.Platform;
-import com.quantlime.videofeed.domain.VideoStatus;
 import com.quantlime.videofeed.implement.ChannelReader;
-import com.quantlime.videofeed.implement.VideoReader;
-import com.quantlime.videofeed.monitor.TranscriptBacklogMonitor;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.LocalDate;
@@ -53,8 +49,6 @@ public class AdminStatusService {
 
     private final ScoreFreshnessMonitor scoreFreshnessMonitor;
     private final StockInvestorTradingReader stockInvestorTradingReader;
-    private final TranscriptBacklogMonitor transcriptBacklogMonitor;
-    private final VideoReader videoReader;
     private final ChannelReader channelReader;
     private final TelegramDigestReader telegramDigestReader;
     private final GeminiQuotaReader geminiQuotaReader;
@@ -74,7 +68,7 @@ public class AdminStatusService {
 
     @Transactional(readOnly = true)
     public ContentStatusResponse getContentStatus() {
-        return new ContentStatusResponse(videoStatus(), telegramStatus(),
+        return new ContentStatusResponse(telegramStatus(),
             new GeminiQuota(geminiQuotaReader.used(), geminiQuotaReader.budget()));
     }
 
@@ -85,15 +79,6 @@ public class AdminStatusService {
             feedCommentReader.countByHiddenTrue(),
             refundReader.countUnresolved(LocalDateTime.now(clock).minus(REFUND_SETTLE_TIME)),
             notificationReader.findLatestCreatedAt(NotificationType.SCORE_RANKING_GLOBAL).orElse(null));
-    }
-
-    private VideoStatusSummary videoStatus() {
-        return new VideoStatusSummary(
-            videoReader.countByStatus(VideoStatus.SELECTED),
-            transcriptBacklogMonitor.countOverdue(),
-            videoReader.countByStatus(VideoStatus.TRANSCRIBED),
-            videoReader.countByStatus(VideoStatus.FAILED),
-            latest(channelReader.findActive(Platform.YOUTUBE), Channel::getLastCollectedAt));
     }
 
     private TelegramStatusSummary telegramStatus() {

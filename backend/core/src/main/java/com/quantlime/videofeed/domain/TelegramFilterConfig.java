@@ -6,8 +6,7 @@ import java.util.List;
 import org.jspecify.annotations.Nullable;
 
 /**
- * 채널별 텔레그램 필터 설정(Phase 8 P7). ChannelFilterConfig(유튜브)와
- * 달리 영상 길이/업로드 속도 개념이 없다 - 대신 본문 글자 수 하한으로
+ * 채널별 텔레그램 필터 설정(Phase 8 P7). 본문 글자 수 하한으로
  * "요약할 가치가 있는 글"만 통과시킨다(짧은 속보를 LLM에 태우면 Gemini
  * 무료 티어 일 쿼터를 빠르게 소진하므로, 필터 레벨에서 수요를 자르는 게
  * 1차 방어선 - docs/ROADMAP.md "Phase 8 P7" 참고).

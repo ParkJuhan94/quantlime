@@ -84,8 +84,8 @@ public class PriceRefreshConsumer {
     }
 
     // 절대 예외를 던지면 안 된다(2026-09-30, SubscriptionRenewalConsumer에서
-    // 실제로 겪은 무한 재발행 루프 사고 - TranscriptRequestConsumer.onDlt 주석
-    // 참고). 특히 이 핸들러는 completeOne(Redis SADD)이 Redis 장애 시 던질 수
+    // 실제로 겪은 무한 재발행 루프 사고 - DLT 핸들러가 던지면 같은 레코드가 DLT에
+    // 다시 발행된다). 특히 이 핸들러는 completeOne(Redis SADD)이 Redis 장애 시 던질 수
     // 있는데, 그 경우에도 무한루프에 빠지면 안 되므로 try/catch가 더욱 중요하다 -
     // 다만 완료 통지 자체가 실패하면 배치 fan-in이 못 끝나는 문제는 여전히
     // 남는다(별도 개선 과제, 일단 무한루프만 우선 차단).

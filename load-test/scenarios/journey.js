@@ -132,7 +132,6 @@ export function browse() {
 
 export function feeds() {
   group('feeds', () => {
-    track(safeGet('/api/video-feed/videos?page=0&size=20', { name: 'video-feed' }));
     track(safeGet('/api/feed/posts?page=0&size=20', { name: 'feed' }));
     track(safeGet('/api/telegram-feed/digests?page=0&size=20', { name: 'telegram-feed' }));
   });

@@ -51,8 +51,8 @@ class EventPublisherAnnotationContractTest {
             }
         }
 
-        // then - 스캔이 아무것도 못 찾아 조용히 통과하는 일을 막는 하한(현재 6개: videofeed 2 + 나머지 4)
-        assertThat(found).isGreaterThanOrEqualTo(6);
+        // then - 스캔이 아무것도 못 찾아 조용히 통과하는 일을 막는 하한(현재 4개)
+        assertThat(found).isGreaterThanOrEqualTo(4);
         assertThat(violations).isEmpty();
     }
 }

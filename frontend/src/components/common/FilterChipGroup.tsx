@@ -10,9 +10,8 @@ interface FilterChipGroupProps<T> {
 }
 
 // 홈 실시간 랭킹(RankingTable)의 전체/국내/해외·정렬 필터에서 쓰던 칩 스타일
-// (rounded-xl 래퍼 + rounded-lg 버튼, 선택은 배경색으로 표시)을 VideoFeedPage
-// 채널 필터가 세 번째로 재구현하고 있어 공용 컴포넌트로 추출했다(Phase 8
-// P7-F1) - 텔레그램 요약 피드 채널 필터도 이걸 그대로 쓴다. T는 문자열/숫자/
+// (rounded-xl 래퍼 + rounded-lg 버튼, 선택은 배경색으로 표시)을
+// 공용 컴포넌트로 추출했다. T는 문자열/숫자/
 // undefined 등 React key로 안전하게 직렬화 가능한 타입만 쓸 것.
 export function FilterChipGroup<T>({ options, selected, onSelect }: FilterChipGroupProps<T>) {
   return (

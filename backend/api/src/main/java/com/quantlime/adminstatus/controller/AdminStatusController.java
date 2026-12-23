@@ -33,7 +33,7 @@ public class AdminStatusController {
 
     @GetMapping("/contents")
     @Operation(summary = "콘텐츠 처리 상태",
-        description = "영상의 자막·요약 대기와 실패 건수, 오늘 텔레그램 다이제스트 생성 현황, Gemini 하루 호출 한도를 조회한다.")
+        description = "오늘 텔레그램 다이제스트 생성 현황, Gemini 하루 호출 한도를 조회한다.")
     @ApiResponse(useReturnTypeSchema = true)
     public ResponseEntity<ContentStatusResponse> contents() {
         return ResponseEntity.ok(adminStatusService.getContentStatus());

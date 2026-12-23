@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import {
-  VIDEO_FEED_RETENTION_DAYS,
+  TELEGRAM_FEED_RETENTION_DAYS,
   clampToRetentionWindow,
   shiftDateString,
   todayDateString,
@@ -8,7 +8,7 @@ import {
 
 // 요약 화면이 마지막으로 보던 날짜를 기억하는 sessionStorage 키. 다른 화면에서 특정 날짜의 요약으로 보낼 때는
 // 이동하기 전에 rememberFeedDate로 같은 키에 날짜를 적어 둔다.
-export const FEED_DATE_STORAGE_KEYS = { video: 'videoFeedDate', telegram: 'telegramFeedDate' } as const
+export const FEED_DATE_STORAGE_KEYS = { telegram: 'telegramFeedDate' } as const
 
 export function rememberFeedDate(kind: keyof typeof FEED_DATE_STORAGE_KEYS, date: string): void {
   writeStoredDate(FEED_DATE_STORAGE_KEYS[kind], date)
@@ -54,13 +54,9 @@ function writeStoredDate(storageKey: string, date: string): void {
   }
 }
 
-// VideoFeedPage(유튜브 요약)에서 추출한 날짜 네비게이션 로직(Phase 8 P7-F1) -
-// 텔레그램 요약 피드도 동일한 UI/동작을 쓴다. 콘텐츠 유무에 따른 자동 건너뛰기
-// 판단은 쿼리 결과를 아는 페이지 쪽 책임으로 남겨두고(순환 의존 방지), 이
-// 훅은 날짜 상태·영속화·이전/다음 가능 여부·건너뛰기 실행만 담당한다.
-// 보존 기간은 VIDEO_FEED_RETENTION_DAYS(14일)를 그대로 쓴다 - 텔레그램 요약
-// 피드(TelegramPostRetentionService.RETENTION_DAYS)도 같은 값이라 재사용
-// 가능. 값이 갈리게 되면 이 훅에 retentionDays 파라미터를 추가할 것.
+// 텔레그램 요약의 날짜 네비게이션. 콘텐츠 유무에 따른 자동 건너뛰기 판단은 쿼리
+// 결과를 아는 페이지 쪽 책임으로 남겨두고(순환 의존 방지), 이 훅은 날짜
+// 상태·영속화·이전/다음 가능 여부·건너뛰기 실행만 담당한다.
 //
 // 30일 쿠키가 아니라 sessionStorage를 쓴다(2026-09-10) - "페이지 진입 시
 // 기본은 오늘, 단 같은 세션 안에서 다른 날짜를 보고 있었다면 그걸 이어서
@@ -79,7 +75,7 @@ export function useDateSkipNavigation({ storageKey }: UseDateSkipNavigationOptio
     writeStoredDate(storageKey, selectedDate)
   }, [storageKey, selectedDate])
 
-  const oldestSelectableDate = shiftDateString(todayDateString(), -VIDEO_FEED_RETENTION_DAYS)
+  const oldestSelectableDate = shiftDateString(todayDateString(), -TELEGRAM_FEED_RETENTION_DAYS)
   const canGoPrev = selectedDate > oldestSelectableDate
   const canGoNext = selectedDate < todayDateString()
   const canSkipFurther = skipDirection === -1 ? selectedDate > oldestSelectableDate : selectedDate < todayDateString()

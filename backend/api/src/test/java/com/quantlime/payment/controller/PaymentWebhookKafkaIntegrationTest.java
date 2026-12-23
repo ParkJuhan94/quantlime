@@ -34,7 +34,7 @@ import org.springframework.test.context.TestPropertySource;
  * 컨슈머가 {@code IllegalArgumentException}으로 메시지를 소비하지 못하는
  * 버그를, 자동화 테스트가 아니라 로컬 curl 라이브 검증 중에야 발견했다 -
  * 이 테스트는 그 사각지대를 회귀 방지하기 위한 것이다. 다른 5개 도메인
- * 컨슈머(videofeed/market/subscription/telegramfeed)에도 같은 패턴을
+ * 컨슈머(market/subscription/telegramfeed)에도 같은 패턴을
  * 복제할 수 있는 표본(pilot)으로 작성했다.
  *
  * <p><b>범위 밖</b>: {@code @RetryableTopic}의 실제 backoff(30s→90s→270s)

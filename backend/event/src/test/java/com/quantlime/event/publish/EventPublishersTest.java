@@ -14,16 +14,11 @@ import com.quantlime.event.payment.PaymentEventPublisher;
 import com.quantlime.event.payment.PaymentWebhookReceivedMessage;
 import com.quantlime.event.telegramfeed.TelegramDigestGenerationRequestedMessage;
 import com.quantlime.event.telegramfeed.TelegramFeedEventPublisher;
-import com.quantlime.event.videofeed.VideoFeedEventPublisher;
-import com.quantlime.event.videofeed.VideoSelectedMessage;
-import com.quantlime.event.videofeed.VideoTranscribedMessage;
 import com.quantlime.market.event.PriceRefreshRequestedEvent;
 import com.quantlime.market.service.PriceRefreshBatchGate;
 import com.quantlime.payment.event.PaymentWebhookReceivedEvent;
 import com.quantlime.score.domain.PeerGroup;
 import com.quantlime.telegramfeed.event.TelegramDigestGenerationRequestedEvent;
-import com.quantlime.videofeed.event.VideoSelectedEvent;
-import com.quantlime.videofeed.event.VideoTranscribedEvent;
 import java.time.Duration;
 import java.time.LocalDate;
 import org.junit.jupiter.api.DisplayName;
@@ -34,7 +29,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-/** 퍼블리셔 5종의 "도메인 이벤트 → 토픽/파티션 키/메시지" 매핑. 토픽명이나 키가 조용히 바뀌는 걸 막는다. */
+/** 퍼블리셔 4종의 "도메인 이벤트 → 토픽/파티션 키/메시지" 매핑. 토픽명이나 키가 조용히 바뀌는 걸 막는다. */
 @Tag("unit")
 @ExtendWith(MockitoExtension.class)
 class EventPublishersTest {
@@ -44,26 +39,6 @@ class EventPublishersTest {
 
     @Mock
     private PriceRefreshBatchGate priceRefreshBatchGate;
-
-    @Test
-    @DisplayName("[영상 선정/자막 완료 이벤트는 videoId를 키로 각자의 토픽에 발행된다]")
-    void videoFeedPublisher_mapsTopicsAndKeys() {
-        // given
-        VideoFeedEventPublisher publisher = new VideoFeedEventPublisher(sender);
-
-        // when
-        publisher.onVideoSelected(new VideoSelectedEvent(7L));
-        publisher.onVideoTranscribed(new VideoTranscribedEvent(8L));
-
-        // then
-        ArgumentCaptor<Object> selected = ArgumentCaptor.forClass(Object.class);
-        verify(sender).send(eq("video.selected"), eq("7"), selected.capture());
-        assertThat(((VideoSelectedMessage) selected.getValue()).videoId()).isEqualTo(7L);
-
-        ArgumentCaptor<Object> transcribed = ArgumentCaptor.forClass(Object.class);
-        verify(sender).send(eq("video.transcribed"), eq("8"), transcribed.capture());
-        assertThat(((VideoTranscribedMessage) transcribed.getValue()).videoId()).isEqualTo(8L);
-    }
 
     @Test
     @DisplayName("[가격 갱신 이벤트는 종목코드를 키로 발행되고 runId/peerGroup/스코어 산출일이 그대로 실린다]")

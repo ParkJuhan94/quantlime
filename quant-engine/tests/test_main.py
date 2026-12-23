@@ -3,12 +3,10 @@ from unittest.mock import patch
 
 import pytest
 from fastapi.testclient import TestClient
-from youtube_transcript_api import IpBlocked, RequestBlocked
 
 from calculator.scorer import _grade
 from main import app
 from summary.generator import SummaryResult, TickerMention
-from transcript.fetcher import TranscriptResult
 
 client = TestClient(app)
 
@@ -198,41 +196,6 @@ class TestBacktestScore:
         assert all(c["daily_scores"] == [] for c in response.json()["candidates"])
 
 
-class TestTranscribe:
-    def test_returns_available_transcript(self):
-        with patch("main.fetch_transcript") as mock_fetch:
-            mock_fetch.return_value = TranscriptResult(
-                available=True, source="youtube_auto_caption", lang="ko", content="안녕하세요 반갑습니다", char_count=11
-            )
-
-            response = client.post("/transcribe", json={"video_id": "abc123"})
-
-            assert response.status_code == 200
-            body = response.json()
-            assert body["available"] is True
-            assert body["content"] == "안녕하세요 반갑습니다"
-            mock_fetch.assert_called_once_with("abc123")
-
-    def test_returns_unavailable_when_video_has_no_captions(self):
-        with patch("main.fetch_transcript") as mock_fetch:
-            mock_fetch.return_value = TranscriptResult(available=False, reason="TranscriptsDisabled")
-
-            response = client.post("/transcribe", json={"video_id": "abc123"})
-
-            assert response.status_code == 200
-            body = response.json()
-            assert body["available"] is False
-            assert body["reason"] == "TranscriptsDisabled"
-            assert body["content"] is None
-
-    @pytest.mark.parametrize("blocked", [RequestBlocked, IpBlocked])
-    def test_returns_429_when_youtube_blocks_this_ip(self, blocked):
-        with patch("main.fetch_transcript", side_effect=blocked("abc123")):
-            response = client.post("/transcribe", json={"video_id": "abc123"})
-
-            assert response.status_code == 429
-
-
 class TestSummarize:
     def test_returns_structured_summary(self):
         with patch("main.generate_summary") as mock_generate:
@@ -251,9 +214,8 @@ class TestSummarize:
             response = client.post(
                 "/summarize",
                 json={
-                    "video_title": "제목",
                     "channel_name": "채널",
-                    "transcript_content": "자막",
+                    "content": "본문",
                 },
             )
 
@@ -262,33 +224,7 @@ class TestSummarize:
             assert body["summary"] == "요약 내용"
             assert body["mentioned_tickers"][0]["ticker_code"] == "005930"
             assert body["input_tokens"] == 100
-            mock_generate.assert_called_once_with("제목", "채널", "자막", "youtube")
-
-    def test_telegram_source_kind_passes_through_without_title(self):
-        # given: 텔레그램 글은 video_title 없이(Phase 8 P7-4) source_kind="telegram"으로
-        # 요청되고, generate_summary에도 그대로 전달돼야 한다.
-        with patch("main.generate_summary") as mock_generate:
-            mock_generate.return_value = SummaryResult(
-                summary="요약 내용",
-                key_points=[],
-                mentioned_tickers=[],
-                caveat="투자 권유 아님",
-                model="gemini-3.5-flash-lite",
-                input_tokens=10,
-                output_tokens=5,
-            )
-
-            response = client.post(
-                "/summarize",
-                json={
-                    "channel_name": "채널",
-                    "transcript_content": "게시글 본문",
-                    "source_kind": "telegram",
-                },
-            )
-
-            assert response.status_code == 200
-            mock_generate.assert_called_once_with(None, "채널", "게시글 본문", "telegram")
+            mock_generate.assert_called_once_with("채널", "본문")
 
     def test_gemini_rate_limit_maps_to_429_not_500(self):
         # given: Gemini 무료 티어 분당 요청 한도(RESOURCE_EXHAUSTED) - Spring
@@ -302,9 +238,8 @@ class TestSummarize:
             response = client.post(
                 "/summarize",
                 json={
-                    "video_title": "제목",
                     "channel_name": "채널",
-                    "transcript_content": "자막",
+                    "content": "본문",
                 },
             )
 
@@ -325,9 +260,8 @@ class TestSummarize:
             response = no_raise_client.post(
                 "/summarize",
                 json={
-                    "video_title": "제목",
                     "channel_name": "채널",
-                    "transcript_content": "자막",
+                    "content": "본문",
                 },
             )
 
@@ -344,7 +278,7 @@ class TestSummarize:
 
             response = no_raise_client.post(
                 "/summarize",
-                json={"video_title": "제목", "channel_name": "채널", "transcript_content": "자막"},
+                json={"channel_name": "채널", "content": "본문"},
             )
 
             assert response.status_code == expected
