@@ -1,4 +1,4 @@
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { useState } from 'react'
 import { StockLogo } from '../common/StockLogo'
 import { changeRateColorClass, formatChangeRate, formatPrice, formatTradingAmount } from '../../utils/priceFormat'
@@ -144,8 +144,16 @@ function RankingRow({
         <div className="flex items-center gap-2.5">
           <StockLogo logoUrl={row.logoUrl} stockName={row.stockName} overseas={row.overseas} className="h-7 w-7" />
           <div>
-            <p className="text-sm font-semibold text-gray-900">{row.stockName}</p>
-            <p className="text-xs text-gray-400">{row.stockCode}</p>
+            <p className="text-sm font-semibold text-gray-900">
+              {row.detailAvailable ? (
+                <Link to={`/stocks/${row.stockCode}`} onClick={(event) => event.stopPropagation()}>
+                  {row.stockName}
+                </Link>
+              ) : (
+                row.stockName
+              )}
+            </p>
+            <p className="text-xs text-gray-500">{row.stockCode}</p>
           </div>
         </div>
       </td>
@@ -172,7 +180,7 @@ function RankingRow({
           <div className="flex flex-col items-end gap-0.5">
             <span className="text-sm font-semibold tabular-nums text-gray-900">{formatScore(row.compositeScore)}</span>
             {row.compositePercentile != null && (
-              <span className="text-[10px] text-gray-400">종합 순위 {formatTopPercent(row.compositePercentile)}</span>
+              <span className="text-[10px] text-gray-500">종합 순위 {formatTopPercent(row.compositePercentile)}</span>
             )}
           </div>
         ) : (
@@ -477,18 +485,18 @@ export function RankingTable({
       )}
 
       {isScoreMode && !showScoreGate && quadrantFilter && (
-        <p className="mb-2 text-xs text-gray-400">
+        <p className="mb-2 text-xs text-gray-500">
           {effectiveWatchlistOnly ? '관심종목' : '전 종목'} 중 &lsquo;{quadrantFilter}&rsquo; 상태인 종목끼리 매긴
           순위입니다
         </p>
       )}
       {isScoreMode && scoreSort === 'week' && (
-        <p className="mb-2 text-xs text-gray-400">
+        <p className="mb-2 text-xs text-gray-500">
           1주일 전보다 종합점수가 많이 오른 순입니다 · 이력이 없는 신규 종목은 제외됩니다
         </p>
       )}
       {isRealMode && (
-        <p className="mb-2 text-xs text-gray-400">
+        <p className="mb-2 text-xs text-gray-500">
           {effectiveWatchlistOnly &&
             isLongPeriod &&
             sortKey !== 'amount' &&
@@ -539,7 +547,7 @@ export function RankingTable({
           ) : (
             <table className="w-full text-left">
               <thead className="sticky top-0 z-10 bg-white">
-                <tr className="border-b border-gray-100 text-xs font-medium text-gray-400">
+                <tr className="border-b border-gray-100 text-xs font-medium text-gray-500">
                   <th className="w-14 pb-2">순위</th>
                   <th className="pb-2">종목</th>
                   {showPrices && <th className="pb-2 text-right">현재가</th>}
@@ -552,14 +560,14 @@ export function RankingTable({
               <tbody>
                 {isLoading && (
                   <tr>
-                    <td colSpan={7} className="py-6 text-center text-sm text-gray-400">
+                    <td colSpan={7} className="py-6 text-center text-sm text-gray-500">
                       불러오는 중...
                     </td>
                   </tr>
                 )}
                 {!isLoading && displayRows.length === 0 && (
                   <tr>
-                    <td colSpan={7} className="py-6 text-center text-sm text-gray-400">
+                    <td colSpan={7} className="py-6 text-center text-sm text-gray-500">
                       {effectiveWatchlistOnly && '관심 종목이 없거나, 관심종목 중 지금 데이터가 있는 종목이 없습니다.'}
                       {!effectiveWatchlistOnly &&
                         (scope === 'overseas'
@@ -584,7 +592,7 @@ export function RankingTable({
         </div>
       )}
       {!showScoreGate && !isLoading && rowCount > VISIBLE_ROWS && (
-        <p className="mt-2 text-center text-xs text-gray-400">{rowCount}종목 · 표를 스크롤하면 더 보여요</p>
+        <p className="mt-2 text-center text-xs text-gray-500">{rowCount}종목 · 표를 스크롤하면 더 보여요</p>
       )}
     </section>
   )

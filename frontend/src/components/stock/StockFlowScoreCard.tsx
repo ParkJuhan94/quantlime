@@ -8,6 +8,7 @@ import {
   formatFlowScore,
   hasAnyFlowScore,
 } from '../../utils/flowScore'
+import { formatScoreDate } from '../../utils/scoreFormat'
 import type { StockFlowScoreResponse } from '../../types/stock'
 
 // 종목 상세 투자자별 매매동향 안의 수급 점수 카드(구독자 전용) - 외국인·기관 순매수의 강도와 지속성을 0~100으로 보여준다.
@@ -35,14 +36,14 @@ function ScoreBody({ score }: { score: StockFlowScoreResponse | null }) {
     <div className="rounded-lg border border-gray-200 bg-gray-50 p-3">
       <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
         <h3 className="text-xs font-semibold text-gray-900">수급 점수</h3>
-        {score && <span className="text-[11px] text-gray-400">{score.tradeDate} 기준</span>}
+        {score && <span className="text-[11px] text-gray-500">{formatScoreDate(score.tradeDate)} 기준</span>}
       </div>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
         {FLOW_SCORE_COLUMNS.map((column) => {
           const value = score ? score[column.id] : null
           return (
             <div key={column.id} className="rounded-lg border border-gray-200 bg-white px-2 py-1.5">
-              <div className="text-[11px] text-gray-400">{column.label}</div>
+              <div className="text-[11px] text-gray-500">{column.label}</div>
               <div className="text-sm font-semibold text-gray-900">{formatFlowScore(value)}</div>
               <div className="mt-1 h-1 rounded-full bg-gray-100" aria-hidden="true">
                 <div className="h-1 rounded-full bg-gray-900" style={{ width: `${flowScoreBarPercent(value)}%` }} />

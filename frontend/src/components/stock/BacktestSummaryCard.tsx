@@ -28,7 +28,7 @@ export function BacktestSummaryCard({ stockCode }: { stockCode: string }) {
               <div key={axis.label}>
                 <dt className="text-xs text-gray-500">{axis.label}</dt>
                 <dd className="text-xl font-bold tabular-nums text-gray-900">{formatRankIc(axis.rankIc)}</dd>
-                <dd className="text-[11px] tabular-nums text-gray-400">
+                <dd className="text-[11px] tabular-nums text-gray-500">
                   오차 범위 {formatRankIc(axis.low)} ~ {formatRankIc(axis.high)}
                 </dd>
               </div>

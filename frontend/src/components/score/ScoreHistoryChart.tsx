@@ -78,13 +78,13 @@ export function ScoreHistoryChart({ points }: { points: ScorePointResponse[] }) 
             ))}
           </div>
         </div>
-        <div aria-hidden="true" className="relative h-52 w-6 text-[11px] leading-none text-gray-400">
+        <div aria-hidden="true" className="relative h-52 w-6 text-[11px] leading-none text-gray-500">
           <span className="absolute top-0">100</span>
           <span className="absolute top-1/2 -translate-y-1/2">50</span>
           <span className="absolute bottom-0">0</span>
         </div>
       </div>
-      <div className="mr-8 mt-1 flex justify-between text-[11px] text-gray-400">
+      <div className="mr-8 mt-1 flex justify-between text-[11px] text-gray-500">
         <span>{formatScoreDate(points[0].scoreDate)}</span>
         <span>{formatScoreDate(points[lastIndex].scoreDate)}</span>
       </div>
