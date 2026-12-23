@@ -30,6 +30,10 @@ public class TelegramDigestReader {
         return telegramDigestRepository.findByChannelAndDigestDate(channel, digestDate);
     }
 
+    public List<TelegramDigest> findByDigestDate(LocalDate digestDate) {
+        return telegramDigestRepository.findByDigestDate(digestDate);
+    }
+
     public Optional<TelegramDigest> findByIdWithChannel(Long telegramDigestId) {
         return telegramDigestRepository.findByIdWithChannel(telegramDigestId);
     }

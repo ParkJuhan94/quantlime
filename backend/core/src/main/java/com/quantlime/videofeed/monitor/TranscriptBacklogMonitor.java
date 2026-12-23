@@ -52,11 +52,16 @@ public class TranscriptBacklogMonitor {
     @Scheduled(fixedDelay = 600_000, initialDelay = 60_000)
     public void refresh() {
         try {
-            LocalDateTime lastTranscriptAt = transcriptReader.findLatestCreatedAt().orElse(NO_TRANSCRIPT_YET);
-            waitingVideos = videoReader.countWithoutTranscriptCreatedBetween(
-                WAITING_STATUSES, lastTranscriptAt, LocalDateTime.now(clock).minus(WAIT_LIMIT));
+            waitingVideos = countOverdue();
         } catch (RuntimeException e) {
             log.warn("자막 대기 영상 수 수집 실패(이전 값을 유지): error={}", e.getMessage());
         }
+    }
+
+    /** 지금 DB 기준으로 24시간 넘게 자막을 기다리는 영상 수(기준은 클래스 주석). 관리자 화면이 알림과 같은 값을 쓰게 한다. */
+    public long countOverdue() {
+        LocalDateTime lastTranscriptAt = transcriptReader.findLatestCreatedAt().orElse(NO_TRANSCRIPT_YET);
+        return videoReader.countWithoutTranscriptCreatedBetween(
+            WAITING_STATUSES, lastTranscriptAt, LocalDateTime.now(clock).minus(WAIT_LIMIT));
     }
 }

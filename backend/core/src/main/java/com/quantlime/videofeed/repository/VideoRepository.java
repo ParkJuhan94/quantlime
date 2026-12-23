@@ -41,6 +41,8 @@ public interface VideoRepository extends JpaRepository<Video, Long> {
     int countByChannelAndStatusAndPublishedAtBetween(
         Channel channel, VideoStatus status, LocalDateTime start, LocalDateTime end);
 
+    long countByStatus(VideoStatus status);
+
     List<Video> findByStatusAndPublishedAtBefore(VideoStatus status, LocalDateTime publishedAt);
 
     // SELECTED(retryCount=0, 최초 시도)와 FAILED(재시도 대상, retryCount<maxRetryCount)를

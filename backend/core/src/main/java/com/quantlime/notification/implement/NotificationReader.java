@@ -1,7 +1,9 @@
 package com.quantlime.notification.implement;
 
 import com.quantlime.notification.domain.Notification;
+import com.quantlime.notification.domain.NotificationType;
 import com.quantlime.notification.repository.NotificationRepository;
+import java.time.LocalDateTime;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Pageable;
@@ -25,5 +27,10 @@ public class NotificationReader {
 
     public Optional<Notification> findById(Long notificationId) {
         return notificationRepository.findById(notificationId);
+    }
+
+    /** 이 종류의 알림이 가장 최근에 저장된 시각. */
+    public Optional<LocalDateTime> findLatestCreatedAt(NotificationType type) {
+        return notificationRepository.findLatestCreatedAt(type);
     }
 }

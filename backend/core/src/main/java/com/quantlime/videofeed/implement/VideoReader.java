@@ -48,6 +48,10 @@ public class VideoReader {
         return videoRepository.countByChannelAndStatusAndPublishedAtBetween(channel, status, start, end);
     }
 
+    public long countByStatus(VideoStatus status) {
+        return videoRepository.countByStatus(status);
+    }
+
     public List<Video> findPublishedBefore(VideoStatus status, LocalDateTime publishedAt) {
         return videoRepository.findByStatusAndPublishedAtBefore(status, publishedAt);
     }

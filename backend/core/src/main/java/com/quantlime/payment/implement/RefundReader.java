@@ -1,7 +1,9 @@
 package com.quantlime.payment.implement;
 
 import com.quantlime.payment.domain.Refund;
+import com.quantlime.payment.domain.RefundStatus;
 import com.quantlime.payment.repository.RefundRepository;
+import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.Map;
 import java.util.Optional;
@@ -28,5 +30,10 @@ public class RefundReader {
         }
         return refundRepository.findAllByPayment_IdIn(paymentIds).stream()
             .collect(Collectors.toMap(refund -> refund.getPayment().getId(), Function.identity()));
+    }
+
+    /** 토스에 요청한 뒤 {@code before}가 지나도록 결과를 모르는 환불 수({@link RefundStatus#REQUESTED} 참고). */
+    public long countUnresolved(LocalDateTime before) {
+        return refundRepository.countByStatusAndCreatedAtBefore(RefundStatus.REQUESTED, before);
     }
 }

@@ -20,6 +20,10 @@ public class FeedCommentReader {
         return feedCommentRepository.findHiddenOrderByIdDesc(pageable);
     }
 
+    public long countByHiddenTrue() {
+        return feedCommentRepository.countByHiddenTrue();
+    }
+
     public Optional<FeedComment> findByIdAndHiddenFalse(Long id) {
         return feedCommentRepository.findByIdAndHiddenFalse(id);
     }

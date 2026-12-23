@@ -32,6 +32,10 @@ public class FeedPostReader {
         return feedPostRepository.findHiddenOrderByIdDesc(pageable);
     }
 
+    public long countByHiddenTrue() {
+        return feedPostRepository.countByHiddenTrue();
+    }
+
     public Optional<FeedPost> findById(Long id) {
         return feedPostRepository.findById(id);
     }
