@@ -1,8 +1,10 @@
 package com.quantlime.telegramfeed.service;
 
+import com.quantlime.common.exception.ExternalApiException;
 import com.quantlime.common.exception.NotFoundException;
 import com.quantlime.common.lock.RedisLockService;
 import com.quantlime.infra.python.dto.SummarizeApiResponse;
+import com.quantlime.infra.python.exception.PythonEngineErrorCode;
 import com.quantlime.telegramfeed.domain.TelegramDigest;
 import com.quantlime.telegramfeed.domain.TelegramPost;
 import com.quantlime.telegramfeed.domain.TelegramPostStatus;
@@ -112,11 +114,23 @@ public class TelegramDigestGenerationFacade {
      * 삼키지 않고 그대로 던진다 - Kafka {@code @RetryableTopic}이 재시도를,
      * 소진되면 DLT 핸들러가 이관을 맡는다(예전 동기 루프처럼 이 메서드
      * 자신이 실패를 흡수하면 재시도/DLT가 아예 발동하지 않는다).
+     *
+     * <p>Gemini 하루 예산이 없어 부르지 않은 경우만 던지지 않고 미룬다. 예산은 자정에야 돌아와 몇 분 뒤 재시도로는
+     * 풀리지 않는다. 다음 회차가 다시 시도하고, 그날 마지막 회차까지 밀리면 {@link #missedLastRun}이 다음 날 잡는다.
      */
     public TelegramDigestGenerateResult generateForChannel(Long channelId, LocalDate date) {
         Channel channel = channelReader.findById(channelId)
             .orElseThrow(() -> new NotFoundException(TelegramFeedErrorCode.NOT_FOUND_CHANNEL));
-        TelegramDigestGenerateResult result = generateForChannel(channel, date);
+        TelegramDigestGenerateResult result;
+        try {
+            result = generateForChannel(channel, date);
+        } catch (ExternalApiException e) {
+            if (!PythonEngineErrorCode.SUMMARY_DAILY_QUOTA_EXCEEDED.getCode().equals(e.getCode())) {
+                throw e;
+            }
+            log.warn("Gemini 일일 예산이 소진돼 텔레그램 다이제스트 생성을 미룸: channel={}, date={}", channel.getName(), date);
+            return TelegramDigestGenerateResult.deferred(channel.getName());
+        }
         // 예전엔 스케줄러의 logSummary가 채널 전체를 모아 한 번에 로그를
         // 남겼지만, 이벤트화로 채널별 호출이 분리되며 그 지점이 사라졌다 -
         // 관측성 유지를 위해 여기서 채널 단위로 남긴다(ScoreService/

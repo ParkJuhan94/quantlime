@@ -283,6 +283,27 @@ class TelegramDigestGenerationFacadeTest {
     }
 
     @Test
+    @DisplayName("[generateForChannel - Gemini 일일 예산이 소진돼 부르지 않았으면 던지지 않고 다음 회차로 미룬다(재시도·DLT 없음)]")
+    void generateForChannel_dailyQuotaExceeded_defers() {
+        // given
+        Channel channel = channelOf(1L, "quota");
+        given(channelReader.findById(1L)).willReturn(Optional.of(channel));
+        given(telegramPostReader.findPublishedBetween(
+            eq(channel), eq(TelegramPostStatus.SELECTED), any(), any()))
+            .willReturn(List.of(postOf(channel, 1L, "본문", LocalDateTime.now())));
+        given(pythonEngineClient.summarize(any()))
+            .willThrow(new ExternalApiException(PythonEngineErrorCode.SUMMARY_DAILY_QUOTA_EXCEEDED));
+
+        // when
+        TelegramDigestGenerateResult result = telegramDigestGenerationFacade.generateForChannel(1L, LocalDate.now());
+
+        // then: 다이제스트를 건드리지 않아야 다음 날 missedLastRun이 밀린 회차를 알아본다
+        assertThat(result.success()).isFalse();
+        assertThat(result.reason()).isEqualTo("DAILY_QUOTA_EXCEEDED");
+        verifyNoInteractions(telegramDigestAppender);
+    }
+
+    @Test
     @DisplayName("[generateForChannel - 요약 생성 실패는 흡수하지 않고 그대로 던져 Kafka 재시도/DLT가 처리하게 한다]")
     void generateForChannel_summarizeFails_propagatesException() {
         // given

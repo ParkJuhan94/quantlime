@@ -19,9 +19,13 @@ public record TelegramDigestGenerateResult(
         return new TelegramDigestGenerateResult(channelName, 0, true, "NO_ELIGIBLE_POSTS");
     }
 
+    // Gemini 하루 예산이 없어 부르지 않았다 - 다음 회차가 다시 시도한다.
+    public static TelegramDigestGenerateResult deferred(String channelName) {
+        return new TelegramDigestGenerateResult(channelName, 0, false, "DAILY_QUOTA_EXCEEDED");
+    }
+
     // failed() 팩토리는 제거됐다(2026-09-30, 카프카 다도메인 확장 Phase 4) -
     // 생성 실패를 이 DTO로 감싸 흡수하던 이전 동기 루프가 없어지고, 이제
     // TelegramDigestGenerationFacade.generateForChannel이 실패를 그대로
-    // 던져 Kafka 재시도/DLT가 처리한다(success 필드가 false인 인스턴스는
-    // 더 이상 만들어지지 않는다).
+    // 던져 Kafka 재시도/DLT가 처리한다(success가 false인 것은 위 deferred뿐이다).
 }

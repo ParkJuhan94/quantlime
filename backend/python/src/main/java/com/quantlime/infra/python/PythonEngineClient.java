@@ -72,6 +72,8 @@ public class PythonEngineClient {
     private static final String METRIC_DURATION = "python-engine.duration";
     private static final String OUTCOME_SUCCESS = "success";
     private static final String OUTCOME_FAILURE = "failure";
+    // 하루 예산이 없어 부르지 않은 요청. failure로 세면 엔진이 멀쩡한데 실패율이 올라간다(2026-12-23 알림 오탐).
+    private static final String OUTCOME_SKIPPED = "skipped";
     // 호출 종류별 소요시간을 나눠 보기 위한 태그(2026-10-26 전엔 outcome만 있어 스코어 타임아웃 근거를 운영 지표로 못 냈다)
     private static final String ENDPOINT_SCORE = "score";
     private static final String ENDPOINT_BACKTEST = "backtest";
@@ -249,7 +251,8 @@ public class PythonEngineClient {
             recordOutcome(ENDPOINT_SUMMARIZE, OUTCOME_SUCCESS, sample);
             return response;
         } catch (ExternalApiException e) {
-            recordOutcome(ENDPOINT_SUMMARIZE, OUTCOME_FAILURE, sample);
+            boolean skipped = PythonEngineErrorCode.SUMMARY_DAILY_QUOTA_EXCEEDED.getCode().equals(e.getCode());
+            recordOutcome(ENDPOINT_SUMMARIZE, skipped ? OUTCOME_SKIPPED : OUTCOME_FAILURE, sample);
             throw e;
         }
     }

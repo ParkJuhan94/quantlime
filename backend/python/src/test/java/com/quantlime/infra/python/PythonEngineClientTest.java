@@ -37,6 +37,7 @@ class PythonEngineClientTest {
     private MockRestServiceServer mockServer;
     private GeminiDailyQuotaGate geminiDailyQuotaGate;
     private PythonEngineClient pythonEngineClient;
+    private SimpleMeterRegistry meterRegistry;
 
     @BeforeEach
     void setUp() {
@@ -45,7 +46,8 @@ class PythonEngineClientTest {
         geminiDailyQuotaGate = Mockito.mock(GeminiDailyQuotaGate.class);
         Mockito.when(geminiDailyQuotaGate.isExceeded()).thenReturn(false);
         RestClient unusedScoreClient = RestClient.builder().baseUrl(BASE_URL).build();
-        pythonEngineClient = new PythonEngineClient(builder.build(), unusedScoreClient, new SimpleMeterRegistry(),
+        meterRegistry = new SimpleMeterRegistry();
+        pythonEngineClient = new PythonEngineClient(builder.build(), unusedScoreClient, meterRegistry,
             geminiDailyQuotaGate);
     }
 
@@ -113,6 +115,8 @@ class PythonEngineClientTest {
             .isInstanceOf(ExternalApiException.class)
             .hasFieldOrPropertyWithValue("code", PythonEngineErrorCode.SUMMARY_DAILY_QUOTA_EXCEEDED.getCode());
         mockServer.verify(); // 아무 요청도 기대하지 않았으므로, 실제로 호출됐다면 여기서 실패한다
+        assertThat(meterRegistry.get("python-engine.calls").tag("outcome", "skipped").counter().count()).isEqualTo(1.0);
+        assertThat(meterRegistry.find("python-engine.calls").tag("outcome", "failure").counter()).isNull();
     }
 
     @Test
