@@ -12,6 +12,9 @@ import com.quantlime.videofeed.implement.SummaryAppender;
 import com.quantlime.videofeed.implement.SummaryGenerator;
 import com.quantlime.videofeed.implement.TranscriptReader;
 import com.quantlime.videofeed.implement.VideoReader;
+import io.github.resilience4j.bulkhead.BulkheadFullException;
+import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
+import io.github.resilience4j.ratelimiter.RequestNotPermitted;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -26,6 +29,9 @@ import org.springframework.stereotype.Service;
  * <p>Gemini 일일 예산이 소진돼 호출하지 않은 영상은 실패로 세지도, 다시 던지지도 않는다. 예산은 자정에야
  * 돌아와 몇 분 뒤 재시도로는 풀리지 않는데, 실패로 세면 재시도 횟수를 다 써 다음 날 재발행 대상에서도
  * 빠진다(2026-12-22 운영에서 9건이 이렇게 멈췄다). 상태를 그대로 두면 다음 기동 캐치업이 다시 발행한다.
+ *
+ * <p>Gemini 과부하나 호출 차단(서킷 등) 같은 일시 오류는 다시 던져 몇 분 안의 재시도는 받되 실패로 세지 않는다.
+ * 과부하가 몇 분만 이어져도 재시도 횟수가 다 차서 멈췄다(2026-12-23 운영 2건).
  */
 @Slf4j
 @Service
@@ -62,6 +68,11 @@ public class SummaryProcessingService {
                 log.warn("Gemini 일일 예산이 소진돼 AI 요약을 미룸: videoId={}", video.getId());
                 return;
             }
+            if (isTransient(e)) {
+                log.warn("일시 오류로 AI 요약을 만들지 못함(실패로 세지 않음): videoId={}, reason={}",
+                    video.getId(), e.getMessage());
+                throw e;
+            }
             log.error("AI 요약 생성 실패: videoId={}, title={}, reason={}",
                 video.getId(), video.getTitle(), e.getMessage(), e);
             summaryAppender.markSummarizeFailed(video.getId(), e.getMessage());
@@ -70,7 +81,19 @@ public class SummaryProcessingService {
     }
 
     private boolean isDailyQuotaExceeded(Exception e) {
+        return hasCode(e, PythonEngineErrorCode.SUMMARY_DAILY_QUOTA_EXCEEDED);
+    }
+
+    private boolean isTransient(Exception e) {
+        return e instanceof CallNotPermittedException
+            || e instanceof RequestNotPermitted
+            || e instanceof BulkheadFullException
+            || hasCode(e, PythonEngineErrorCode.SUMMARY_MODEL_OVERLOADED)
+            || hasCode(e, PythonEngineErrorCode.SUMMARY_RATE_LIMIT_EXCEEDED);
+    }
+
+    private boolean hasCode(Exception e, PythonEngineErrorCode errorCode) {
         return e instanceof ExternalApiException externalApiException
-            && PythonEngineErrorCode.SUMMARY_DAILY_QUOTA_EXCEEDED.getCode().equals(externalApiException.getCode());
+            && errorCode.getCode().equals(externalApiException.getCode());
     }
 }

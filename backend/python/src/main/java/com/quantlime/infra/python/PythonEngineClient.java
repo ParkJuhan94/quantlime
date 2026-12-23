@@ -25,8 +25,10 @@ import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.HttpServerErrorException;
 import org.springframework.web.client.RestClient;
 
 /**
@@ -274,13 +276,22 @@ public class PythonEngineClient {
     private SummarizeApiResponse fetchSummarize(SummarizeApiRequest request) {
         return ExternalApiInvoker.call(
             PythonEngineErrorCode.SUMMARY_GENERATION_FAILED,
-            () -> pythonEngineRestClient.post()
+            () -> postSummarize(request),
+            HttpClientErrorException.TooManyRequests.class,
+            PythonEngineErrorCode.SUMMARY_RATE_LIMIT_EXCEEDED);
+    }
+
+    // ExternalApiInvoker는 특별 취급할 예외를 하나만 받아 429에 쓰고 있으므로, 503(Gemini 과부하)은 여기서 구분한다.
+    private @Nullable SummarizeApiResponse postSummarize(SummarizeApiRequest request) {
+        try {
+            return pythonEngineRestClient.post()
                 .uri("/summarize")
                 .body(request)
                 .retrieve()
-                .body(SummarizeApiResponse.class),
-            HttpClientErrorException.TooManyRequests.class,
-            PythonEngineErrorCode.SUMMARY_RATE_LIMIT_EXCEEDED);
+                .body(SummarizeApiResponse.class);
+        } catch (HttpServerErrorException.ServiceUnavailable e) {
+            throw new ExternalApiException(PythonEngineErrorCode.SUMMARY_MODEL_OVERLOADED, e);
+        }
     }
 
     private void recordOutcome(String endpoint, String outcome, Timer.Sample sample) {

@@ -333,6 +333,22 @@ class TestSummarize:
 
             assert response.status_code == 500
 
+    @pytest.mark.parametrize(("gemini_status", "expected"), [(503, 503), (500, 500)])
+    def test_only_gemini_overload_maps_to_503(self, gemini_status, expected):
+        # 과부하(503)만 일시 오류로 구분한다. 500은 입력 때문일 수도 있어 기존처럼 실패로 센다.
+        from google.genai.errors import ServerError
+
+        no_raise_client = TestClient(app, raise_server_exceptions=False)
+        with patch("main.generate_summary") as mock_generate:
+            mock_generate.side_effect = ServerError(gemini_status, {"error": {"message": "x"}})
+
+            response = no_raise_client.post(
+                "/summarize",
+                json={"video_title": "제목", "channel_name": "채널", "transcript_content": "자막"},
+            )
+
+            assert response.status_code == expected
+
 
 class TestCalculateFlowScoreSeries:
     @staticmethod

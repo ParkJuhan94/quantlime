@@ -129,4 +129,19 @@ class PythonEngineClientTest {
             .hasFieldOrPropertyWithValue("code", PythonEngineErrorCode.SUMMARY_GENERATION_FAILED.getCode());
         mockServer.verify();
     }
+
+    @Test
+    @DisplayName("[summarize의 503은 Gemini 과부하(SUMMARY_MODEL_OVERLOADED)로 구분하고 바로 다시 요청하지 않는다]")
+    void summarize_overloaded_isDistinguishedWithoutRetry() {
+        // given
+        mockServer.expect(requestTo(SUMMARIZE_URI))
+            .andExpect(method(POST))
+            .andRespond(withStatus(HttpStatus.SERVICE_UNAVAILABLE));
+
+        // when & then
+        assertThatThrownBy(() -> pythonEngineClient.summarize(new SummarizeApiRequest("제목", "채널", "자막")))
+            .isInstanceOf(ExternalApiException.class)
+            .hasFieldOrPropertyWithValue("code", PythonEngineErrorCode.SUMMARY_MODEL_OVERLOADED.getCode());
+        mockServer.verify();
+    }
 }
