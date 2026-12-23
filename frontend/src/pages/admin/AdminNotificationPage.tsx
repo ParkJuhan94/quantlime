@@ -96,7 +96,7 @@ export function AdminNotificationPage() {
               placeholder="오늘 02:00~03:00 점검이 예정되어 있어요."
               className={`mt-1 resize-y ${INPUT_CLASS}`}
             />
-            <span className="mt-1 block text-right text-xs font-normal text-gray-400">
+            <span className="mt-1 block text-right text-xs font-normal text-gray-500">
               {content.length}/{NOTIFICATION_LIMITS.content}
             </span>
           </label>
@@ -111,7 +111,7 @@ export function AdminNotificationPage() {
               placeholder="/feed"
               className={`mt-1 ${INPUT_CLASS}`}
             />
-            <span className="mt-1 block text-xs font-normal text-gray-400">
+            <span className="mt-1 block text-xs font-normal text-gray-500">
               알림을 눌렀을 때 이동할 사이트 안의 경로예요. 비워 두면 이동하지 않아요.
             </span>
           </label>

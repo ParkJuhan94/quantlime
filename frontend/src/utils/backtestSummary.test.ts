@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { BacktestAxisCode, BacktestResponse } from '../types/backtest'
-import { describeBacktest, formatRankIc, summarizeBacktest } from './backtestSummary'
+import { backtestTitle, describeBacktest, formatRankIc, summarizeBacktest } from './backtestSummary'
 
 type Ic = [number | null, number | null, number | null]
 
@@ -60,16 +60,18 @@ describe('backtestSummary', () => {
 
   it('오차 범위에 0이 들어 있으면 효과를 말하지 않는다', () => {
     const both = summarizeBacktest(backtest([0.4, -0.23, 0.49], [-0.46, -0.53, 0.07]))
-    expect(describeBacktest(both ?? [])).toContain('두 점수 모두 오차 범위에 0이 들어 있어')
+    expect(describeBacktest(both ?? [])).toBe('두 점수 모두 오차 범위(회색 막대)에 0이 들어 있습니다.')
     const single = summarizeBacktest(backtest([null, null, null], [-0.46, -0.53, 0]))
-    expect(describeBacktest(single ?? [])).toMatch(/^오차 범위에 0이 들어 있어/)
+    expect(describeBacktest(single ?? [])).toMatch(/^오차 범위\(회색 막대\)에 0이/)
+    expect(backtestTitle(both ?? [])).toBe('이 종목에서 점수가 맞았다고 말하기 어렵습니다')
   })
 
   it('0을 벗어난 축은 방향을 그대로 말한다', () => {
     const axes = summarizeBacktest(backtest([-0.34, -0.6, -0.24], [0.33, 0.27, 0.6]))
     expect(describeBacktest(axes ?? [])).toBe(
-      '추세추종 점수가 높았던 날은 이후 수익률이 시장보다 낮은 편이었어요. 평균회귀 점수가 높았던 날은 이후 수익률이 시장보다 높은 편이었어요.',
+      '추세추종 점수가 높았던 날은 이후 수익률이 시장보다 낮은 편이었습니다. 평균회귀 점수가 높았던 날은 이후 수익률이 시장보다 높은 편이었습니다.',
     )
+    expect(backtestTitle(axes ?? [])).toBe('과거에 점수가 맞았나')
   })
 
   it('부호를 항상 붙인다', () => {

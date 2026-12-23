@@ -45,7 +45,7 @@ function StepTable({ execution }: { execution: BatchExecution }) {
   return (
     <div className="max-h-72 overflow-auto">
       <table className="w-full min-w-[28rem] text-left text-xs">
-        <thead className="text-gray-400">
+        <thead className="text-gray-500">
           <tr>
             <th className="py-1 pr-3 font-semibold">Step</th>
             <th className="py-1 pr-3 font-semibold">상태</th>
@@ -100,10 +100,10 @@ export function BatchExecutionRow({
         >
           <StatusBadge status={current.status} />
           <span className="text-sm font-semibold text-gray-900">{jobLabel(execution.jobName)}</span>
-          <span className="text-xs text-gray-400">#{execution.executionId}</span>
-          <span className="ml-auto text-xs text-gray-500">
+          <span className="text-xs text-gray-500">#{execution.executionId}</span>
+          <span className="w-full text-xs text-gray-500 sm:ml-auto sm:w-auto">
             {formatDateTime(startedAt)}
-            <span className="ml-2 text-gray-400">{formatDuration(current.startTime, current.endTime)}</span>
+            <span className="ml-2 text-gray-500">{formatDuration(current.startTime, current.endTime)}</span>
           </span>
         </button>
         {restartable && canRestart(current.status) && (

@@ -20,7 +20,7 @@ export function VideoCollectPanel(props: JobPanelProps) {
   return (
     <AdminJobPanel
       {...props}
-      description="채널별로 새 영상을 모아 저장하고 거르는 작업을 지금 실행합니다."
+      description="채널별로 새 영상을 모아 저장하고 거르는 작업을 지금 실행해요."
       facts={[
         ['자동 실행', '매일 7시, 12시, 19시'],
         ['겹침', SCHEDULER_OVERLAP],
@@ -78,7 +78,7 @@ export function VideoCleanupPanel(props: JobPanelProps) {
   return (
     <AdminJobPanel
       {...props}
-      description="발행일이 14일을 넘은 영상을 지금 삭제합니다. 되돌릴 수 없어요."
+      description="발행일이 14일을 넘은 영상을 지금 삭제해요. 되돌릴 수 없어요."
       facts={[
         ['지워지는 것', '영상과 그 자막, 요약, 종목 태그'],
         ['겹침', SCHEDULER_OVERLAP],
@@ -100,7 +100,7 @@ export function TelegramCollectPanel(props: JobPanelProps) {
   return (
     <AdminJobPanel
       {...props}
-      description="채널별로 새 글을 모아 저장하고 거르는 작업을 지금 실행합니다."
+      description="채널별로 새 글을 모아 저장하고 거르는 작업을 지금 실행해요."
       facts={[
         ['자동 실행', '매시 정각'],
         ['겹침', SCHEDULER_OVERLAP],
@@ -142,7 +142,7 @@ export function TelegramCleanupPanel(props: JobPanelProps) {
   return (
     <AdminJobPanel
       {...props}
-      description="발행일이 14일을 넘은 텔레그램 글을 지금 삭제합니다. 되돌릴 수 없어요."
+      description="발행일이 14일을 넘은 텔레그램 글을 지금 삭제해요. 되돌릴 수 없어요."
       facts={[
         ['지워지는 것', '글과 다이제스트, 종목 태그'],
         ['겹침', SCHEDULER_OVERLAP],
