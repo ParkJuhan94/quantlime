@@ -684,3 +684,36 @@ tests:
       - eval_time: 60m
         alertname: TranscriptSyncStalled
         exp_alerts: []
+
+  # 퀀트 엔진 실패율: 요약 실패만 쌓이면 울리지 않는다(2026-12-23 Gemini 예산 소진으로 오탐).
+  - interval: 1m
+    input_series:
+      - series: 'python_engine_calls_total{endpoint="score",outcome="success"}'
+        values: '0+1x30'
+      - series: 'python_engine_calls_total{endpoint="summarize",outcome="failure"}'
+        values: '0+5x30'
+      - series: 'python_engine_calls_total{endpoint="transcribe",outcome="failure"}'
+        values: '0+5x30'
+    alert_rule_test:
+      - eval_time: 25m
+        alertname: QuantEngineFailureRate
+        exp_alerts: []
+
+  # 점수 계산이 실패하면 요약이 성공하고 있어도 울린다(요약 성공이 실패율을 희석하지 않는다).
+  - interval: 1m
+    input_series:
+      - series: 'python_engine_calls_total{endpoint="score",outcome="success"}'
+        values: '0+1x30'
+      - series: 'python_engine_calls_total{endpoint="score",outcome="failure"}'
+        values: '0+1x30'
+      - series: 'python_engine_calls_total{endpoint="summarize",outcome="success"}'
+        values: '0+20x30'
+    alert_rule_test:
+      - eval_time: 25m
+        alertname: QuantEngineFailureRate
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+            exp_annotations:
+              summary: "퀀트 엔진 호출 실패율 20% 초과"
+              description: "스코어 재계산 호출이 실패해 직전 스코어로 fallback되는 비율이 높습니다(ScoreService/PythonEngineClient)."
