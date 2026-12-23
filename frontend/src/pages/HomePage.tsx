@@ -75,7 +75,6 @@ export function HomePage() {
 
   return (
     <div className="@container space-y-5">
-      {isAdmin && <MarketIndexRow />}
       <RankingHeader scope={scope} onScopeChange={setScope} scoreMap={mapQuery.data} isLoading={mapQuery.isLoading} />
       {/* 화면 폭이 아니라 본문 폭 기준 - 사이드패널을 펼쳐 좁아지면 지도 아래에 목록을 놓는다. */}
       <div
@@ -106,6 +105,8 @@ export function HomePage() {
           />
         </div>
       </div>
+      {/* 관리자에게만 보이는 섹션은 모두에게 보이는 섹션 아래에 둔다. */}
+      {isAdmin && <MarketIndexRow />}
       <p className="px-4 py-3 text-center text-xs leading-relaxed text-gray-600">
         퀀트라임에서 제공되는 스코어·코멘트는 투자 판단을 위한 단순 참고용 정보이며, 투자 제안이나 종목 추천이 아닙니다.
         <br />

@@ -270,8 +270,23 @@ export function StockDetailPage() {
         </aside>
 
         <div className="@container min-w-0 border-t border-line pt-7 empty:hidden @min-[880px]:border-0 @min-[880px]:pt-0">
-          {isAdmin && (
+          {score && hasHistory && (
             <div className={SECTION}>
+              <ScoreHistoryChart points={historyPoints} />
+            </div>
+          )}
+          <div className={`${SECTION} ${PAIR}`}>
+            {score && <BacktestSummaryCard stockCode={stockCode} />}
+            <StockFlowScoreCard stockCode={stockCode} />
+          </div>
+          {score && (
+            <div className={SECTION}>
+              <StockContentCard stockCode={stockCode} />
+            </div>
+          )}
+          {/* 관리자에게만 보이는 섹션은 모두에게 보이는 섹션 아래에 둔다. */}
+          {isAdmin && (
+            <div className="mt-9 space-y-4">
               <CollapsibleSection title="차트" open={chartOpen} onToggle={toggleChart}>
                 <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                   {/* 분봉은 지표 없이 캔들+거래량만 보여준다(MinuteCandleChart 주석 참고) - 지표 UI는 숨긴다. */}
@@ -341,26 +356,10 @@ export function StockDetailPage() {
                   </>
                 )}
               </CollapsibleSection>
-            </div>
-          )}
-          {score && hasHistory && (
-            <div className={SECTION}>
-              <ScoreHistoryChart points={historyPoints} />
-            </div>
-          )}
-          <div className={`${SECTION} ${PAIR}`}>
-            {score && <BacktestSummaryCard stockCode={stockCode} />}
-            <StockFlowScoreCard stockCode={stockCode} />
-          </div>
-          {score && (
-            <div className={SECTION}>
-              <StockContentCard stockCode={stockCode} />
-            </div>
-          )}
-          {/* 해외 종목은 투자자별 매매동향이 없다. */}
-          {isAdmin && currencyForMarketType(stock.marketType) === 'KRW' && (
-            <div className="mt-9">
-              <StockInvestorTradingSection stockCode={stockCode} />
+              {/* 해외 종목은 투자자별 매매동향이 없다. */}
+              {currencyForMarketType(stock.marketType) === 'KRW' && (
+                <StockInvestorTradingSection stockCode={stockCode} />
+              )}
             </div>
           )}
         </div>
