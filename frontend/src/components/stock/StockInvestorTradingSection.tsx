@@ -10,7 +10,9 @@ import {
   type InvestorColumn,
 } from '../../utils/investorTrading'
 import { changeRateColorClass } from '../../utils/priceFormat'
-import { StockFlowScoreCard } from './StockFlowScoreCard'
+import { useSectionOpen } from '../../hooks/useSectionOpen'
+import { CollapsibleSection } from '../common/CollapsibleSection'
+import { LoadingSpinner } from '../common/LoadingSpinner'
 
 const DEFAULT_SUMMARY_DAYS = 20
 
@@ -24,14 +26,26 @@ function tableColumns(showDetail: boolean): InvestorColumn[] {
 // 종목 상세의 투자자별 매매동향 - 국내 종목의 최근 120거래일 순매수 거래량(주, KRX·NXT 통합)을 일별 표(스크롤)와
 // 5/20/60/120거래일 중 고른 기간의 누적 칩으로 보여준다. 기관은 "기관 세부" 토글로 금융투자·보험·투신·사모·은행·기타금융·
 // 연기금 7개로 펼칠 수 있다. 코스피/코스닥 지수 상세의 매매동향(InvestorTradingSummary)은 거래대금(원)이라 단위가 다르다.
-// 오늘 기록은 장중 잠정치라 개인·기타법인·기관 세부가 '-'이고 저녁에 확정된다. 해외 종목(서버가 빈 배열), 로딩/에러에서는
-// 부가 정보라 영역 자체를 그리지 않는다.
+// 오늘 기록은 장중 잠정치라 개인·기타법인·기관 세부가 '-'이고 저녁에 확정된다. 해외 종목은 데이터가 없어 부르는 쪽에서 뺀다.
 export function StockInvestorTradingSection({ stockCode }: { stockCode: string }) {
-  const { data } = useStockInvestorTradingQuery(stockCode)
+  const { open, toggle } = useSectionOpen('stock-investors')
+  return (
+    <CollapsibleSection title="투자자별 매매동향" open={open} onToggle={toggle}>
+      <InvestorTrading stockCode={stockCode} />
+    </CollapsibleSection>
+  )
+}
+
+function InvestorTrading({ stockCode }: { stockCode: string }) {
+  const { data, isLoading, isError } = useStockInvestorTradingQuery(stockCode)
   const [selectedDays, setSelectedDays] = useState(DEFAULT_SUMMARY_DAYS)
   const [showDetail, setShowDetail] = useState(false)
 
-  if (!data || data.length === 0) return null
+  if (isLoading) return <LoadingSpinner />
+  if (isError) return <p className="py-6 text-center text-xs text-gray-500">매매동향을 불러오지 못했어요.</p>
+  if (!data || data.length === 0) {
+    return <p className="py-6 text-center text-xs text-gray-500">매매동향 데이터가 없어요.</p>
+  }
 
   // 선택한 기간이 이 종목의 확정 거래일 수보다 길면(신규 상장 등) 가장 긴 가능한 구간으로 내린다.
   const dayOptions = availableSummaryDays(data)
@@ -44,14 +58,11 @@ export function StockInvestorTradingSection({ stockCode }: { stockCode: string }
   const columns = tableColumns(showDetail && hasBreakdown)
 
   return (
-    <section className="rounded-xl border border-gray-200 bg-white p-4">
-      <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="text-sm font-semibold text-gray-900">투자자별 매매동향</h2>
-        <span className="text-xs text-gray-400">
-          순매수 거래량(주, KRX·NXT 통합) · 외국인 보유율{' '}
-          <span className="text-gray-600">{formatHoldingRate(latestHoldingRate)}</span>
-        </span>
-      </div>
+    <>
+      <p className="mb-3 text-xs text-gray-500">
+        순매수 거래량(주, KRX·NXT 통합) · 외국인 보유율{' '}
+        <span className="text-gray-600">{formatHoldingRate(latestHoldingRate)}</span>
+      </p>
 
       <div className="space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -90,10 +101,6 @@ export function StockInvestorTradingSection({ stockCode }: { stockCode: string }
         {showDetail && hasBreakdown && (
           <SummaryChips rows={data} columns={INSTITUTION_DETAIL_COLUMNS} days={summaryDays} caption="기관 세부" />
         )}
-      </div>
-
-      <div className="mt-3 empty:hidden">
-        <StockFlowScoreCard stockCode={stockCode} />
       </div>
 
       <div className="mt-3 max-h-64 overflow-auto rounded-lg border border-gray-200">
@@ -138,7 +145,7 @@ export function StockInvestorTradingSection({ stockCode }: { stockCode: string }
           </tbody>
         </table>
       </div>
-    </section>
+    </>
   )
 }
 

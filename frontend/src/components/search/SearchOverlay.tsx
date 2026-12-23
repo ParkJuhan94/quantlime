@@ -10,6 +10,8 @@ import { useHotSectorsQuery } from '../../hooks/queries/useHotSectors'
 import type { StockDetailResponse } from '../../types/stock'
 import { useAuth } from '../../auth/useAuth'
 import { useIsAdmin } from '../../hooks/useIsAdmin'
+import { useSectionOpen } from '../../hooks/useSectionOpen'
+import { CollapsibleSection } from '../common/CollapsibleSection'
 import { useRemoveWatchlist, useWatchlistQuery } from '../../hooks/queries/useWatchlist'
 import { useWatchlistGroupsQuery } from '../../hooks/queries/useWatchlistGroups'
 import { AddToWatchlistGroupPicker } from '../home/AddToWatchlistGroupPicker'
@@ -69,7 +71,8 @@ export function SearchOverlay({ open, onClose }: SearchOverlayProps) {
   const searchQuery = useStockSearch(debouncedQuery)
   const popularStocksQuery = usePopularStocksQuery(5)
   const { isAdmin } = useIsAdmin()
-  const hotSectorsQuery = useHotSectorsQuery(5, open && isAdmin)
+  const { open: sectorsOpen, toggle: toggleSectors } = useSectionOpen('search-sectors')
+  const hotSectorsQuery = useHotSectorsQuery(5, open && isAdmin && sectorsOpen)
   const resultRefs = useRef<(HTMLLIElement | null)[]>([])
 
   const recentSearchScrollRef = useRef<HTMLDivElement>(null)
@@ -282,27 +285,33 @@ export function SearchOverlay({ open, onClose }: SearchOverlayProps) {
               </div>
             )}
 
-            {/* 장중에만 값이 있다(서버 스냅샷 기준) - 마감 후엔 빈 배열이라 섹션 자체를 숨긴다
+            {/* 장중에만 값이 있다(서버 스냅샷 기준) - 마감 후엔 빈 배열이라 없다고 알린다
                 (가짜 등락률을 채우지 않는다, frontend/CLAUDE.md). */}
-            {isAdmin && hotSectorsQuery.data && hotSectorsQuery.data.length > 0 && (
+            {isAdmin && (
               <div className="mb-5">
-                <p className="mb-2 text-xs font-semibold text-gray-400">지금 뜨는 산업</p>
-                <ul className="flex flex-col">
-                  {hotSectorsQuery.data.map((sector, index) => (
-                    <li key={sector.sector} className="flex items-center gap-3 rounded-lg px-2 py-1.5">
-                      <span className="w-3.5 text-xs font-semibold text-gray-300">{index + 1}</span>
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-medium text-gray-900">{sector.sector}</p>
-                        <p className="truncate text-xs text-gray-400">
-                          {sector.leaders.map((leader) => leader.stockName).join(' · ')}
-                        </p>
-                      </div>
-                      <span className={`text-sm font-semibold ${changeRateColorClass(sector.changeRate)}`}>
-                        {formatChangeRate(sector.changeRate)}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
+                <CollapsibleSection title="지금 뜨는 산업" plain open={sectorsOpen} onToggle={toggleSectors}>
+                  {hotSectorsQuery.isLoading && <p className="py-2 text-xs text-gray-500">불러오는 중…</p>}
+                  {hotSectorsQuery.isError && <p className="py-2 text-xs text-gray-500">불러오지 못했어요.</p>}
+                  {hotSectorsQuery.data?.length === 0 && (
+                    <p className="py-2 text-xs text-gray-500">장중에만 볼 수 있어요.</p>
+                  )}
+                  <ul className="flex flex-col">
+                    {hotSectorsQuery.data?.map((sector, index) => (
+                      <li key={sector.sector} className="flex items-center gap-3 rounded-lg px-2 py-1.5">
+                        <span className="w-3.5 text-xs font-semibold text-gray-300">{index + 1}</span>
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-sm font-medium text-gray-900">{sector.sector}</p>
+                          <p className="truncate text-xs text-gray-400">
+                            {sector.leaders.map((leader) => leader.stockName).join(' · ')}
+                          </p>
+                        </div>
+                        <span className={`text-sm font-semibold ${changeRateColorClass(sector.changeRate)}`}>
+                          {formatChangeRate(sector.changeRate)}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </CollapsibleSection>
               </div>
             )}
 

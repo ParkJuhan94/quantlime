@@ -2,16 +2,12 @@ import { apiClient } from './client'
 import type {
   CurrentPriceResponse,
   DailyChartResponse,
-  OrderbookResponse,
   MinuteChartResponse,
   StockFlowScoreResponse,
   StockInvestorTradingResponse,
   PageResponse,
-  PriceLimitResponse,
   StockDetailResponse,
   StockFundamentalsResponse,
-  StockWarningResponse,
-  TradeResponse,
 } from '../types/stock'
 import type { ScoreHistoryResponse, ScoreResponse } from '../types/score'
 
@@ -62,26 +58,6 @@ export async function getScoreHistory(stockCode: string, days: number): Promise<
   const { data } = await apiClient.get<ScoreHistoryResponse>(`/api/stocks/${stockCode}/score/history`, {
     params: { days },
   })
-  return data
-}
-
-export async function getOrderbook(stockCode: string): Promise<OrderbookResponse> {
-  const { data } = await apiClient.get<OrderbookResponse>(`/api/stocks/${stockCode}/orderbook`)
-  return data
-}
-
-export async function getTrades(stockCode: string): Promise<TradeResponse[]> {
-  const { data } = await apiClient.get<TradeResponse[]>(`/api/stocks/${stockCode}/trades`)
-  return data
-}
-
-export async function getPriceLimit(stockCode: string): Promise<PriceLimitResponse> {
-  const { data } = await apiClient.get<PriceLimitResponse>(`/api/stocks/${stockCode}/price-limits`)
-  return data
-}
-
-export async function getStockWarnings(stockCode: string): Promise<StockWarningResponse[]> {
-  const { data } = await apiClient.get<StockWarningResponse[]>(`/api/stocks/${stockCode}/warnings`)
   return data
 }
 
