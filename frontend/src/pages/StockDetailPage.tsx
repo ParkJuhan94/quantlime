@@ -33,6 +33,7 @@ import { StockContentCard } from '../components/stock/StockContentCard'
 import { FundamentalsRow } from '../components/stock/FundamentalsRow'
 import { StockLogo } from '../components/common/StockLogo'
 import { AddToWatchlistGroupPicker } from '../components/home/AddToWatchlistGroupPicker'
+import { WatchButton } from '../components/home/WatchButton'
 import { PremiumGate } from '../components/common/PremiumGate'
 import { useIsPremium } from '../hooks/queries/useSubscription'
 import { getErrorMessage, isNotFoundStatus } from '../api/errors'
@@ -74,7 +75,11 @@ const MAX_AUTO_PAGES = 6
 // 나머지는 왼쪽으로 밀면 나온다. 일목균형표 선행스팬이나 MA120 워밍업에는 전체 이력이 계속 쓰인다.
 const DISPLAY_BARS = { daily: 250, weekly: 104, monthly: 36 } as const
 const MAX_AUTO_MINUTE_PAGES = 8
-const STORY_ROW = 'grid gap-4 empty:hidden @3xl:grid-cols-2 @3xl:[&>*:only-child]:col-span-2'
+// 좁고 넓음은 화면이 아니라 이 영역의 폭으로 가른다 - 사이드패널을 편 작은 데스크톱도 한 줄로 쌓인다.
+const SECTION = 'mt-9 border-t border-line pt-7 first:mt-0 first:border-0 first:pt-0 empty:hidden'
+// 나란히 놓이면 간격으로, 쌓이면 구분선으로 나눈다.
+const PAIR =
+  'grid gap-x-12 gap-y-8 @min-[680px]:grid-cols-2 [&>*+*]:border-t [&>*+*]:border-line [&>*+*]:pt-7 @min-[680px]:[&>*+*]:border-t-0 @min-[680px]:[&>*+*]:pt-0'
 
 export function StockDetailPage() {
   const { stockCode = '' } = useParams<{ stockCode: string }>()
@@ -185,100 +190,177 @@ export function StockDetailPage() {
   const currency = priceQuery.data?.currency === 'USD' ? 'USD' : 'KRW'
   const pricePrecision = pricePrecisionFor(currency)
 
-  // 점수로 이어지는 설명(어디서 왔나 / 얼마나 믿을 수 있나). 좁고 넓음은 화면이 아니라 이 영역의 폭으로 가른다 -
-  // 사이드패널을 편 작은 데스크톱도 한 줄로 쌓인다. 한쪽 카드가 없으면 남은 카드가 전체 폭을 쓴다.
-  const scoreStory = isPremium && scoreQuery.data && (
-    <div className="@container space-y-4">
-      {historyPoints.length >= 2 && (
-        <div className={STORY_ROW}>
-          <ScoreHistoryChart points={historyPoints} />
-          {trail.length >= 2 && <QuadrantTrail trail={trail} />}
-        </div>
-      )}
-      <div className={`${STORY_ROW} items-start`}>
-        <StockContentCard stockCode={stockCode} />
-        <BacktestSummaryCard stockCode={stockCode} />
-      </div>
-    </div>
-  )
+  const hasHistory = historyPoints.length >= 2
+  const score = isPremium ? scoreQuery.data : undefined
 
   return (
-    <div className="space-y-6">
-      <section className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between md:gap-6">
-        {/* 로고는 종목명 행 옆에 나란히(top-align) - 예전엔 items-center로
-            전체 열(시총 등 부가정보 박스까지 포함)에 맞춰 세로 중앙정렬
-            하다 보니 부가정보 줄이 늘어날 때마다 로고가 아래로 처지는
-            것처럼 보였다(2026-07-17 피드백). */}
-        <div className="flex items-start gap-3">
-          <StockLogo
-            logoUrl={stock.logoUrl}
-            stockName={stock.stockName}
-            overseas={currencyForMarketType(stock.marketType) === 'USD'}
-            className="h-12 w-12"
-          />
-          <div>
-            {/* 관심종목 하트를 종목명 헤더 바로 옆으로 이동(2026-07-30 요청) -
-                예전엔 헤더 최우측(스코어 카드 옆)에 독립 배치했었으나, 다시
-                이름 줄로 옮긴다. */}
-            <div className="flex items-baseline gap-2">
-              <h1 className="text-2xl font-bold text-gray-900">{stock.stockName}</h1>
-              {isAdmin && (
-                <>
-                  <span className="text-lg font-semibold text-gray-900">{formatPrice(currentPrice, currency)}</span>
-                  <span className={`text-sm font-light ${changeRateColorClass(changeRate)}`}>
-                    {formatChangeRate(changeRate)}
-                  </span>
-                </>
-              )}
-              <button
-                type="button"
-                aria-label={isWatched ? '관심종목에서 삭제' : '관심종목에 추가'}
-                onClick={toggleWatch}
-                className={`shrink-0 self-center rounded-lg border p-1.5 transition ${
-                  isWatched ? 'border-red-200 bg-red-50 hover:bg-red-100' : 'border-gray-200 hover:bg-gray-50'
-                }`}
-              >
-                <svg
-                  width="16"
-                  height="16"
-                  viewBox="0 0 24 24"
-                  className={isWatched ? 'fill-red-600 stroke-red-600' : 'fill-none stroke-gray-300'}
-                  strokeWidth="2"
-                >
-                  <path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.6l-1-1a5.5 5.5 0 1 0-7.8 7.8l1 1L12 21l7.8-7.6 1-1a5.5 5.5 0 0 0 0-7.8Z" />
-                </svg>
-              </button>
+    <div className="@container">
+      <div className="grid gap-x-12 gap-y-8 @min-[880px]:grid-cols-[320px_minmax(0,1fr)] @min-[1100px]:gap-x-16">
+        <aside className="min-w-0">
+          <div className="flex items-center gap-3.5">
+            <StockLogo
+              logoUrl={stock.logoUrl}
+              stockName={stock.stockName}
+              overseas={currencyForMarketType(stock.marketType) === 'USD'}
+              className="h-12 w-12"
+            />
+            <div className="min-w-0">
+              <div className="flex items-center">
+                <h1 className="break-keep wrap-anywhere text-2xl font-bold leading-tight tracking-tight text-gray-900">
+                  {stock.stockName}
+                </h1>
+                <span className="-my-2 -ml-3.5 shrink-0">
+                  <WatchButton stockCode={stockCode} isWatched={isWatched} onToggleWatch={toggleWatch} />
+                </span>
+              </div>
+              <p className="text-[13px] text-gray-600">
+                {[stock.stockCode, [stock.marketType, formatSectorName(stock.sector)].filter(Boolean).join(' ')]
+                  .filter(Boolean)
+                  .join(', ')}
+              </p>
             </div>
-            <p className="text-sm text-gray-500">
-              {[stock.stockCode, stock.marketType, formatSectorName(stock.sector)].filter(Boolean).join(' · ')}
+          </div>
+          {isAdmin && (
+            <p className="mt-3 flex items-baseline gap-2 tabular-nums">
+              <span className="text-xl font-semibold text-gray-900">{formatPrice(currentPrice, currency)}</span>
+              <span className={`text-sm ${changeRateColorClass(changeRate)}`}>{formatChangeRate(changeRate)}</span>
             </p>
-            <div className="mt-1.5">
-              <FundamentalsRow fundamentals={fundamentalsQuery.data} />
-            </div>
-            {/* 볼 수 있는 사람에게는 아래 백테스트 요약 카드가 링크를 맡는다(결과가 있을 때만). */}
-            {!isResolving && !isPremium && (
-              <Link
-                to={`/stocks/${stockCode}/backtest`}
-                className="mt-1 inline-block text-xs text-gray-500 hover:underline"
-              >
-                백테스트 보기 →
-              </Link>
+          )}
+
+          <div className="mt-7">
+            {isResolving || scoreQuery.isLoading ? (
+              <LoadingSpinner />
+            ) : !isPremium ? (
+              <PremiumGate>
+                <ScoreSummaryRow locked />
+              </PremiumGate>
+            ) : score ? (
+              <ScoreSummaryRow
+                score={score}
+                stateDuration={describeStateDuration(historyPoints)}
+                showDate={!hasHistory && !historyQuery.isLoading}
+              />
+            ) : scoreQuery.isError && !isNotFoundStatus(scoreQuery.error) ? (
+              <ErrorState message={getErrorMessage(scoreQuery.error, '스코어를 불러오지 못했습니다.')} />
+            ) : (
+              <EmptyState message="아직 계산된 스코어가 없습니다." />
             )}
           </div>
-        </div>
+          {score && trail.length >= 2 && (
+            <div className="mt-7">
+              <QuadrantTrail trail={trail} />
+            </div>
+          )}
+          <div className="mt-7 empty:hidden">
+            <FundamentalsRow fundamentals={fundamentalsQuery.data} />
+          </div>
+          {/* 볼 수 있는 사람에게는 백테스트 요약이 링크를 맡는다(결과가 있을 때만). */}
+          {!isResolving && !isPremium && (
+            <Link
+              to={`/stocks/${stockCode}/backtest`}
+              className="mt-5 inline-block text-sm font-semibold text-gray-900 underline decoration-gray-300 underline-offset-4 hover:decoration-gray-900"
+            >
+              백테스트 보기
+            </Link>
+          )}
+        </aside>
 
-        {isResolving ? (
-          <LoadingSpinner />
-        ) : isPremium ? (
-          scoreQuery.data && (
-            <ScoreSummaryRow score={scoreQuery.data} stateDuration={describeStateDuration(historyPoints)} />
-          )
-        ) : (
-          <PremiumGate>
-            <ScoreSummaryRow locked />
-          </PremiumGate>
-        )}
-      </section>
+        <div className="@container min-w-0 border-t border-line pt-7 empty:hidden @min-[880px]:border-0 @min-[880px]:pt-0">
+          {isAdmin && (
+            <div className={SECTION}>
+              <section className="rounded-xl border border-gray-200 bg-white p-4">
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                  {/* 분봉은 지표 없이 캔들+거래량만 보여준다(MinuteCandleChart 주석 참고) - 지표 UI는 숨긴다. */}
+                  {isMinuteMode ? (
+                    <span className="text-xs text-gray-500">
+                      {minuteUnit === 60 ? '1시간봉' : `${minuteUnit}분봉`} · 최근 거래분
+                    </span>
+                  ) : (
+                    <OverlayIndicatorLegend
+                      indicators={indicators}
+                      onItemClick={(key) => candleChartRef.current?.highlightSeries(key)}
+                    />
+                  )}
+                  <div className="flex items-center gap-2">
+                    {!isMinuteMode && <IndicatorControls value={indicators} onChange={handleIndicatorsChange} />}
+                    <ChartIntervalSelector value={chartInterval} onChange={setChartInterval} allowMinute />
+                  </div>
+                </div>
+                {isMinuteMode ? (
+                  <>
+                    {(minuteQuery.isLoading || isFillingMinute) && <LoadingSpinner />}
+                    {minuteQuery.isError && (
+                      <ErrorState message={getErrorMessage(minuteQuery.error, '분봉 차트를 불러오지 못했습니다.')} />
+                    )}
+                    {!minuteQuery.isLoading && !minuteQuery.isError && minuteCandles.length === 0 && (
+                      <EmptyState message="분봉 데이터가 없습니다." />
+                    )}
+                    {minuteCandles.length > 0 && !isFillingMinute && (
+                      <MinuteCandleChart
+                        candles={minuteCandles}
+                        pricePrecision={pricePrecision}
+                        viewKey={`${stockCode}:${chartInterval}`}
+                        onReachStart={loadOlderMinute}
+                      />
+                    )}
+                    {minuteQuery.isFetchingNextPage && !isFillingMinute && (
+                      <p className="mt-2 text-center text-xs text-gray-400">이전 분봉을 불러오는 중...</p>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    {(chartQuery.isLoading || isFillingDaily) && <LoadingSpinner />}
+                    {chartQuery.isError && (
+                      <ErrorState message={getErrorMessage(chartQuery.error, '차트를 불러오지 못했습니다.')} />
+                    )}
+                    {chartData.length === 0 && !chartQuery.isLoading && !chartQuery.isError && (
+                      <EmptyState message="차트 데이터가 없습니다." />
+                    )}
+                    {chartData.length > 0 && !isFillingDaily && (
+                      <Suspense fallback={<LoadingSpinner />}>
+                        <CandleChart
+                          ref={candleChartRef}
+                          data={chartData}
+                          displayDays={Math.min(chartData.length, DISPLAY_BARS[dailyInterval])}
+                          indicators={indicators}
+                          livePrice={chartInterval === 'daily' ? livePrice : undefined}
+                          pricePrecision={pricePrecision}
+                          viewKey={`${stockCode}:${chartInterval}`}
+                          onReachStart={loadOlderDaily}
+                        />
+                      </Suspense>
+                    )}
+                    {chartQuery.isFetchingNextPage && !isFillingDaily && (
+                      <p className="mt-2 text-center text-xs text-gray-400">이전 구간을 불러오는 중...</p>
+                    )}
+                    <SubPanelIndicatorLegend indicators={indicators} />
+                  </>
+                )}
+              </section>
+            </div>
+          )}
+          {score && hasHistory && (
+            <div className={SECTION}>
+              <ScoreHistoryChart points={historyPoints} />
+            </div>
+          )}
+          <div className={`${SECTION} ${PAIR}`}>
+            {score && <BacktestSummaryCard stockCode={stockCode} />}
+            <StockFlowScoreCard stockCode={stockCode} />
+          </div>
+          {score && (
+            <div className={SECTION}>
+              <StockContentCard stockCode={stockCode} />
+            </div>
+          )}
+          {isAdmin && (
+            <div className="mt-9 space-y-6 empty:hidden">
+              <StockInvestorTradingSection stockCode={stockCode} />
+              <StockMarketDepth stockCode={stockCode} />
+            </div>
+          )}
+        </div>
+      </div>
 
       {addTargetStockCode && (
         <AddToWatchlistGroupPicker
@@ -286,100 +368,6 @@ export function StockDetailPage() {
           groups={watchlistGroups}
           onClose={() => setAddTargetStockCode(null)}
         />
-      )}
-
-      {isAdmin ? (
-        <>
-          <section className="rounded-xl border border-gray-200 bg-white p-4">
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              {/* 분봉은 지표 없이 캔들+거래량만 보여준다(MinuteCandleChart 주석 참고) - 지표 UI는 숨긴다. */}
-              {isMinuteMode ? (
-                <span className="text-xs text-gray-500">
-                  {minuteUnit === 60 ? '1시간봉' : `${minuteUnit}분봉`} · 최근 거래분
-                </span>
-              ) : (
-                <OverlayIndicatorLegend
-                  indicators={indicators}
-                  onItemClick={(key) => candleChartRef.current?.highlightSeries(key)}
-                />
-              )}
-              <div className="flex items-center gap-2">
-                {!isMinuteMode && <IndicatorControls value={indicators} onChange={handleIndicatorsChange} />}
-                <ChartIntervalSelector value={chartInterval} onChange={setChartInterval} allowMinute />
-              </div>
-            </div>
-            {isMinuteMode ? (
-              <>
-                {(minuteQuery.isLoading || isFillingMinute) && <LoadingSpinner />}
-                {minuteQuery.isError && (
-                  <ErrorState message={getErrorMessage(minuteQuery.error, '분봉 차트를 불러오지 못했습니다.')} />
-                )}
-                {!minuteQuery.isLoading && !minuteQuery.isError && minuteCandles.length === 0 && (
-                  <EmptyState message="분봉 데이터가 없습니다." />
-                )}
-                {minuteCandles.length > 0 && !isFillingMinute && (
-                  <MinuteCandleChart
-                    candles={minuteCandles}
-                    pricePrecision={pricePrecision}
-                    viewKey={`${stockCode}:${chartInterval}`}
-                    onReachStart={loadOlderMinute}
-                  />
-                )}
-                {minuteQuery.isFetchingNextPage && !isFillingMinute && (
-                  <p className="mt-2 text-center text-xs text-gray-400">이전 분봉을 불러오는 중...</p>
-                )}
-              </>
-            ) : (
-              <>
-                {(chartQuery.isLoading || isFillingDaily) && <LoadingSpinner />}
-                {chartQuery.isError && (
-                  <ErrorState message={getErrorMessage(chartQuery.error, '차트를 불러오지 못했습니다.')} />
-                )}
-                {chartData.length === 0 && !chartQuery.isLoading && !chartQuery.isError && (
-                  <EmptyState message="차트 데이터가 없습니다." />
-                )}
-                {chartData.length > 0 && !isFillingDaily && (
-                  <Suspense fallback={<LoadingSpinner />}>
-                    <CandleChart
-                      ref={candleChartRef}
-                      data={chartData}
-                      displayDays={Math.min(chartData.length, DISPLAY_BARS[dailyInterval])}
-                      indicators={indicators}
-                      livePrice={chartInterval === 'daily' ? livePrice : undefined}
-                      pricePrecision={pricePrecision}
-                      viewKey={`${stockCode}:${chartInterval}`}
-                      onReachStart={loadOlderDaily}
-                    />
-                  </Suspense>
-                )}
-                {chartQuery.isFetchingNextPage && !isFillingDaily && (
-                  <p className="mt-2 text-center text-xs text-gray-400">이전 구간을 불러오는 중...</p>
-                )}
-                <SubPanelIndicatorLegend indicators={indicators} />
-              </>
-            )}
-          </section>
-
-          {scoreStory}
-
-          <StockInvestorTradingSection stockCode={stockCode} />
-
-          <StockMarketDepth stockCode={stockCode} />
-        </>
-      ) : (
-        <>
-          {scoreStory}
-          {/* 수급 점수는 계산한 값이라 공개한다 - 관리자 화면에서는 매매동향 영역 안에 들어 있다. */}
-          <StockFlowScoreCard stockCode={stockCode} />
-        </>
-      )}
-
-      {scoreQuery.isLoading && <LoadingSpinner />}
-      {scoreQuery.isError && isNotFoundStatus(scoreQuery.error) && (
-        <EmptyState message="아직 계산된 스코어가 없습니다." />
-      )}
-      {scoreQuery.isError && !isNotFoundStatus(scoreQuery.error) && (
-        <ErrorState message={getErrorMessage(scoreQuery.error, '스코어를 불러오지 못했습니다.')} />
       )}
     </div>
   )

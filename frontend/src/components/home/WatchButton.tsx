@@ -1,4 +1,4 @@
-// 랭킹 행 맨 오른쪽의 관심종목 하트. 그림은 18px이지만 누르는 영역은 44px로 넓힌다.
+// 랭킹 행 맨 오른쪽과 종목 상세 이름 옆의 관심종목 하트. 그림은 18px이지만 누르는 영역은 44px로 넓힌다.
 export function WatchButton({
   stockCode,
   isWatched,

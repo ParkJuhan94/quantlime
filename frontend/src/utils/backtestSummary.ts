@@ -29,16 +29,21 @@ function isInconclusive({ low, high }: BacktestAxisSummary): boolean {
   return low <= 0 && high >= 0
 }
 
+/** 두 점수 모두 효과를 말할 수 없으면 그 결론을 제목으로 올린다. */
+export function backtestTitle(axes: BacktestAxisSummary[]): string {
+  return axes.every(isInconclusive) ? '이 종목에서 점수가 맞았다고 말하기 어렵습니다' : '과거에 점수가 맞았나'
+}
+
 /** 결과를 과장하지 않고 문장으로 옮긴다 - 오차 범위에 0이 들어 있으면 효과를 말하지 않는다. */
 export function describeBacktest(axes: BacktestAxisSummary[]): string {
   if (axes.every(isInconclusive)) {
-    return `${axes.length > 1 ? '두 점수 모두 ' : ''}오차 범위에 0이 들어 있어, 이 종목에서 효과가 있다고 말하기 어려워요.`
+    return `${axes.length > 1 ? '두 점수 모두 ' : ''}오차 범위(회색 막대)에 0이 들어 있습니다.`
   }
   return axes
     .map((axis) =>
       isInconclusive(axis)
-        ? `${axis.label} 점수는 효과가 있다고 말하기 어려워요.`
-        : `${axis.label} 점수가 높았던 날은 이후 수익률이 시장보다 ${axis.rankIc > 0 ? '높은' : '낮은'} 편이었어요.`,
+        ? `${axis.label} 점수는 효과가 있다고 말하기 어렵습니다.`
+        : `${axis.label} 점수가 높았던 날은 이후 수익률이 시장보다 ${axis.rankIc > 0 ? '높은' : '낮은'} 편이었습니다.`,
     )
     .join(' ')
 }
