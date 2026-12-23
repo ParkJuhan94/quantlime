@@ -107,7 +107,7 @@ export function NotificationBell() {
               <button
                 type="button"
                 onClick={() => void requestPushPermissionFromGesture()}
-                className="shrink-0 rounded-md bg-gray-900 px-2.5 py-1 text-xs font-semibold text-white hover:bg-gray-700"
+                className="shrink-0 rounded-md bg-primary px-2.5 py-1 text-xs font-semibold text-on-primary hover:bg-primary-hover"
               >
                 알림 켜기
               </button>
@@ -125,7 +125,7 @@ export function NotificationBell() {
                     type="button"
                     onClick={retryPushRegistrationFromGesture}
                     disabled={pushRegistration.status === 'registering'}
-                    className="shrink-0 rounded-md bg-gray-900 px-2.5 py-1 text-xs font-semibold text-white hover:bg-gray-700 disabled:opacity-50"
+                    className="shrink-0 rounded-md bg-primary px-2.5 py-1 text-xs font-semibold text-on-primary hover:bg-primary-hover disabled:opacity-50"
                   >
                     {pushRegistration.status === 'registering' ? '등록 중…' : '다시 시도'}
                   </button>

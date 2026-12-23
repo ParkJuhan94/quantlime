@@ -89,10 +89,14 @@ export function BacktestPage() {
       <section className="rounded-xl border border-gray-200 bg-white p-4">
         <p className="mb-3 text-xs font-semibold text-gray-700">스코어 분포</p>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <ScoreHistogram label="추세추종" color="#7c3aed" scores={backtest.dailyScores.map((d) => d.trendScore)} />
+          <ScoreHistogram
+            label="추세추종"
+            color="var(--color-score-trend)"
+            scores={backtest.dailyScores.map((d) => d.trendScore)}
+          />
           <ScoreHistogram
             label="평균회귀"
-            color="#0d9488"
+            color="var(--color-score-mean-reversion)"
             scores={backtest.dailyScores.map((d) => d.meanReversionScore)}
           />
         </div>

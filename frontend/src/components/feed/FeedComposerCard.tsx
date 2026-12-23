@@ -40,7 +40,7 @@ export function FeedComposerCard() {
         className="flex flex-1 items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left hover:bg-gray-50"
       >
         <span className="text-sm text-gray-400">오늘 시장 어떻게 보세요?</span>
-        <span className="shrink-0 rounded-lg bg-gray-900 px-4 py-1.5 text-sm font-semibold text-white">
+        <span className="shrink-0 rounded-lg bg-primary px-4 py-1.5 text-sm font-semibold text-on-primary">
           의견 남기기
         </span>
       </button>

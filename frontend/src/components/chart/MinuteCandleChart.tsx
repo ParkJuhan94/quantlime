@@ -23,9 +23,6 @@ import {
   priceFormatOptions,
 } from '../../utils/chartFormat'
 
-const UP_COLOR = '#dc2626'
-const DOWN_COLOR = '#2563eb'
-
 interface MinuteCandleChartProps {
   /** 시간 오름차순·중복 없음(normalizeMinuteCandles) + 원하는 단위로 이미 묶인 봉. */
   candles: MinuteCandle[]
@@ -63,7 +60,11 @@ export function MinuteCandleChart({
 }: MinuteCandleChartProps) {
   const containerRef = useRef<HTMLDivElement>(null)
   const chartRef = useRef<IChartApi | null>(null)
-  const seriesRef = useRef<{ candle: ISeriesApi<'Candlestick'>; volume: ISeriesApi<'Histogram'> } | null>(null)
+  const seriesRef = useRef<{
+    candle: ISeriesApi<'Candlestick'>
+    volume: ISeriesApi<'Histogram'>
+    palette: ReturnType<typeof chartPalette>
+  } | null>(null)
   const candlesRef = useRef(candles)
   const viewKeyRef = useRef(viewKey)
   const fittedViewKeyRef = useRef<string | null>(null)
@@ -90,7 +91,7 @@ export function MinuteCandleChart({
       data.map((c) => ({
         time: c.time as UTCTimestamp,
         value: c.volume,
-        color: c.close >= c.open ? UP_COLOR : DOWN_COLOR,
+        color: c.close >= c.open ? series.palette.up : series.palette.down,
       })),
     )
     if (data.length > 0 && fittedViewKeyRef.current !== viewKeyRef.current) {
@@ -121,11 +122,11 @@ export function MinuteCandleChart({
     })
 
     const candle = chart.addSeries(CandlestickSeries, {
-      upColor: UP_COLOR,
-      downColor: DOWN_COLOR,
+      upColor: palette.up,
+      downColor: palette.down,
       borderVisible: false,
-      wickUpColor: UP_COLOR,
-      wickDownColor: DOWN_COLOR,
+      wickUpColor: palette.up,
+      wickDownColor: palette.down,
       priceFormat: priceFormatOptions(pricePrecision),
     })
     const volume = chart.addSeries(HistogramSeries, {
@@ -138,7 +139,7 @@ export function MinuteCandleChart({
     subscribeReachStart(chart, onReachStartRef)
 
     chartRef.current = chart
-    seriesRef.current = { candle, volume }
+    seriesRef.current = { candle, volume, palette }
     fittedViewKeyRef.current = null
     applyData()
 

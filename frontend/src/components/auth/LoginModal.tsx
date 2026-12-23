@@ -68,7 +68,7 @@ export function LoginModal({ open, onClose }: LoginModalProps) {
         <button
           type="button"
           onClick={() => void handleDevLogin()}
-          className="mt-3 w-full rounded-xl bg-gray-900 py-3 text-sm font-semibold text-white transition hover:bg-gray-800"
+          className="mt-3 w-full rounded-xl bg-primary py-3 text-sm font-semibold text-on-primary transition hover:bg-primary-hover"
         >
           개발용 로그인
         </button>

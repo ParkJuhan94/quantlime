@@ -84,7 +84,7 @@ export function MyInfoPage() {
                     type="button"
                     disabled={linkedQuery.isLoading}
                     onClick={() => window.location.assign(buildAuthorizeUrl(provider.key, 'link'))}
-                    className="rounded-lg bg-gray-900 px-3 py-1 text-xs font-semibold text-white hover:bg-gray-800 disabled:opacity-30"
+                    className="rounded-lg bg-primary px-3 py-1 text-xs font-semibold text-on-primary hover:bg-primary-hover disabled:opacity-30"
                   >
                     연결
                   </button>
@@ -107,7 +107,7 @@ export function MyInfoPage() {
             <button
               type="button"
               onClick={() => navigate('/subscribe')}
-              className="rounded-lg bg-gray-900 px-3 py-1.5 text-sm font-semibold text-white hover:bg-gray-800"
+              className="rounded-lg bg-primary px-3 py-1.5 text-sm font-semibold text-on-primary hover:bg-primary-hover"
             >
               구독하기
             </button>

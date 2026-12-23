@@ -111,7 +111,7 @@ export function BatchExecutionRow({
             type="button"
             disabled={restarting}
             onClick={onRestart}
-            className="shrink-0 rounded-lg bg-gray-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-gray-800 disabled:cursor-not-allowed disabled:opacity-50"
+            className="shrink-0 rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-on-primary hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50"
           >
             {restarting ? '시작 중…' : '이어서 실행'}
           </button>

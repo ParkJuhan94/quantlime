@@ -19,7 +19,8 @@ export function ConfirmDialog({
   onCancel,
 }: ConfirmDialogProps) {
   if (!open) return null
-  const confirmClass = tone === 'danger' ? 'bg-red-600 hover:bg-red-700' : 'bg-gray-900 hover:bg-gray-800'
+  const confirmClass =
+    tone === 'danger' ? 'bg-red-600 text-white hover:bg-red-700' : 'bg-primary text-on-primary hover:bg-primary-hover'
 
   return (
     <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/35 px-4" onClick={onCancel}>
@@ -45,7 +46,7 @@ export function ConfirmDialog({
           <button
             type="button"
             onClick={onConfirm}
-            className={`flex-1 rounded-lg py-2.5 text-sm font-semibold text-white ${confirmClass}`}
+            className={`flex-1 rounded-lg py-2.5 text-sm font-semibold ${confirmClass}`}
           >
             {confirmLabel}
           </button>

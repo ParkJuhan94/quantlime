@@ -30,7 +30,7 @@ export function PremiumGate({ children }: PremiumGateProps) {
         {isAuthenticated ? (
           <Link
             to="/subscribe"
-            className="rounded-lg bg-gray-900 px-4 py-2 text-sm font-semibold text-white transition hover:bg-gray-800"
+            className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-on-primary transition hover:bg-primary-hover"
           >
             구독하고 확인하기
           </Link>
@@ -39,7 +39,7 @@ export function PremiumGate({ children }: PremiumGateProps) {
             <button
               type="button"
               onClick={() => setLoginModalOpen((prev) => !prev)}
-              className="rounded-lg bg-gray-900 px-4 py-2 text-sm font-semibold text-white transition hover:bg-gray-800"
+              className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-on-primary transition hover:bg-primary-hover"
             >
               로그인하고 확인하기
             </button>

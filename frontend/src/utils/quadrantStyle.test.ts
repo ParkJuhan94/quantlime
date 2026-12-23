@@ -18,7 +18,7 @@ describe('quadrantStyle', () => {
 
   it('모든 라벨이 선 색상과 배지 스타일 양쪽에 정의돼 있다', () => {
     for (const label of QUADRANT_ORDER) {
-      expect(QUADRANT_LINE_COLORS[label], `${label} 선 색상`).toMatch(/^#[0-9a-f]{6}$/)
+      expect(QUADRANT_LINE_COLORS[label], `${label} 선 색상`).toBe(`var(${QUADRANT_COLOR_VARS[label]})`)
       expect(QUADRANT_BADGE_STYLES[label], `${label} 배지 스타일`).toBeTruthy()
     }
   })
