@@ -4,6 +4,7 @@ import com.quantlime.price.cache.DomesticMarketCalendarCache;
 import com.quantlime.price.cache.OverseasMarketCalendarCache;
 import com.quantlime.score.domain.PeerGroup;
 import com.quantlime.score.implement.ScoreReader;
+import com.quantlime.score.monitor.ScoreGroupFreshness.MarketCoverage;
 import com.quantlime.stock.domain.MarketType;
 import com.quantlime.stock.domain.Stock;
 import com.quantlime.stock.service.StockMasterService;
@@ -13,6 +14,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZonedDateTime;
+import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
@@ -108,51 +110,70 @@ public class ScoreFreshnessMonitor {
     }
 
     void collect() {
+        for (ScoreGroupFreshness freshness : measure()) {
+            record(freshness);
+        }
+        lastSuccessEpochSecond.set(Instant.now(clock).getEpochSecond());
+    }
+
+    /** 지금 DB 기준으로 그룹별 신선도를 잰다. 게이지는 바꾸지 않아 관리자 화면이 필요할 때마다 불러도 된다. */
+    public List<ScoreGroupFreshness> measure() {
         ZonedDateTime now = ZonedDateTime.now(clock);
         List<Stock> stocks = stockMasterService.getAllListedStocks().stream()
             .filter(stock -> !stock.isPriceUnsupported())
             .toList();
         Map<String, LocalDate> latestByCode = scoreReader.findLatestScoreDateByStockCode();
-        for (PeerGroup group : PeerGroup.values()) {
-            List<Stock> members = stocks.stream().filter(stock -> peerGroupOf(stock) == group).toList();
-            LocalDate groupLatest = members.stream()
-                .map(stock -> latestByCode.get(stock.getStockCode()))
-                .filter(Objects::nonNull)
-                .max(LocalDate::compareTo)
-                .orElse(null);
-            updateCoverage(group, members, latestByCode, groupLatest);
-            updateGroup(group, members, latestByCode, groupLatest, now);
-        }
-        lastSuccessEpochSecond.set(now.toEpochSecond());
+        return Arrays.stream(PeerGroup.values())
+            .map(group -> measureGroup(group, stocks, latestByCode, now))
+            .toList();
     }
 
-    private void updateCoverage(PeerGroup group, List<Stock> members, Map<String, LocalDate> latestByCode,
-        @Nullable LocalDate groupLatest) {
-        for (MarketType market : MarketType.values()) {
-            if (peerGroupOf(market) != group) {
-                continue;
-            }
-            List<Stock> inMarket = members.stream().filter(stock -> stock.getMarketType() == market).toList();
-            long onLatest = countOn(inMarket, latestByCode, groupLatest);
-            holder(coverageByMarket, market).set(inMarket.isEmpty() ? Double.NaN : (double) onLatest / inMarket.size());
-        }
+    private ScoreGroupFreshness measureGroup(PeerGroup group, List<Stock> stocks,
+        Map<String, LocalDate> latestByCode, ZonedDateTime now) {
+        List<Stock> members = stocks.stream().filter(stock -> peerGroupOf(stock) == group).toList();
+        LocalDate groupLatest = members.stream()
+            .map(stock -> latestByCode.get(stock.getStockCode()))
+            .filter(Objects::nonNull)
+            .max(LocalDate::compareTo)
+            .orElse(null);
+        LocalDate expected = expectedDate(group, now).orElse(null);
+        boolean overdue = expected != null && !members.isEmpty()
+            && (groupLatest == null || groupLatest.isBefore(expected));
+        long normalized = groupLatest == null ? 0 : scoreReader.countNormalizedOn(groupLatest, group);
+        return new ScoreGroupFreshness(group, groupLatest, expected, overdue,
+            countOn(members, latestByCode, groupLatest), normalized,
+            measureMarkets(group, members, latestByCode, groupLatest));
     }
 
-    private void updateGroup(PeerGroup group, List<Stock> members, Map<String, LocalDate> latestByCode,
-        @Nullable LocalDate groupLatest, ZonedDateTime now) {
-        holder(latestStocksByGroup, group).set((double) countOn(members, latestByCode, groupLatest));
-        holder(latestDateByGroup, group).set(groupLatest == null
-            ? Double.NaN : groupLatest.atStartOfDay(now.getZone()).toEpochSecond());
-        holder(normalizedByGroup, group).set(groupLatest == null
-            ? 0 : (double) scoreReader.countNormalizedOn(groupLatest, group));
-        Optional<LocalDate> expected = group == PeerGroup.DOMESTIC
+    private static List<MarketCoverage> measureMarkets(PeerGroup group, List<Stock> members,
+        Map<String, LocalDate> latestByCode, @Nullable LocalDate groupLatest) {
+        return Arrays.stream(MarketType.values())
+            .filter(market -> peerGroupOf(market) == group)
+            .map(market -> {
+                List<Stock> inMarket = members.stream().filter(stock -> stock.getMarketType() == market).toList();
+                return new MarketCoverage(market, countOn(inMarket, latestByCode, groupLatest), inMarket.size());
+            })
+            .toList();
+    }
+
+    private Optional<LocalDate> expectedDate(PeerGroup group, ZonedDateTime now) {
+        return group == PeerGroup.DOMESTIC
             ? Optional.of(ScoreFreshnessDeadline.expectedDomestic(now, domesticCalendar.businessDay()))
             : overseasCalendar.regularSessions().flatMap(sessions -> ScoreFreshnessDeadline.expectedOverseas(now, sessions));
-        Optional<LocalDate> missed = expected
-            .filter(date -> !members.isEmpty() && (groupLatest == null || groupLatest.isBefore(date)));
-        holder(overdueByGroup, group).set(missed.isPresent() ? 1 : 0);
-        missed.ifPresent(date ->
-            log.warn("스코어 갱신 지연: peerGroup={}, 최신스코어일={}, 기대일={}", group, groupLatest, date));
+    }
+
+    private void record(ScoreGroupFreshness freshness) {
+        PeerGroup group = freshness.group();
+        LocalDate latest = freshness.latestDate();
+        freshness.markets().forEach(market -> holder(coverageByMarket, market.market()).set(market.ratio()));
+        holder(latestStocksByGroup, group).set((double) freshness.latestStocks());
+        holder(latestDateByGroup, group).set(latest == null
+            ? Double.NaN : latest.atStartOfDay(clock.getZone()).toEpochSecond());
+        holder(normalizedByGroup, group).set((double) freshness.normalizedStocks());
+        holder(overdueByGroup, group).set(freshness.overdue() ? 1 : 0);
+        if (freshness.overdue()) {
+            log.warn("스코어 갱신 지연: peerGroup={}, 최신스코어일={}, 기대일={}", group, latest, freshness.expectedDate());
+        }
     }
 
     private static long countOn(List<Stock> stocks, Map<String, LocalDate> latestByCode, @Nullable LocalDate date) {

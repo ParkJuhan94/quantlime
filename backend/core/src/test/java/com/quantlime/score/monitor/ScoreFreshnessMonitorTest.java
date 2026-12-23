@@ -13,6 +13,7 @@ import com.quantlime.price.cache.OverseasMarketCalendarCache;
 import com.quantlime.price.cache.OverseasMarketCalendarCache.RegularSession;
 import com.quantlime.score.domain.PeerGroup;
 import com.quantlime.score.implement.ScoreReader;
+import com.quantlime.score.monitor.ScoreGroupFreshness.MarketCoverage;
 import com.quantlime.stock.domain.ListingStatus;
 import com.quantlime.stock.domain.MarketType;
 import com.quantlime.stock.domain.Stock;
@@ -230,6 +231,26 @@ class ScoreFreshnessMonitorTest {
 
         // then
         assertThat(gauge(ScoreFreshnessMonitor.NORMALIZED, "peer_group", "domestic")).isEqualTo(812.0);
+    }
+
+    @Test
+    @DisplayName("[측정만 부르면 값은 돌려주되 게이지는 바꾸지 않는다 - 관리자 화면 조회가 알림 지표에 끼어들지 않게]")
+    void measure_returnsValuesWithoutTouchingGauges() {
+        // given: 8/25(화) 19:00, 국내가 하루 늦고 KOSPI 한 종목은 이틀 늦다
+        addStock("005930", MarketType.KOSPI, MON_0824);
+        addStock("000660", MarketType.KOSPI, LocalDate.of(2026, 8, 21));
+
+        // when
+        ScoreGroupFreshness domestic = monitor.measure().get(0);
+
+        // then
+        assertThat(domestic.group()).isEqualTo(PeerGroup.DOMESTIC);
+        assertThat(domestic.latestDate()).isEqualTo(MON_0824);
+        assertThat(domestic.expectedDate()).isEqualTo(TUE_0825);
+        assertThat(domestic.overdue()).isTrue();
+        assertThat(domestic.markets()).contains(new MarketCoverage(MarketType.KOSPI, 1, 2));
+        assertThat(coverage(MarketType.KOSPI)).isNaN();
+        assertThat(overdue(PeerGroup.DOMESTIC)).isNaN();
     }
 
     private void addStock(String code, MarketType market, LocalDate latestScoreDate) {

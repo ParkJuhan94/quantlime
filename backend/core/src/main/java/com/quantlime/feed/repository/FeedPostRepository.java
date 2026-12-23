@@ -28,4 +28,6 @@ public interface FeedPostRepository extends JpaRepository<FeedPost, Long> {
     // 관리자 검토 목록 - 신고 누적 등으로 숨겨진 글.
     @Query("select p from FeedPost p join fetch p.user where p.hidden = true order by p.id desc")
     Slice<FeedPost> findHiddenOrderByIdDesc(Pageable pageable);
+
+    long countByHiddenTrue();
 }

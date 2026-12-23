@@ -21,6 +21,8 @@ public interface FeedCommentRepository extends JpaRepository<FeedComment, Long> 
     @Query("select c from FeedComment c join fetch c.user where c.hidden = true order by c.id desc")
     Slice<FeedComment> findHiddenOrderByIdDesc(Pageable pageable);
 
+    long countByHiddenTrue();
+
     Optional<FeedComment> findByIdAndHiddenFalse(Long id);
 
     // 관리자가 글을 삭제할 때 그 글의 댓글 id들을 모아 신고 기록도 함께 정리하기 위함.

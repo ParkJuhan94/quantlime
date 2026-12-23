@@ -37,6 +37,9 @@ public interface TelegramDigestRepository extends JpaRepository<TelegramDigest, 
     @Query("select d from TelegramDigest d join fetch d.channel where d.id = :telegramDigestId")
     Optional<TelegramDigest> findByIdWithChannel(@Param("telegramDigestId") Long telegramDigestId);
 
+    // 관리자 운영 상태 - 하루치는 채널 수만큼뿐이라 행을 그대로 가져와 개수와 마지막 생성 시각을 함께 구한다.
+    List<TelegramDigest> findByDigestDate(LocalDate digestDate);
+
     // 보존 기간 정리용 - TelegramPostRetentionService.RETENTION_DAYS와
     // 동일 값을 기준으로 digest_date가 오래된 다이제스트를 함께 정리한다.
     @Query("select d.id from TelegramDigest d where d.digestDate < :cutoff")

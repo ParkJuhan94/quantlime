@@ -1,7 +1,9 @@
 package com.quantlime.notification.repository;
 
 import com.quantlime.notification.domain.Notification;
+import com.quantlime.notification.domain.NotificationType;
 import java.time.LocalDateTime;
+import java.util.Optional;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Slice;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -14,6 +16,10 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
     Slice<Notification> findByUser_IdOrderByCreatedAtDesc(Long userId, Pageable pageable);
 
     long countByUser_IdAndIsReadFalse(Long userId);
+
+    // 관리자 운영 상태 - 랭킹 알림이 언제 마지막으로 나갔는지. 보존 기간이 14일이라 행이 적어 색인을 두지 않았다.
+    @Query("select max(n.createdAt) from Notification n where n.type = :type")
+    Optional<LocalDateTime> findLatestCreatedAt(@Param("type") NotificationType type);
 
     @Modifying
     @Query("update Notification n set n.isRead = true where n.user.id = :userId and n.isRead = false")

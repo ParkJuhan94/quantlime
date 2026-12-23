@@ -32,11 +32,25 @@ public class GeminiDailyQuotaGate {
      * 않고 즉시 실패 처리해야 한다.
      */
     public boolean isExceeded() {
-        String key = KEY_PREFIX + LocalDate.now(SEOUL);
+        String key = todayKey();
         Long count = redisTemplate.opsForValue().increment(key);
         if (count != null && count == 1L) {
             redisTemplate.expire(key, KEY_TTL);
         }
         return count != null && count > properties.getSummarizeDailyBudget();
+    }
+
+    /** 오늘 지금까지 시도한 호출 수. 예산을 넘겨 거절된 시도도 세므로 예산보다 클 수 있다. 카운터는 바꾸지 않는다. */
+    public int attemptsToday() {
+        String count = redisTemplate.opsForValue().get(todayKey());
+        return count == null ? 0 : Integer.parseInt(count);
+    }
+
+    public int dailyBudget() {
+        return properties.getSummarizeDailyBudget();
+    }
+
+    private static String todayKey() {
+        return KEY_PREFIX + LocalDate.now(SEOUL);
     }
 }
