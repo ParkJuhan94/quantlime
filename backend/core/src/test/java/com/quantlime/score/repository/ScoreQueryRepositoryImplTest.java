@@ -293,6 +293,28 @@ class ScoreQueryRepositoryImplTest extends DataJpaTestSupport {
     }
 
     @Test
+    @DisplayName("[기준일 직전 2주에 점수가 없는 종목도 그보다 오래된 최신 행을 찾는다]")
+    void findLatestScoresOnOrBefore_fallsBackForStaleStocks() {
+        // given
+        LocalDate date = LocalDate.of(2026, 7, 17);
+        scoreRepository.save(scoreWithComposite("RECENT", date.minusDays(14), 40.0)); // 기간의 첫날
+        scoreRepository.save(scoreWithComposite("RECENT", date.minusDays(15), 41.0));
+        scoreRepository.save(scoreWithComposite("HALTED", date.minusDays(15), 50.0)); // 기간 밖
+        scoreRepository.save(scoreWithComposite("HALTED", date.minusDays(40), 51.0));
+        scoreRepository.save(scoreWithComposite("HALTED", date.plusDays(1), 52.0)); // 기준일 이후 -> 무시
+        scoreRepository.save(scoreWithComposite("NEW", date.plusDays(1), 60.0)); // 기준일 이전 이력 없음
+
+        // when
+        List<Score> result = scoreRepository.findLatestScoresOnOrBefore(List.of("RECENT", "HALTED", "NEW"), date);
+
+        // then
+        assertThat(result).extracting(Score::getStockCode, Score::getScoreDate)
+            .containsExactlyInAnyOrder(
+                org.assertj.core.groups.Tuple.tuple("RECENT", date.minusDays(14)),
+                org.assertj.core.groups.Tuple.tuple("HALTED", date.minusDays(15)));
+    }
+
+    @Test
     @DisplayName("[종목별 최신 산출일 맵은 각 종목의 가장 늦은 score_date다]")
     void findLatestScoreDateByStockCode_returnsMaxDatePerStock() {
         LocalDate today = LocalDate.now();
