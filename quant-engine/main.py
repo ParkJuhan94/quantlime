@@ -18,6 +18,7 @@ from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException
 from google.genai.errors import ClientError
 from prometheus_fastapi_instrumentator import Instrumentator
+from youtube_transcript_api import RequestBlocked
 
 from calculator.backtest import run_backtest
 from calculator.cross_sectional import run_cross_sectional_backtest
@@ -327,9 +328,14 @@ def normalize_cross_section_endpoint(
 def transcribe(request: TranscribeRequest) -> TranscribeResponse:
     """자막이 아예 없는 영상은 정상적인 비즈니스 결과이므로 200 +
     available=false로 응답한다(§6 현재가 API의 "404 아니라 200+null"
-    컨벤션과 동일). IP 차단 등 그 외 예외는 그대로 올라가 FastAPI가
-    500으로 응답하고, Spring 쪽에서 재시도 대상으로 처리한다."""
-    result = fetch_transcript(request.video_id)
+    컨벤션과 동일). 유튜브가 이 IP를 막은 경우(RequestBlocked, IpBlocked 포함)는
+    429로 구분한다 - 500으로 뭉뚱그리면 Spring이 일시 장애로 보고 재시도해
+    차단된 IP로 요청을 더 보내게 된다. 그 외 예외는 그대로 올라가 500이 되고
+    Spring 쪽에서 재시도 대상으로 처리한다."""
+    try:
+        result = fetch_transcript(request.video_id)
+    except RequestBlocked as e:
+        raise HTTPException(status_code=429, detail="YouTube blocked transcript requests from this IP") from e
     return TranscribeResponse(**vars(result))
 
 

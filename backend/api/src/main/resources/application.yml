@@ -200,6 +200,8 @@ resilience4j:
         sliding-window-size: 10
         minimum-number-of-calls: 5
         wait-duration-in-open-state: 60s
+        # 분리할 때 이 줄이 빠져 있어 예산 소진만으로 서킷이 열렸다(2026-12-22 운영).
+        record-failure-predicate: com.quantlime.common.resilience.PythonEngineFailurePredicate
       upbit:
         base-config: default
       naver-finance:

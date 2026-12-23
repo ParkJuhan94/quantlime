@@ -6,6 +6,7 @@ import com.quantlime.videofeed.domain.VideoStatus;
 import com.quantlime.videofeed.implement.TranscriptAppender;
 import com.quantlime.videofeed.implement.TranscriptFetcher;
 import com.quantlime.videofeed.implement.VideoReader;
+import java.util.Optional;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -65,8 +66,13 @@ public class TranscriptProcessingService {
             return;
         }
         try {
-            TranscribeApiResponse response = transcriptFetcher.fetch(video);
-            transcriptAppender.persistResult(video.getId(), response);
+            Optional<TranscribeApiResponse> response = transcriptFetcher.fetch(video);
+            if (response.isEmpty()) {
+                // 실패로 세지 않고 상태를 그대로 둔다 - 차단이 풀린 뒤 기동 캐치업이나 관리자 재발행이 다시 가져간다.
+                log.info("유튜브 차단 대기 중이라 자막을 받지 않음: videoId={}", video.getId());
+                return;
+            }
+            transcriptAppender.persistResult(video.getId(), response.get());
         } catch (DataIntegrityViolationException e) {
             // 이 가드(상태 조회)와 실제 저장 사이에 재시도 토픽의 중복 배달 등으로
             // 같은 영상이 먼저 처리돼버리는 경합이 실제로 있었다(2026-09-15

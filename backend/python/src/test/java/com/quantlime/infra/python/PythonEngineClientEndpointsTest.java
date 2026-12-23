@@ -6,6 +6,7 @@ import static org.springframework.test.web.client.match.MockRestRequestMatchers.
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withServerError;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
 import com.quantlime.common.exception.ExternalApiException;
@@ -36,6 +37,7 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.Mockito;
 import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
@@ -216,6 +218,17 @@ class PythonEngineClientEndpointsTest {
         assertThat(response.available()).isFalse();
         assertThat(response.reason()).isEqualTo("자막 없음");
         assertThat(calls("success")).isEqualTo(1.0);
+    }
+
+    @Test
+    @DisplayName("[자막 조회의 429는 유튜브 IP 차단(PYE_009)으로 구분하고 다시 요청하지 않는다]")
+    void fetchTranscript_blocked_isDistinguishedWithoutRetry() {
+        mockServer.expect(requestTo(BASE_URL + "/transcribe")).andRespond(withStatus(HttpStatus.TOO_MANY_REQUESTS));
+
+        assertThatThrownBy(() -> client.fetchTranscript(new TranscribeApiRequest("vid-1")))
+            .isInstanceOfSatisfying(ExternalApiException.class, e -> assertThat(e.getCode()).isEqualTo("PYE_009"));
+        mockServer.verify();
+        assertThat(calls("failure")).isEqualTo(1.0);
     }
 
     static Stream<Arguments> failingCalls() {

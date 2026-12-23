@@ -1,7 +1,9 @@
 package com.quantlime.videofeed.service;
 
+import com.quantlime.common.exception.ExternalApiException;
 import com.quantlime.common.exception.NotFoundException;
 import com.quantlime.infra.python.dto.SummarizeApiResponse;
+import com.quantlime.infra.python.exception.PythonEngineErrorCode;
 import com.quantlime.videofeed.domain.Transcript;
 import com.quantlime.videofeed.domain.Video;
 import com.quantlime.videofeed.domain.VideoStatus;
@@ -20,6 +22,10 @@ import org.springframework.stereotype.Service;
  * {@code SummaryCollectionFacade}에서 분리) - {@link TranscriptProcessingService}와
  * 동일한 패턴. {@code event} 모듈의 {@code SummarizeRequestConsumer}가
  * {@code video.transcribed} 메시지를 받을 때마다 이 메서드를 호출한다.
+ *
+ * <p>Gemini 일일 예산이 소진돼 호출하지 않은 영상은 실패로 세지도, 다시 던지지도 않는다. 예산은 자정에야
+ * 돌아와 몇 분 뒤 재시도로는 풀리지 않는데, 실패로 세면 재시도 횟수를 다 써 다음 날 재발행 대상에서도
+ * 빠진다(2026-12-22 운영에서 9건이 이렇게 멈췄다). 상태를 그대로 두면 다음 기동 캐치업이 다시 발행한다.
  */
 @Slf4j
 @Service
@@ -52,10 +58,19 @@ public class SummaryProcessingService {
             // SUMMARIZED 상태를 FAILED로 되돌리지 않도록 조용히 스킵한다.
             log.info("AI 요약: 저장 시점에 이미 처리됨(경합) - 스킵: videoId={}", video.getId());
         } catch (Exception e) {
+            if (isDailyQuotaExceeded(e)) {
+                log.warn("Gemini 일일 예산이 소진돼 AI 요약을 미룸: videoId={}", video.getId());
+                return;
+            }
             log.error("AI 요약 생성 실패: videoId={}, title={}, reason={}",
                 video.getId(), video.getTitle(), e.getMessage(), e);
             summaryAppender.markSummarizeFailed(video.getId(), e.getMessage());
             throw e;
         }
+    }
+
+    private boolean isDailyQuotaExceeded(Exception e) {
+        return e instanceof ExternalApiException externalApiException
+            && PythonEngineErrorCode.SUMMARY_DAILY_QUOTA_EXCEEDED.getCode().equals(externalApiException.getCode());
     }
 }

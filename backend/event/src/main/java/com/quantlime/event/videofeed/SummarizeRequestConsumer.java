@@ -14,9 +14,8 @@ import org.springframework.stereotype.Component;
 /**
  * {@code video.transcribed} 토픽을 소비해 AI 요약을 트리거한다(2026-09-14).
  * {@link TranscriptRequestConsumer}와 동일한 패턴/근거(non-blocking retry,
- * attempts=4, 30s→90s→270s 백오프). Gemini 일일 쿼터 게이트에 걸린 실패도
- * 똑같이 이 재시도→DLT 경로를 탄다 - "내일 자동 재시도" 같은 별도 처리는
- * 두지 않는다(계획 문서 참고).
+ * attempts=4, 30s→90s→270s 백오프). Gemini 일일 예산이 소진돼 호출하지 않은
+ * 영상은 이 재시도→DLT 경로를 타지 않는다(SummaryProcessingService 참고).
  */
 @Slf4j
 @Component
