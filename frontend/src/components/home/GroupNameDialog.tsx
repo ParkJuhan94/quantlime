@@ -68,7 +68,7 @@ export function GroupNameDialog({
             type="button"
             disabled={!name.trim()}
             onClick={handleSubmit}
-            className="flex-1 rounded-lg bg-gray-900 py-2 text-sm font-semibold text-white transition disabled:cursor-not-allowed disabled:opacity-30"
+            className="flex-1 rounded-lg bg-primary py-2 text-sm font-semibold text-on-primary transition disabled:cursor-not-allowed disabled:opacity-30"
           >
             {submitLabel}
           </button>

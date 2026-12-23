@@ -394,7 +394,7 @@ export function IndicatorDetailView({ indicatorKey, draft, onChange, onBack }: I
       <button
         type="button"
         onClick={onBack}
-        className="mt-5 w-full rounded-lg bg-gray-900 py-2.5 text-sm font-semibold text-white hover:bg-gray-800"
+        className="mt-5 w-full rounded-lg bg-primary py-2.5 text-sm font-semibold text-on-primary hover:bg-primary-hover"
       >
         저장
       </button>

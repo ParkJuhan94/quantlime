@@ -74,8 +74,8 @@ export function BacktestPriceScoreChart({ dailyScores }: { dailyScores: DailySco
     <div className="rounded-xl border border-gray-200 bg-white p-4">
       <div className="mb-2 flex flex-wrap items-center gap-4 text-xs text-gray-500">
         {hasPrice && <LegendDot color="var(--color-gray-900)" label="종가" />}
-        <LegendDot color="#7c3aed" label="추세추종 점수" />
-        <LegendDot color="#0d9488" label="평균회귀 점수" />
+        <LegendDot color="var(--color-score-trend)" label="추세추종 점수" />
+        <LegendDot color="var(--color-score-mean-reversion)" label="평균회귀 점수" />
         {hasPrice && (
           <span className="text-gray-400">
             최저 {formatPrice(priceMin)} · 최고 {formatPrice(priceMax)}
@@ -102,11 +102,17 @@ export function BacktestPriceScoreChart({ dailyScores }: { dailyScores: DailySco
           />
           {trendSegments.map((points, i) => (
             // oxlint-disable-next-line react/no-array-index-key -- 재계산 시 통째로 교체되는 차트 구간(순서가 곧 정체성)
-            <polyline key={`trend-${i}`} points={points} fill="none" stroke="#7c3aed" strokeWidth="1.5" />
+            <polyline key={`trend-${i}`} points={points} fill="none" className="stroke-score-trend" strokeWidth="1.5" />
           ))}
           {meanReversionSegments.map((points, i) => (
-            // oxlint-disable-next-line react/no-array-index-key -- 재계산 시 통째로 교체되는 차트 구간(순서가 곧 정체성)
-            <polyline key={`mr-${i}`} points={points} fill="none" stroke="#0d9488" strokeWidth="1.5" />
+            <polyline
+              // oxlint-disable-next-line react/no-array-index-key -- 재계산 시 통째로 교체되는 차트 구간(순서가 곧 정체성)
+              key={`mr-${i}`}
+              points={points}
+              fill="none"
+              className="stroke-score-mean-reversion"
+              strokeWidth="1.5"
+            />
           ))}
         </g>
 
@@ -130,13 +136,13 @@ export function BacktestPriceScoreChart({ dailyScores }: { dailyScores: DailySco
         </g>
 
         {/* x축 날짜 라벨 3개(처음/중간/끝) */}
-        <text x={0} y={totalHeight} fontSize="11" fill="#9ca3af">
+        <text x={0} y={totalHeight} fontSize="11" className="fill-gray-400">
           {firstDate}
         </text>
-        <text x={WIDTH / 2} y={totalHeight} fontSize="11" fill="#9ca3af" textAnchor="middle">
+        <text x={WIDTH / 2} y={totalHeight} fontSize="11" className="fill-gray-400" textAnchor="middle">
           {midDate}
         </text>
-        <text x={WIDTH} y={totalHeight} fontSize="11" fill="#9ca3af" textAnchor="end">
+        <text x={WIDTH} y={totalHeight} fontSize="11" className="fill-gray-400" textAnchor="end">
           {lastDate}
         </text>
       </svg>

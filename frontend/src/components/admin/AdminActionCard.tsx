@@ -66,7 +66,7 @@ export function AdminActionCard<T>({
   const buttonClass =
     tone === 'danger'
       ? 'border border-red-200 text-red-600 hover:bg-red-50'
-      : 'bg-gray-900 text-white hover:bg-gray-800'
+      : 'bg-primary text-on-primary hover:bg-primary-hover'
 
   return (
     <section className="rounded-2xl border border-gray-100 bg-white p-5">

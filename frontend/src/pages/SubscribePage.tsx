@@ -70,7 +70,7 @@ export function SubscribePage() {
         <button
           type="button"
           onClick={() => navigate('/me')}
-          className="rounded-lg bg-gray-900 px-4 py-2 text-sm font-semibold text-white hover:bg-gray-800"
+          className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-on-primary hover:bg-primary-hover"
         >
           내 정보로 이동
         </button>
@@ -139,7 +139,7 @@ export function SubscribePage() {
         type="button"
         disabled={!selectedPlan || !customerKey || submitting}
         onClick={handleSubscribe}
-        className="mt-6 w-full rounded-lg bg-gray-900 py-2.5 text-sm font-semibold text-white transition hover:bg-gray-800 disabled:cursor-not-allowed disabled:opacity-30"
+        className="mt-6 w-full rounded-lg bg-primary py-2.5 text-sm font-semibold text-on-primary transition hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-30"
       >
         {submitting ? '카드 등록창을 여는 중...' : '카드 등록하고 구독 시작'}
       </button>

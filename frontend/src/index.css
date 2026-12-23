@@ -8,9 +8,9 @@
    버튼/선택 상태 로직은 그대로 두고 Tailwind 기본 gray 스케일 자체를
    이 팔레트 톤으로 교체했다(gray-100/400/700/900은 사용자가 지정한
    정확한 값, 나머지 단계는 같은 계열의 통용되는 콜드그레이 램프 값으로
-   보간). --color-brand-lime은 헤더 로그인 CTA 한 곳에만 쓰는 포인트
-   강조색 - 아래 §참고 강조색 남발 금지 원칙에 따라 버튼 전반이나
-   선택 탭에는 확대 적용하지 않는다. */
+   보간). 라임(--color-brand-lime)은 헤더 로그인 버튼과, 다크 모드의 주요 실행
+   버튼(--color-primary)에만 쓴다(2026-12-23). 선택된 탭·막대·점 같은 상태 표시는
+   라임이 아니라 gray-900이다. */
 @theme {
   --font-logo: 'Space Grotesk', sans-serif;
 
@@ -24,6 +24,16 @@
      테마와 무관할 때 쓴다. text-white/text-gray-900는 다크에서 값이 뒤집힌다. */
   --color-fixed-white: #ffffff;
   --color-fixed-ink: #101828;
+
+  /* 주요 실행 버튼. 라임은 흰 카드 위에서 경계가 안 보여(대비 1.2:1) 라이트는 검정,
+     다크만 라임이다. bg-gray-900은 선택 상태에도 쓰여서 토큰을 따로 둔다. */
+  --color-primary: #101828;
+  --color-primary-hover: #1d2939;
+  --color-on-primary: #ffffff;
+
+  /* 백테스트의 두 점수 축 */
+  --color-score-trend: #7c3aed;
+  --color-score-mean-reversion: #0d9488;
 
   --color-gray-50: #f9fafb;
   --color-gray-100: #f2f4f7;
@@ -45,55 +55,73 @@
    white=카드, gray-50=카드 위 호버, gray-100=카드 안 선택/칩, gray-200=테두리,
    gray-900=본문 글자(라이트에선 검정 버튼 배경이라 다크에선 밝은 버튼+어두운 글자가 된다).
    red/blue는 같은 클래스가 글자색과 칩 배경에 함께 쓰여서, 다크 배경 위
-   글자로 읽히는 밝기(600)와 칩 배경(50~200)을 따로 잡았다. */
+   글자로 읽히는 밝기(600)와 칩 배경(50~200)을 따로 잡았다.
+
+   2026-12-23 색을 옵시디언 테마(AnuPpuccin의 Catppuccin Macchiato)에 맞췄다.
+   page=mantle, white=base, gray-100=surface0, gray-900=text이고, 50~200 칩 배경은
+   카드색에 원색을 섞은 값이다. 카드색을 바꾸면 chartTheme.ts도 함께 바꿀 것. */
 :root[data-theme='dark'] {
   color-scheme: dark;
 
-  --color-page: #0d0d0f;
-  --color-white: #161618;
+  --color-page: #1e2030;
+  --color-white: #24273a;
 
-  --color-gray-50: #1c1c1f;
-  --color-gray-100: #232326;
-  --color-gray-200: #2e2e32;
-  --color-gray-300: #3d3d42;
-  --color-gray-400: #7a7a82;
-  --color-gray-500: #93939b;
-  --color-gray-600: #acacb3;
-  --color-gray-700: #c8c8cd;
-  --color-gray-800: #e4e4e7;
-  --color-gray-900: #f4f4f5;
-  --color-gray-950: #fafafa;
+  --color-primary: var(--color-brand-lime);
+  --color-primary-hover: #b0ee2f;
+  --color-on-primary: var(--color-fixed-ink);
 
-  --color-orange-100: #3d2413;
-  --color-orange-700: #ffb27a;
+  --color-gray-50: #2b2f44;
+  --color-gray-100: #363a4f;
+  --color-gray-200: #363a4f;
+  --color-gray-300: #5a5f78;
+  --color-gray-400: #8f97b7;
+  --color-gray-500: #a1aacb;
+  --color-gray-600: #b3bce0;
+  --color-gray-700: #b3bce0;
+  --color-gray-800: #c5cff5;
+  --color-gray-900: #c5cff5;
+  --color-gray-950: #c5cff5;
 
-  --color-red-50: #2b1318;
-  --color-red-100: #3a1a21;
-  --color-red-200: #5c2630;
-  --color-red-400: #ff7b73;
-  --color-red-500: #ff6b63;
-  --color-red-600: #ff5c54;
-  --color-red-700: #ff8a84;
+  --color-orange-100: #443b44;
+  --color-orange-400: #f5a97f;
+  --color-orange-700: #f5a97f;
 
-  --color-blue-50: #11203d;
-  --color-blue-100: #15294b;
-  --color-blue-200: #1f3a6b;
-  --color-blue-600: #4c8dff;
-  --color-blue-700: #8bb7ff;
+  --color-red-50: #3b3145;
+  --color-red-100: #412f41;
+  --color-red-200: #6b4a5c;
+  --color-red-400: #ed8796;
+  --color-red-500: #ed8796;
+  --color-red-600: #ed8796;
+  --color-red-700: #ed8796;
 
-  --color-amber-100: #3a2f12;
-  --color-amber-700: #fbbf24;
-  --color-emerald-100: #0f3128;
-  --color-emerald-700: #34d399;
-  --color-purple-100: #2c1f4d;
-  --color-purple-700: #c4a5ff;
-  --color-pink-100: #3d1a2f;
-  --color-pink-700: #f9a8d4;
+  --color-blue-50: #2d3650;
+  --color-blue-100: #333e5b;
+  --color-blue-200: #475680;
+  /* 신호 지도에서 blue-600 점과 섞여 보이지 않도록 파랑이 아니라 sky를 쓴다 */
+  --color-blue-300: #91d7e3;
+  --color-blue-600: #8aadf4;
+  --color-blue-700: #8aadf4;
+
+  --color-amber-100: #42414a;
+  --color-amber-700: #eed49f;
+  --color-amber-800: #eed49f;
+  --color-green-100: #354149;
+  --color-green-600: #a6da95;
+  --color-green-800: #a6da95;
+  --color-emerald-100: #354149;
+  --color-emerald-700: #a6da95;
+  --color-purple-100: #3c3956;
+  --color-purple-700: #c6a0f6;
+  --color-pink-100: #433d53;
+  --color-pink-700: #f5bde6;
+
+  --color-score-trend: #c6a0f6;
+  --color-score-mean-reversion: #8bd5ca;
 }
 
 /* 다크일 때 첫 페인트 전에 흰 바탕이 번쩍이지 않도록(React가 뜨기 전). */
 html[data-theme='dark'] {
-  background: #0d0d0f;
+  background: #1e2030;
 }
 
 body {

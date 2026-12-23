@@ -63,7 +63,11 @@ export function ScoreSummaryRow(props: ScoreSummaryRowProps) {
               key={quadrant}
               aria-current={isActive || undefined}
               style={
-                isActive ? ({ '--glow-color': `${QUADRANT_LINE_COLORS[quadrant]}8c` } as CSSProperties) : undefined
+                isActive
+                  ? ({
+                      '--glow-color': `color-mix(in srgb, ${QUADRANT_LINE_COLORS[quadrant]} 55%, transparent)`,
+                    } as CSSProperties)
+                  : undefined
               }
               className={`flex items-center justify-center rounded-xl px-2 py-4 text-center transition ${
                 isActive

@@ -226,7 +226,7 @@ export function IndicatorSettingsModal({ open, value, onClose, onSave }: Indicat
             <button
               type="button"
               onClick={handleSave}
-              className="w-full rounded-lg bg-gray-900 py-2.5 text-sm font-semibold text-white hover:bg-gray-800"
+              className="w-full rounded-lg bg-primary py-2.5 text-sm font-semibold text-on-primary hover:bg-primary-hover"
             >
               저장하기
             </button>

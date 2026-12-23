@@ -122,8 +122,6 @@ function toShiftedLinePoints(values: Array<number | null>, dates: string[], offs
   return points
 }
 
-const UP_COLOR = 'rgba(220, 38, 38, 0.5)'
-const DOWN_COLOR = 'rgba(37, 99, 235, 0.5)'
 const LINE_COLOR = '#6b7280'
 
 // 사용자가 보던 시간 범위 - 차트를 다시 만들 때(과거 데이터 이어받기, 지표 토글, 테마 전환) 복원한다.
@@ -235,11 +233,11 @@ export const CandleChart = forwardRef<CandleChartHandle, CandleChartProps>(funct
       lineSeries.setData(sorted.map((item) => ({ time: item.tradeDate, value: item.close })))
     } else {
       const candleSeries = chart.addSeries(CandlestickSeries, {
-        upColor: '#dc2626',
-        downColor: '#2563eb',
+        upColor: palette.up,
+        downColor: palette.down,
         borderVisible: false,
-        wickUpColor: '#dc2626',
-        wickDownColor: '#2563eb',
+        wickUpColor: palette.up,
+        wickDownColor: palette.down,
         priceFormat,
       })
       candleSeries.setData(
@@ -429,7 +427,7 @@ export const CandleChart = forwardRef<CandleChartHandle, CandleChartProps>(funct
         sorted.map((item) => ({
           time: item.tradeDate,
           value: item.volume,
-          color: item.close >= item.open ? UP_COLOR : DOWN_COLOR,
+          color: item.close >= item.open ? palette.upSoft : palette.downSoft,
         })),
       )
     }
@@ -446,7 +444,7 @@ export const CandleChart = forwardRef<CandleChartHandle, CandleChartProps>(funct
       const histogramPoints: Array<{ time: string; value: number; color: string }> = []
       histogram.forEach((value, i) => {
         if (value != null) {
-          histogramPoints.push({ time: dates[i], value, color: value >= 0 ? UP_COLOR : DOWN_COLOR })
+          histogramPoints.push({ time: dates[i], value, color: value >= 0 ? palette.upSoft : palette.downSoft })
         }
       })
       histogramSeries.setData(histogramPoints)

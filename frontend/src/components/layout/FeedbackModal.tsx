@@ -89,7 +89,7 @@ export function FeedbackModal({ open, onClose }: FeedbackModalProps) {
             <button
               type="button"
               onClick={handleClose}
-              className="w-full rounded-lg bg-gray-900 py-2.5 text-sm font-semibold text-white hover:bg-gray-800"
+              className="w-full rounded-lg bg-primary py-2.5 text-sm font-semibold text-on-primary hover:bg-primary-hover"
             >
               닫기
             </button>
@@ -172,7 +172,7 @@ export function FeedbackModal({ open, onClose }: FeedbackModalProps) {
                 type="button"
                 disabled={!message.trim() || status === 'sending' || uploading}
                 onClick={() => void handleSubmit()}
-                className="flex-1 rounded-lg bg-gray-900 py-2 text-sm font-semibold text-white transition disabled:cursor-not-allowed disabled:opacity-30"
+                className="flex-1 rounded-lg bg-primary py-2 text-sm font-semibold text-on-primary transition disabled:cursor-not-allowed disabled:opacity-30"
               >
                 {uploading ? '이미지 업로드 중...' : status === 'sending' ? '보내는 중...' : '보내기'}
               </button>
