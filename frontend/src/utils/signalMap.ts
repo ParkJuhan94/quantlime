@@ -19,16 +19,11 @@ const EDGE = 10
 const LABEL_HEIGHT = 20
 const LABEL_GAP = 10
 const MARKER_RADIUS = 6
-// 지도 네 귀퉁이의 구역 이름이 차지하는 위아래 높이. 관심종목 이름은 이 안으로 들어가지 않는다.
-const CORNER_TEXT_HEIGHT = 24
-
-// 좁은 화면은 구역 이름 아래에 종목 수까지 적어 위아래 여백이 더 필요하다. 점은 이 여백 안쪽에만 찍혀 글자와 겹치지 않는다.
-export function mapPadding(compact: boolean): number {
-  return compact ? 46 : 34
-}
+// 지도 위아래 끝의 축 이름(눌림·과열)이 차지하는 높이. 관심종목 이름은 이 안으로 들어가지 않는다.
+const AXIS_TEXT_HEIGHT = 24
 
 // 가로는 추세추종(오른쪽이 상승추세), 세로는 평균회귀(위가 눌림). 50점이 정확히 지도 한가운데에 온다.
-export function placePoints(quadrants: ScoreMapQuadrant[], size: MapSize, padding: number): PlacedPoint[] {
+export function placePoints(quadrants: ScoreMapQuadrant[], size: MapSize): PlacedPoint[] {
   return quadrants.flatMap(({ quadrant, points }) =>
     points.map(([code, name, trendScore, meanReversionScore]: ScoreMapPoint) => ({
       code,
@@ -37,7 +32,7 @@ export function placePoints(quadrants: ScoreMapQuadrant[], size: MapSize, paddin
       meanReversionScore,
       quadrant,
       x: EDGE + (trendScore / 100) * (size.width - EDGE * 2),
-      y: size.height - padding - (meanReversionScore / 100) * (size.height - padding * 2),
+      y: size.height - EDGE - (meanReversionScore / 100) * (size.height - EDGE * 2),
     })),
   )
 }
@@ -110,8 +105,8 @@ export function placeLabels(markers: PlacedPoint[], size: MapSize, limit: number
         ({ box }) =>
           box.left >= 0 &&
           box.right <= size.width &&
-          box.top >= CORNER_TEXT_HEIGHT &&
-          box.bottom <= size.height - CORNER_TEXT_HEIGHT &&
+          box.top >= AXIS_TEXT_HEIGHT &&
+          box.bottom <= size.height - AXIS_TEXT_HEIGHT &&
           !markers.some(
             (other) =>
               other !== marker &&
@@ -153,19 +148,27 @@ export function placeLabels(markers: PlacedPoint[], size: MapSize, limit: number
   })
 }
 
-export function signalMapTitle(quadrants: ScoreMapQuadrant[]): string | null {
+// 제목에 쓰는 짧은 상태 이름. 상태 이름에서 핵심만 남긴 것이라 다른 뜻으로 바꾸지 않는다.
+const TITLE_NAMES: Record<string, string> = {
+  '상승추세 눌림목': '상승추세 눌림목',
+  '추세 연장·과열': '단기 과열',
+  '낙폭과대·위험': '낙폭과대',
+  '하락추세 반등실패': '하락추세 반등실패',
+}
+
+export function signalMapTitle(scopeLabel: string, quadrants: ScoreMapQuadrant[]): string | null {
   const total = quadrants.reduce((sum, { count }) => sum + count, 0)
   if (total === 0) return null
   const top = Math.max(...quadrants.map(({ count }) => count))
-  const leaders = quadrants.filter(({ count }) => count === top).map(({ quadrant }) => `‘${quadrant}’`)
-  const prefix = `${total.toLocaleString('ko-KR')}종목 중`
+  const leaders = quadrants.filter(({ count }) => count === top).map(({ quadrant }) => TITLE_NAMES[quadrant])
+  const prefix = `${scopeLabel} ${total.toLocaleString('ko-KR')}종목 중`
   return leaders.length === 1
-    ? `${prefix} ${top.toLocaleString('ko-KR')}종목이 ${leaders[0]} 상태입니다`
+    ? `${prefix} ${top.toLocaleString('ko-KR')}종목이 ${leaders[0]}입니다`
     : `${prefix} ${leaders.join(', ')} 상태가 ${top.toLocaleString('ko-KR')}종목씩 가장 많습니다`
 }
 
 export function formatCountChange(change: number | null): string | null {
   if (change == null) return null
   if (change === 0) return '변화 없음'
-  return `${Math.abs(change).toLocaleString('ko-KR')} ${change > 0 ? '늘었음' : '줄었음'}`
+  return `${Math.abs(change).toLocaleString('ko-KR')} ${change > 0 ? '많음' : '적음'}`
 }

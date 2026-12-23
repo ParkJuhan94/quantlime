@@ -20,7 +20,7 @@ function marker(code: string, name: string, x: number, y: number): PlacedPoint {
 describe('placePoints', () => {
   const size = { width: 220, height: 300 }
 
-  it('50점은 한가운데, 0점과 100점은 글자 자리를 뺀 안쪽 끝에 놓는다', () => {
+  it('50점은 한가운데, 0점과 100점은 안쪽 끝에 놓는다', () => {
     const placed = placePoints(
       [
         group('상승추세 눌림목', 3, [
@@ -30,17 +30,16 @@ describe('placePoints', () => {
         ]),
       ],
       size,
-      46,
     )
     expect(placed.map(({ x, y }) => [x, y])).toEqual([
       [110, 150],
-      [10, 254],
-      [210, 46],
+      [10, 290],
+      [210, 10],
     ])
   })
 
   it('반올림된 점수로 다시 계산하지 않고 서버가 묶어 준 사분면을 쓴다', () => {
-    const placed = placePoints([group('상승추세 눌림목', 1, [['A', '경계', 50, 72.3]])], size, 46)
+    const placed = placePoints([group('상승추세 눌림목', 1, [['A', '경계', 50, 72.3]])], size)
     expect(placed[0].quadrant).toBe('상승추세 눌림목')
   })
 })
@@ -109,7 +108,7 @@ describe('placeLabels', () => {
     expect(labels).toHaveLength(6)
   })
 
-  it('귀퉁이의 구역 이름 자리에는 붙이지 않는다', () => {
+  it('위아래 끝의 축 이름 자리에는 붙이지 않는다', () => {
     const beside = [marker('L', '가', 70, 40), marker('R', '나', 130, 40)]
     expect(sides([marker('B', '셀트리온', 100, 40), ...beside])[0]).toEqual(['B', 'bottomRight'])
   })
@@ -127,23 +126,23 @@ describe('placeLabels', () => {
 
 describe('signalMapTitle', () => {
   it('가장 많은 상태를 문장으로 쓴다', () => {
-    expect(signalMapTitle([group('상승추세 눌림목', 347), group('낙폭과대·위험', 1825)])).toBe(
-      '2,172종목 중 1,825종목이 ‘낙폭과대·위험’ 상태입니다',
+    expect(signalMapTitle('해외', [group('상승추세 눌림목', 347), group('낙폭과대·위험', 1825)])).toBe(
+      '해외 2,172종목 중 1,825종목이 낙폭과대입니다',
     )
   })
 
   it('동률이면 함께 적고, 종목이 없으면 null이다', () => {
-    expect(signalMapTitle([group('상승추세 눌림목', 5), group('낙폭과대·위험', 5), group('추세 연장·과열', 1)])).toBe(
-      '11종목 중 ‘상승추세 눌림목’, ‘낙폭과대·위험’ 상태가 5종목씩 가장 많습니다',
-    )
-    expect(signalMapTitle([group('상승추세 눌림목', 0)])).toBeNull()
+    expect(
+      signalMapTitle('국내', [group('상승추세 눌림목', 5), group('낙폭과대·위험', 5), group('추세 연장·과열', 1)]),
+    ).toBe('국내 11종목 중 상승추세 눌림목, 낙폭과대 상태가 5종목씩 가장 많습니다')
+    expect(signalMapTitle('국내', [group('상승추세 눌림목', 0)])).toBeNull()
   })
 })
 
 describe('formatCountChange', () => {
   it('부호 대신 말로 적고, 비교할 수 없으면 null이다', () => {
-    expect(formatCountChange(1200)).toBe('1,200 늘었음')
-    expect(formatCountChange(-83)).toBe('83 줄었음')
+    expect(formatCountChange(1200)).toBe('1,200 많음')
+    expect(formatCountChange(-83)).toBe('83 적음')
     expect(formatCountChange(0)).toBe('변화 없음')
     expect(formatCountChange(null)).toBeNull()
   })
