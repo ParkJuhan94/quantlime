@@ -8,6 +8,7 @@ import { ErrorBoundary } from './components/common/ErrorBoundary'
 import { OAuthCallbackPage } from './pages/OAuthCallbackPage'
 import { HomePage } from './pages/HomePage'
 import { FeedPage } from './pages/FeedPage'
+import { ExpertOpinionPage } from './pages/ExpertOpinionPage'
 import { VideoFeedPage } from './pages/VideoFeedPage'
 import { TelegramFeedPage } from './pages/TelegramFeedPage'
 import { NoticeDetailPage } from './pages/NoticeDetailPage'
@@ -74,6 +75,7 @@ function App() {
               <Route path="/stocks/:stockCode/backtest" element={<BacktestPage />} />
               <Route path="/" element={<HomePage />} />
               <Route path="/feed" element={<FeedPage />} />
+              <Route path="/opinions" element={<ExpertOpinionPage />} />
               <Route path="/videos" element={<VideoFeedPage />} />
               <Route path="/telegram" element={<TelegramFeedPage />} />
               <Route path="/notices" element={<NoticeListPage />} />

@@ -122,6 +122,7 @@ public class SecurityConfig {
                 // 텔레그램 요약 피드(Phase 8 P7-5) 열람도 위 video-feed와 동일
                 // 이유로 GET만 연다 - 수집/요약 트리거는 /api/admin/telegram-feed/**로 막혀 있음.
                 .requestMatchers(HttpMethod.GET, "/api/telegram-feed/**").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/expert-opinions").permitAll()
                 // 투자 콘텐츠 요약 피드 수집 수동 트리거 등 관리자 전용
                 // API - UserRole.ADMIN인 사용자만(JwtAuthenticationFilter가
                 // 부여하는 ROLE_ADMIN) 호출 가능하다.

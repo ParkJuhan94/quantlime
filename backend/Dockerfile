@@ -31,6 +31,7 @@ COPY firebase/build.gradle firebase/build.gradle
 COPY toss/build.gradle toss/build.gradle
 COPY sync/build.gradle sync/build.gradle
 COPY oauth/build.gradle oauth/build.gradle
+COPY s3/build.gradle s3/build.gradle
 RUN ./gradlew --version
 
 COPY api api
@@ -53,6 +54,7 @@ COPY firebase firebase
 COPY toss toss
 COPY sync sync
 COPY oauth oauth
+COPY s3 s3
 RUN ./gradlew :api:bootJar -x test --no-daemon
 
 FROM eclipse-temurin:21-jre AS runtime

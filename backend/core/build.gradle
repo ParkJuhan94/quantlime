@@ -23,6 +23,7 @@ dependencies {
     implementation project(':toss')
     implementation project(':sync')
     implementation project(':oauth')
+    implementation project(':s3')
 
     implementation 'org.springframework.boot:spring-boot-starter-web'
     // 요청 DTO의 @Schema(description/example)만 쓰기 위한 어노테이션 전용 jar(런타임 로직 없음) -
