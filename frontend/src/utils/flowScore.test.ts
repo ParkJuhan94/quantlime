@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { StockFlowScoreResponse } from '../types/stock'
-import { FLOW_SCORE_COLUMNS, flowScoreBarPercent, formatFlowScore, hasAnyFlowScore } from './flowScore'
+import { FLOW_SCORE_COLUMNS, flowScorePercent, formatFlowScore, hasAnyFlowScore } from './flowScore'
 
 const EMPTY: StockFlowScoreResponse = {
   tradeDate: '2026-12-05',
@@ -21,12 +21,12 @@ describe('formatFlowScore', () => {
   })
 })
 
-describe('flowScoreBarPercent', () => {
+describe('flowScorePercent', () => {
   it('0~100으로 자르고 값이 없으면 0', () => {
-    expect(flowScoreBarPercent(null)).toBe(0)
-    expect(flowScoreBarPercent(-5)).toBe(0)
-    expect(flowScoreBarPercent(42.5)).toBe(42.5)
-    expect(flowScoreBarPercent(130)).toBe(100)
+    expect(flowScorePercent(null)).toBe(0)
+    expect(flowScorePercent(-5)).toBe(0)
+    expect(flowScorePercent(42.5)).toBe(42.5)
+    expect(flowScorePercent(130)).toBe(100)
   })
 })
 
