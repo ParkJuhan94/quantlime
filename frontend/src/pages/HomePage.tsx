@@ -1,12 +1,14 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useAuth } from '../auth/useAuth'
 import { useIsAdmin } from '../hooks/useIsAdmin'
+import { useScoreMapQuery } from '../hooks/queries/useDashboardScores'
+import { useIsPremium } from '../hooks/queries/useSubscription'
 import { useRemoveWatchlist, useWatchlistQuery } from '../hooks/queries/useWatchlist'
 import { useWatchlistGroupsQuery } from '../hooks/queries/useWatchlistGroups'
 import { MarketIndexRow } from '../components/home/MarketIndexRow'
 import { RankingTable, type Scope, type SortKey } from '../components/home/RankingTable'
 import { RankingHeader } from '../components/home/RankingHeader'
-import { SignalMapCard } from '../components/home/SignalMapCard'
+import { SignalMap } from '../components/home/SignalMap'
 import { AddToWatchlistGroupPicker } from '../components/home/AddToWatchlistGroupPicker'
 import { rankingFilterStorage } from '../storage/rankingFilterStorage'
 
@@ -21,6 +23,14 @@ export function HomePage() {
 
   const [sortKey, setSortKeyState] = useState<SortKey>(() => rankingFilterStorage.read().sortKey)
   const [quadrantFilter, setQuadrantFilter] = useState<string | null>(null)
+  const [highlightedCode, setHighlightedCode] = useState<string | null>(null)
+  const mapRef = useRef<HTMLDivElement>(null)
+  const listRef = useRef<HTMLDivElement>(null)
+
+  const { hasPremiumAccess } = useIsPremium()
+  const mapQuery = useScoreMapQuery(scope, hasPremiumAccess)
+  // 요청이 실패하거나 점수가 없으면(잠금 포함) 지도 없이 목록만 넓게 보여준다.
+  const showMap = mapQuery.isLoading || (mapQuery.data?.quadrants.some(({ count }) => count > 0) ?? false)
   // 시세 정렬(ADMIN)에는 사분면 필터가 걸리지 않으므로 지도에도 선택을 표시하지 않는다.
   const mapSelection = !isAdmin || sortKey === 'score' ? quadrantFilter : null
 
@@ -37,8 +47,16 @@ export function HomePage() {
 
   // 지도에서 같은 구역을 다시 누르면 해제한다. 관리자가 시세 정렬을 보고 있었다면 스코어 랭킹으로 바꿔야 필터가 보인다.
   function selectOnMap(quadrant: string) {
-    setQuadrantFilter(quadrant === mapSelection ? null : quadrant)
+    const next = quadrant === mapSelection ? null : quadrant
+    setQuadrantFilter(next)
     if (isAdmin) setSortKey('score')
+    // 좁은 화면은 목록이 지도 아래에 있어, 고른 결과가 보이도록 목록으로 옮긴다.
+    const map = mapRef.current
+    const list = listRef.current
+    if (next && map && list && list.getBoundingClientRect().top >= map.getBoundingClientRect().bottom) {
+      const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      list.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth' })
+    }
   }
 
   const watchlist = isAuthenticated ? (watchlistQuery.data ?? []) : []
@@ -56,25 +74,39 @@ export function HomePage() {
   }
 
   return (
-    <div className="space-y-4">
+    <div className="@container space-y-5">
       {isAdmin && <MarketIndexRow />}
-      <RankingHeader scope={scope} onScopeChange={setScope} />
-      <SignalMapCard
-        scope={scope}
-        selectedQuadrant={mapSelection}
-        onSelectQuadrant={selectOnMap}
-        watchlistCodes={watchlistCodes}
-      />
-      <RankingTable
-        scope={scope}
-        sortKey={sortKey}
-        onSortKeyChange={setSortKey}
-        quadrantFilter={quadrantFilter}
-        onQuadrantFilterChange={setQuadrantFilter}
-        watchlistCodes={watchlistCodes}
-        onToggleWatch={toggleWatch}
-      />
-      <p className="px-4 py-3 text-center text-xs leading-relaxed text-gray-500">
+      <RankingHeader scope={scope} onScopeChange={setScope} scoreMap={mapQuery.data} isLoading={mapQuery.isLoading} />
+      {/* 화면 폭이 아니라 본문 폭 기준 - 사이드패널을 펼쳐 좁아지면 지도 아래에 목록을 놓는다. */}
+      <div
+        className={`grid items-start gap-x-12 gap-y-6 ${showMap ? '@min-[900px]:grid-cols-[minmax(0,7fr)_minmax(0,8fr)]' : ''}`}
+      >
+        {showMap && (
+          <div ref={mapRef} className="@min-[900px]:sticky @min-[900px]:top-4">
+            <SignalMap
+              scoreMap={mapQuery.data}
+              selectedQuadrant={mapSelection}
+              onSelectQuadrant={selectOnMap}
+              highlightedCode={highlightedCode}
+              watchlistCodes={watchlistCodes}
+            />
+          </div>
+        )}
+        <div ref={listRef} className="scroll-mt-4">
+          <RankingTable
+            scope={scope}
+            sortKey={sortKey}
+            onSortKeyChange={setSortKey}
+            quadrantFilter={quadrantFilter}
+            quadrantCount={mapQuery.data?.quadrants.find(({ quadrant }) => quadrant === quadrantFilter)?.count ?? null}
+            onClearQuadrant={() => setQuadrantFilter(null)}
+            onHighlight={setHighlightedCode}
+            watchlistCodes={watchlistCodes}
+            onToggleWatch={toggleWatch}
+          />
+        </div>
+      </div>
+      <p className="px-4 py-3 text-center text-xs leading-relaxed text-gray-600">
         퀀트라임에서 제공되는 스코어·코멘트는 투자 판단을 위한 단순 참고용 정보이며, 투자 제안이나 종목 추천이 아닙니다.
         <br />
         투자 판단과 그 책임은 본인에게 있습니다.

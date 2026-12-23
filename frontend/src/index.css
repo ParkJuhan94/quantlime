@@ -21,6 +21,9 @@
      쓰이기 때문). */
   --color-page: #f2f4f7;
   --color-admin-nav: #ffffff;
+  /* 카드 없이 앱 바탕에 바로 놓이는 화면(홈)의 선택 배경과 구분선. gray-100·200은 바탕과 거의 같아 안 보인다. */
+  --color-selected: #e2e6ec;
+  --color-line: #dce0e7;
   /* 테마가 바뀌어도 변하지 않는 색 - 브랜드/이미지/색 배경 위 글자처럼 배경이
      테마와 무관할 때 쓴다. text-white/text-gray-900는 다크에서 값이 뒤집힌다. */
   --color-fixed-white: #ffffff;
@@ -66,6 +69,8 @@
 
   --color-page: #1e2030;
   --color-admin-nav: #181926;
+  --color-selected: #363a4f;
+  --color-line: #33374c;
   --color-white: #24273a;
 
   --color-primary: var(--color-brand-lime);
@@ -217,43 +222,6 @@ button:not(:disabled):hover,
 
 .scrollbar-hide::-webkit-scrollbar {
   display: none;
-}
-
-/* 랭킹표처럼 안에서 스크롤되는 박스 - 스크롤바 자리는 늘 비워 두고(내용을 가리거나 밀지 않게) 막대는 마우스를
-   올리거나 포커스가 안에 있을 때만 보인다. 터치 기기는 OS 기본 스크롤바를 따른다.
-   막대 색은 :hover::-webkit-scrollbar-thumb로 직접 바꾸지 말고 변수로 바꿀 것 - Chrome이 막대를 다시 그리지 않아
-   마우스를 올려도 안 보인다. */
-.scroll-on-hover {
-  --scroll-thumb: transparent;
-  overflow: auto;
-  overflow-y: scroll;
-}
-
-.scroll-on-hover:hover,
-.scroll-on-hover:focus-within {
-  --scroll-thumb: var(--color-gray-300);
-}
-
-.scroll-on-hover::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
-}
-
-.scroll-on-hover::-webkit-scrollbar-track,
-.scroll-on-hover::-webkit-scrollbar-corner {
-  background: transparent;
-}
-
-.scroll-on-hover::-webkit-scrollbar-thumb {
-  border-radius: 4px;
-  background: var(--scroll-thumb);
-}
-
-@supports not selector(::-webkit-scrollbar) {
-  .scroll-on-hover {
-    scrollbar-width: thin;
-    scrollbar-color: var(--scroll-thumb) transparent;
-  }
 }
 
 /* 리퀴드 글래스(SVG feDisplacementMap 굴절) 실험은 진행했다가 2026-07-20

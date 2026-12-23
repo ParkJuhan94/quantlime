@@ -2,7 +2,7 @@ import { QUADRANT_LINE_COLORS, quadrantOf } from '../../utils/quadrantStyle'
 import { formatScoreDate } from '../../utils/scoreFormat'
 import type { TrailPoint } from '../../utils/scoreHistory'
 
-// 화면 위치(왼쪽 위부터)대로 놓은 네 상태 - 가로는 추세추종(오른쪽이 상승), 세로는 평균회귀(위가 눌림)로 QuadrantSquare와 같다.
+// 화면 위치(왼쪽 위부터)대로 놓은 네 상태 - 가로는 추세추종(오른쪽이 상승), 세로는 평균회귀(위가 눌림)로 QuadrantGlyph와 같다.
 const AREAS = [
   { quadrant: '낙폭과대·위험', className: 'bg-blue-50 items-start justify-start' },
   { quadrant: '상승추세 눌림목', className: 'bg-red-50 items-start justify-end' },

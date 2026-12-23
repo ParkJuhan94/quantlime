@@ -3,9 +3,8 @@ import { useState } from 'react'
 import { StockLogo } from '../common/StockLogo'
 import { changeRateColorClass, formatChangeRate, formatPrice, formatTradingAmount } from '../../utils/priceFormat'
 import { isLivePriceFresh } from '../../utils/livePrice'
-import { formatScore, formatTopPercent } from '../../utils/scoreFormat'
-import { formatSectorName } from '../../utils/sectorName'
-import { QUADRANT_CODES, QUADRANT_DOT_STYLES, QUADRANT_ORDER } from '../../utils/quadrantStyle'
+import { formatScore } from '../../utils/scoreFormat'
+import { QUADRANT_CODES } from '../../utils/quadrantStyle'
 import { buildStockLogoUrl } from '../../utils/stockLogo'
 import type { RankingPeriodCode } from '../../api/market'
 import { useMarketRankingQuery } from '../../hooks/queries/useMarketRanking'
@@ -20,6 +19,8 @@ import { useIsPremium } from '../../hooks/queries/useSubscription'
 import { PremiumGate } from '../common/PremiumGate'
 import { openStockDetail } from './openStockDetail'
 import { ScoreRankingSkeletonTable, ScoreRankingTable, type ScoreRow } from './ScoreRankingTable'
+import { BODY_ROW, HEAD_ROW } from './rankingStyles'
+import { SegmentTabs } from './SegmentTabs'
 import { WatchButton } from './WatchButton'
 
 interface RankingTableProps {
@@ -27,7 +28,10 @@ interface RankingTableProps {
   sortKey: SortKey
   onSortKeyChange: (sortKey: SortKey) => void
   quadrantFilter: string | null
-  onQuadrantFilterChange: (quadrant: string | null) => void
+  // 고른 상태의 전체 종목 수. 지도 자료가 없으면 null이다.
+  quadrantCount: number | null
+  onClearQuadrant: () => void
+  onHighlight: (stockCode: string | null) => void
   watchlistCodes: Set<string>
   onToggleWatch: (stockCode: string) => void
 }
@@ -59,8 +63,8 @@ const PERIOD_CODES: Record<Period, RankingPeriodCode> = {
 // 서버 RankingRealtimeTargetResolver.TOP_ROWS_PER_TAB과 같은 값이어야 한다.
 const LIVE_TOP_ROWS = 10
 
-// 스크롤하지 않고 보이는 행 수 - 이보다 많으면 표 아래에 전체 개수를 알려준다(스크롤바는 평소 숨어 있다).
-const VISIBLE_ROWS = 10
+// 두 랭킹 API의 서버 측 상한(@Max(50), MarketController/ScoreController)과 같은 값이다.
+const MAX_ROWS = 50
 
 const PERIOD_OPTIONS: Period[] = ['실시간', '1일', '1주일', '1개월', '3개월', '6개월', '1년']
 
@@ -73,21 +77,21 @@ const SCORE_SORT_OPTIONS: { key: ScoreSort; label: string }[] = [
 interface DisplayRow {
   stockCode: string
   stockName: string
-  sector: string | null
   logoUrl: string
   overseas: boolean
   price: number | null
   changeRate: number | null
   currency: 'KRW' | 'USD' | null
   tradingAmount: number | null
-  // compositePercentile은 compositeScore의 순위가 아니라 두 점수의 순위를 평균 낸 종합 순위라 이름을 붙여 따로 적는다.
   compositeScore?: number | null
-  compositePercentile?: number | null
   // 2026-08-01 추가 - 로컬 stock 테이블에 없는 종목(해외 랭킹 상위권이
   // 백테스트 유니버스 밖인 경우)은 상세페이지/관심종목 등록이 둘 다
   // 404가 나므로 클릭·하트를 막는다.
   detailAvailable: boolean
 }
+
+// 지도 옆 목록 폭(약 640px)에서 보이고, 좁아지면 숨는 열.
+const WIDE_ONLY = 'hidden @min-[560px]:table-cell'
 
 function RankingRow({
   row,
@@ -95,12 +99,14 @@ function RankingRow({
   showPrices,
   isWatched,
   onToggleWatch,
+  onHighlight,
 }: {
   row: DisplayRow
   index: number
   showPrices: boolean
   isWatched: boolean
   onToggleWatch: (stockCode: string) => void
+  onHighlight: (stockCode: string | null) => void
 }) {
   const navigate = useNavigate()
   const isFlashing = useFlashOnChange(row.changeRate)
@@ -125,90 +131,65 @@ function RankingRow({
     <tr
       onClick={handleRowClick}
       title={row.detailAvailable ? undefined : '상세 페이지 미지원 종목'}
-      className={`border-b border-gray-50 ${row.detailAvailable ? 'cursor-pointer hover:bg-gray-50' : 'opacity-60'}`}
+      onMouseEnter={() => onHighlight(row.stockCode)}
+      onMouseLeave={() => onHighlight(null)}
+      onFocus={() => onHighlight(row.stockCode)}
+      onBlur={() => onHighlight(null)}
+      className={`${BODY_ROW} ${row.detailAvailable ? 'cursor-pointer' : 'opacity-60'}`}
     >
-      <td className="py-2.5">
-        <div className="flex items-center gap-2">
-          {/* detailAvailable=false면 관심종목 등록도 내부적으로 getStockByCode를 거쳐 똑같이
-              404가 나므로 함께 비활성화한다. */}
-          <WatchButton
-            stockCode={row.stockCode}
-            isWatched={isWatched}
-            disabled={!row.detailAvailable}
-            onToggleWatch={onToggleWatch}
-          />
-          <span className="text-xs font-semibold text-gray-500">{index + 1}</span>
-        </div>
-      </td>
-      <td className="py-2.5">
+      <td className="text-sm tabular-nums text-gray-600">{index + 1}</td>
+      <td>
         <div className="flex items-center gap-2.5">
-          <StockLogo logoUrl={row.logoUrl} stockName={row.stockName} overseas={row.overseas} className="h-7 w-7" />
-          <div>
-            <p className="text-sm font-semibold text-gray-900">
-              {row.detailAvailable ? (
-                <Link to={`/stocks/${row.stockCode}`} onClick={(event) => event.stopPropagation()}>
-                  {row.stockName}
-                </Link>
-              ) : (
-                row.stockName
-              )}
-            </p>
-            <p className="text-xs text-gray-500">{row.stockCode}</p>
-          </div>
+          <StockLogo
+            logoUrl={row.logoUrl}
+            stockName={row.stockName}
+            overseas={row.overseas}
+            className="h-[26px] w-[26px]"
+          />
+          <p className="min-w-0 break-keep wrap-anywhere text-[15px] font-semibold leading-snug text-gray-900">
+            {row.detailAvailable ? (
+              <Link to={`/stocks/${row.stockCode}`} onClick={(event) => event.stopPropagation()}>
+                {row.stockName}
+              </Link>
+            ) : (
+              row.stockName
+            )}
+          </p>
         </div>
       </td>
       {showPrices && (
         <>
-          <td className="whitespace-nowrap py-2.5 pl-2 text-right text-sm font-semibold text-gray-900">
+          <td className="whitespace-nowrap pl-2 text-right text-[15px] font-medium tabular-nums text-gray-900">
             {formatPrice(row.price, row.currency ?? 'KRW')}
             {/* 좁은 화면에서는 등락률 열 대신 현재가 아래에 붙인다 - 표가 옆으로 잘리지 않게 한다. */}
-            <span className={`block text-xs font-light @2xl:hidden ${changeRateColorClass(row.changeRate)}`}>
+            <span className={`block text-xs font-normal @min-[560px]:hidden ${changeRateColorClass(row.changeRate)}`}>
               {formatChangeRate(row.changeRate)}
             </span>
           </td>
-          <td className="hidden py-2.5 text-right @2xl:table-cell">
+          <td className={`text-right tabular-nums ${WIDE_ONLY}`}>
             <span
-              className={`rounded px-1.5 py-0.5 text-sm font-light transition-colors duration-[1500ms] ${changeRateColorClass(row.changeRate)} ${flashClass}`}
+              className={`rounded px-1.5 py-0.5 text-sm transition-colors duration-[1500ms] ${changeRateColorClass(row.changeRate)} ${flashClass}`}
             >
               {formatChangeRate(row.changeRate)}
             </span>
           </td>
+          <td className="whitespace-nowrap pl-2 text-right text-sm tabular-nums text-gray-900">
+            {row.tradingAmount != null ? formatTradingAmount(row.tradingAmount, row.currency ?? 'KRW') : '-'}
+          </td>
         </>
       )}
-      <td className="hidden py-2.5 text-right @2xl:table-cell">
-        {row.compositeScore != null ? (
-          <div className="flex flex-col items-end gap-0.5">
-            <span className="text-sm font-semibold tabular-nums text-gray-900">{formatScore(row.compositeScore)}</span>
-            {row.compositePercentile != null && (
-              <span className="text-[10px] text-gray-500">종합 순위 {formatTopPercent(row.compositePercentile)}</span>
-            )}
-          </div>
-        ) : (
-          <span className="text-sm text-gray-300">-</span>
-        )}
+      <td className={`text-right text-[15px] font-medium tabular-nums text-gray-900 ${WIDE_ONLY}`}>
+        {row.compositeScore != null ? formatScore(row.compositeScore) : '-'}
       </td>
-      {showPrices && (
-        <td className="whitespace-nowrap py-2.5 pl-2 text-right text-sm text-gray-900">
-          {row.tradingAmount != null ? (
-            formatTradingAmount(row.tradingAmount, row.currency ?? 'KRW')
-          ) : (
-            <span className="text-gray-300">-</span>
-          )}
-        </td>
-      )}
-      <td className="hidden max-w-[140px] py-2.5 pl-4 @2xl:table-cell">
-        {/* 업종명이 길면("측정, 시험, 항해, 제어 및 기타 정밀기기 제조업;
-            광학기기 제외" 등) 표 전체 너비를 밀어내 레이아웃이 흔들렸다 -
-            칼럼 폭을 캡(max-w-[140px])하고 말줄임 처리, 전체 이름은
-            title 툴팁으로 확인 가능하게 한다(2026-07-20 피드백). */}
-        {row.sector && (
-          <span
-            title={row.sector}
-            className="inline-block max-w-full truncate rounded-lg bg-gray-100 px-2 py-1 align-bottom text-xs font-medium text-gray-600"
-          >
-            {row.sector}
-          </span>
-        )}
+      <td>
+        {/* detailAvailable=false면 관심종목 등록도 내부적으로 getStockByCode를 거쳐 똑같이
+            404가 나므로 함께 비활성화한다. */}
+        <WatchButton
+          stockCode={row.stockCode}
+          isWatched={isWatched}
+          disabled={!row.detailAvailable}
+          onToggleWatch={onToggleWatch}
+        />
       </td>
     </tr>
   )
@@ -219,7 +200,9 @@ export function RankingTable({
   sortKey: storedSortKey,
   onSortKeyChange,
   quadrantFilter,
-  onQuadrantFilterChange,
+  quadrantCount,
+  onClearQuadrant,
+  onHighlight,
   watchlistCodes,
   onToggleWatch,
 }: RankingTableProps) {
@@ -263,13 +246,10 @@ export function RankingTable({
   const showWatchlistOnlyToggle = isAuthenticated
   const effectiveWatchlistOnly = showWatchlistOnlyToggle && watchlistOnly
 
-  // limit=50은 두 API 모두의 서버 측 상한(@Max(50), MarketController/
-  // ScoreController)과 동일하다 - 스크롤로 더 볼 수 있게 하면서(2026-09-24
-  // 요청) 백엔드 변경 없이 바로 올릴 수 있는 최대치라 이 값으로 맞췄다.
   const rankingQuery = useMarketRankingQuery(
     scope,
     sortKey === 'gainers' || sortKey === 'losers' || sortKey === 'amount' ? sortKey : 'gainers',
-    50,
+    MAX_ROWS,
     isRealMode,
     effectiveWatchlistOnly,
     periodCode,
@@ -278,7 +258,7 @@ export function RankingTable({
   // (PremiumGate 참고 - 잠겨 있을 때 network 탭에 값이 안 남아야 한다).
   const scoreQuery = useDashboardScoresQuery(
     effectiveWatchlistOnly,
-    50,
+    MAX_ROWS,
     scope,
     isScoreMode && isPremium && !isRoleLoading,
     scoreSort === 'week' ? '1w' : 'realtime',
@@ -341,7 +321,6 @@ export function RankingTable({
         return {
           stockCode: row.stockCode,
           stockName: row.stockName,
-          sector: formatSectorName(row.sector),
           logoUrl: row.logoUrl ?? buildStockLogoUrl(row.stockCode),
           overseas: row.currency === 'USD',
           currency: row.currency,
@@ -352,7 +331,6 @@ export function RankingTable({
           // 2026-09-24 - 급상승/급하락/거래대금 탭도 백엔드가 스코어를
           // 조인해 내려주므로 그대로 표시한다(값이 없으면 null - RankingRow가 "-"로 처리).
           compositeScore: row.compositeScore,
-          compositePercentile: row.compositePercentile,
         }
       })
     : []
@@ -375,46 +353,42 @@ export function RankingTable({
       onClick={() => setWatchlistOnly(!watchlistOnly)}
       aria-pressed={watchlistOnly}
       aria-label={watchlistOnly ? '관심종목만 보기 해제' : '관심종목만 보기'}
-      className={`flex h-7 w-7 items-center justify-center rounded-lg border transition ${
-        watchlistOnly ? 'border-red-200 bg-red-50 hover:bg-red-100' : 'border-gray-200 hover:bg-gray-50'
+      className={`flex h-9 w-9 items-center justify-center rounded-lg transition ${
+        watchlistOnly ? 'bg-selected' : 'hover:bg-selected'
       }`}
     >
       <svg
-        width="14"
-        height="14"
+        width="18"
+        height="18"
         viewBox="0 0 24 24"
-        className={watchlistOnly ? 'fill-red-600 stroke-red-600' : 'fill-none stroke-gray-300'}
-        strokeWidth="2"
+        className={watchlistOnly ? 'fill-red-600 stroke-red-600' : 'fill-none stroke-gray-500'}
+        strokeWidth="1.6"
       >
         <path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.6l-1-1a5.5 5.5 0 1 0-7.8 7.8l1 1L12 21l7.8-7.6 1-1a5.5 5.5 0 0 0 0-7.8Z" />
       </svg>
     </button>
   )
 
+  const heading = quadrantFilter
+    ? effectiveWatchlistOnly
+      ? `관심종목 중 ${quadrantFilter}`
+      : `${quadrantFilter}${quadrantCount != null ? ` ${quadrantCount.toLocaleString('ko-KR')}종목` : ''}`
+    : effectiveWatchlistOnly
+      ? '관심종목 순위'
+      : '전체 순위'
+
   return (
-    <section className="@container rounded-2xl border border-gray-100 bg-white p-4">
+    <section aria-label="종목 순위" className="@container">
       {showPrices && (
-        <div className="mb-2.5 flex flex-wrap items-center gap-2">
-          <div className="flex rounded-xl bg-gray-100 p-1">
-            {SORT_OPTIONS.map((option) => (
-              <button
-                key={option.key}
-                type="button"
-                onClick={() => onSortKeyChange(option.key)}
-                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                  sortKey === option.key ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500'
-                }`}
-              >
-                {option.label}
-              </button>
-            ))}
-          </div>
+        <div className="mb-2 flex flex-wrap items-center gap-2">
+          <SegmentTabs label="정렬 기준" options={SORT_OPTIONS} value={sortKey} onChange={onSortKeyChange} />
           {isRealMode && (
             <div className="relative flex items-center">
               <select
+                aria-label="기간"
                 value={period}
                 onChange={(event) => setPeriod(event.target.value as Period)}
-                className="appearance-none rounded-lg border border-gray-200 bg-white py-1.5 pl-2.5 pr-7 text-xs font-medium text-gray-600 transition outline-none hover:bg-gray-50 focus:border-gray-400"
+                className="appearance-none rounded-lg border border-gray-300 bg-white py-1.5 pl-2.5 pr-7 text-sm font-medium text-gray-600 transition outline-none focus:border-gray-500"
               >
                 {PERIOD_OPTIONS.map((option) => (
                   <option key={option} value={option}>
@@ -423,12 +397,11 @@ export function RankingTable({
                 ))}
               </select>
               <svg
-                className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2"
+                className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 stroke-gray-500"
                 width="10"
                 height="10"
                 viewBox="0 0 24 24"
                 fill="none"
-                stroke="#9ca3af"
                 strokeWidth="2.5"
               >
                 <path d="m6 9 6 6 6-6" />
@@ -440,159 +413,114 @@ export function RankingTable({
       )}
 
       {isScoreMode && (
-        <div className="mb-2.5 flex flex-col gap-2 @2xl:flex-row @2xl:items-center @2xl:justify-between">
-          {/* 잠금 화면에서는 값이 없어 칩이 전부 0이 되므로 상태 필터와 정렬을 숨긴다. */}
-          {isScoreMode && !showScoreGate && (
-            <div className="flex min-w-0 flex-wrap gap-2">
-              {[null, ...QUADRANT_ORDER].map((quadrant) => (
-                <button
-                  key={quadrant ?? 'all'}
-                  type="button"
-                  onClick={() => onQuadrantFilterChange(quadrant)}
-                  aria-pressed={quadrantFilter === quadrant}
-                  className={`flex shrink-0 items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition ${
-                    quadrantFilter === quadrant
-                      ? 'border-gray-900 bg-gray-900 text-white'
-                      : 'border-gray-200 text-gray-600 hover:bg-gray-50'
-                  }`}
-                >
-                  {quadrant && <span className={`h-2 w-2 rounded-full ${QUADRANT_DOT_STYLES[quadrant]}`} />}
-                  {quadrant ?? '전체'}
-                </button>
-              ))}
-            </div>
-          )}
-          <div className="flex shrink-0 items-center gap-2 @2xl:ml-auto">
-            {watchToggle}
-            {isScoreMode && !showScoreGate && (
-              <div className="flex rounded-xl bg-gray-100 p-1">
-                {SCORE_SORT_OPTIONS.map((option) => (
-                  <button
-                    key={option.key}
-                    type="button"
-                    onClick={() => setScoreSort(option.key)}
-                    className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                      scoreSort === option.key ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500'
-                    }`}
-                  >
-                    {option.label}
-                  </button>
-                ))}
-              </div>
+        <div className="mb-3 flex min-h-9 flex-wrap items-center justify-between gap-x-3 gap-y-1">
+          <div className="flex items-baseline gap-2.5">
+            <h2 className="text-[17px] font-bold tracking-tight text-gray-900">{heading}</h2>
+            {quadrantFilter && (
+              <button
+                type="button"
+                onClick={onClearQuadrant}
+                className="whitespace-nowrap text-[13px] font-medium text-gray-600 underline underline-offset-4 hover:text-gray-900"
+              >
+                전체 보기
+              </button>
             )}
           </div>
+          {/* 잠금 화면에서는 정렬할 값이 없어 숨긴다. */}
+          {!showScoreGate && (
+            <div className="flex items-center gap-1">
+              {watchToggle}
+              <SegmentTabs label="스코어 정렬" options={SCORE_SORT_OPTIONS} value={scoreSort} onChange={setScoreSort} />
+            </div>
+          )}
         </div>
       )}
 
-      {isScoreMode && !showScoreGate && quadrantFilter && (
-        <p className="mb-2 text-xs text-gray-500">
-          {effectiveWatchlistOnly ? '관심종목' : '전 종목'} 중 &lsquo;{quadrantFilter}&rsquo; 상태인 종목끼리 매긴
-          순위입니다
-        </p>
-      )}
-      {isScoreMode && scoreSort === 'week' && (
-        <p className="mb-2 text-xs text-gray-500">
-          1주일 전보다 종합점수가 많이 오른 순입니다 · 이력이 없는 신규 종목은 제외됩니다
+      {isScoreMode && !showScoreGate && scoreSort === 'week' && (
+        <p className="mb-2 break-keep text-[13px] text-gray-600">
+          1주일 전보다 종합점수가 많이 오른 순입니다. 이력이 없는 신규 종목은 제외됩니다.
         </p>
       )}
       {isRealMode && (
-        <p className="mb-2 text-xs text-gray-500">
+        <p className="mb-2 break-keep text-[13px] text-gray-600">
           {effectiveWatchlistOnly &&
             isLongPeriod &&
             sortKey !== 'amount' &&
-            '기간별 관심종목 랭킹은 해당 기간 상위 100위 이내 종목만 보여드려요 · '}
+            '기간별 관심종목 랭킹은 해당 기간 상위 100위 이내 종목만 보여드립니다. '}
           {sortKey !== 'amount' &&
             (effectiveWatchlistOnly
-              ? '관심종목만 실제 등락률로 정렬했습니다 · 장중에만 갱신됩니다'
-              : '실제 등락률로 정렬한 전종목 랭킹입니다 · 장중에만 갱신됩니다')}
+              ? '관심종목만 실제 등락률로 정렬했습니다. 장중에만 갱신됩니다.'
+              : '실제 등락률로 정렬한 전 종목 랭킹입니다. 장중에만 갱신됩니다.')}
           {sortKey === 'amount' &&
             (effectiveWatchlistOnly
-              ? '관심종목만 거래대금 기준으로 정렬했습니다(상위 100위 이내) · 장중에만 갱신됩니다'
-              : '실제 거래대금으로 정렬한 랭킹입니다(상위 100위) · 장중에만 갱신됩니다')}
+              ? '관심종목만 거래대금 기준으로 정렬했습니다(상위 100위 이내). 장중에만 갱신됩니다.'
+              : '실제 거래대금으로 정렬한 랭킹입니다(상위 100위). 장중에만 갱신됩니다.')}
         </p>
       )}
 
       {showScoreGate ? (
         <PremiumGate>
-          <div className="max-h-[599px] overflow-hidden">
-            <ScoreRankingSkeletonTable showPrices={showPrices} />
-          </div>
+          <ScoreRankingSkeletonTable showPrices={showPrices} />
         </PremiumGate>
+      ) : isScoreMode ? (
+        <ScoreRankingTable
+          rows={scoreRows}
+          isLoading={isLoading}
+          emptyMessage={scoreEmptyMessage}
+          showPrices={showPrices}
+          showChange={scoreSort === 'week'}
+          showState={!quadrantFilter}
+          watchlistCodes={watchlistCodes}
+          onToggleWatch={onToggleWatch}
+          onHighlight={onHighlight}
+        />
       ) : (
-        // limit이 50까지 늘어난 만큼 카드 자체가 한없이 길어지지 않도록
-        // 고정 높이 스크롤박스로 감싼다(2026-09-24 요청) - 헤더는
-        // sticky로 고정해 스크롤 중에도 컬럼이 뭔지 계속 보이게 한다.
-        // 높이는 헤더(29px) + 10행(57px)이라 마지막 행이 반쯤 잘리지 않는다(시세가 붙는 ADMIN의 좁은 화면은 73px 8행,
-        // 시세 정렬 표는 25px + 62px 9행, 좁으면 57px 10행).
-        // 오른쪽으로 12px 넓혀 스크롤바(8px)가 카드 여백에 놓이므로 표 내용은 가려지거나 밀리지 않는다.
-        <div
-          className={`scroll-on-hover -mr-3 pr-1 ${
-            !isScoreMode
-              ? 'max-h-[595px] @2xl:max-h-[583px]'
-              : showPrices
-                ? 'max-h-[613px] @2xl:max-h-[599px]'
-                : 'max-h-[599px]'
-          }`}
-        >
-          {isScoreMode ? (
-            <ScoreRankingTable
-              rows={scoreRows}
-              isLoading={isLoading}
-              emptyMessage={scoreEmptyMessage}
-              showPrices={showPrices}
-              showChange={scoreSort === 'week'}
-              watchlistCodes={watchlistCodes}
-              onToggleWatch={onToggleWatch}
-            />
-          ) : (
-            <table className="w-full text-left">
-              <thead className="sticky top-0 z-10 bg-white">
-                <tr className="border-b border-gray-100 text-xs font-medium text-gray-500">
-                  <th className="w-14 pb-2">순위</th>
-                  <th className="pb-2">종목</th>
-                  {showPrices && <th className="pb-2 text-right">현재가</th>}
-                  {showPrices && <th className="hidden pb-2 text-right @2xl:table-cell">등락률</th>}
-                  <th className="hidden pb-2 text-right @2xl:table-cell">스코어</th>
-                  {showPrices && <th className="pb-2 text-right">거래대금</th>}
-                  <th className="hidden pb-2 pl-4 text-left @2xl:table-cell">산업</th>
-                </tr>
-              </thead>
-              <tbody>
-                {isLoading && (
-                  <tr>
-                    <td colSpan={7} className="py-6 text-center text-sm text-gray-500">
-                      불러오는 중...
-                    </td>
-                  </tr>
-                )}
-                {!isLoading && displayRows.length === 0 && (
-                  <tr>
-                    <td colSpan={7} className="py-6 text-center text-sm text-gray-500">
-                      {effectiveWatchlistOnly && '관심 종목이 없거나, 관심종목 중 지금 데이터가 있는 종목이 없습니다.'}
-                      {!effectiveWatchlistOnly &&
-                        (scope === 'overseas'
-                          ? '미국장이 열려 있지 않거나 아직 데이터가 준비되지 않았습니다.'
-                          : '장이 열려 있지 않거나 아직 데이터가 준비되지 않았습니다.')}
-                    </td>
-                  </tr>
-                )}
-                {displayRows.map((row, index) => (
-                  <RankingRow
-                    key={row.stockCode}
-                    row={row}
-                    index={index}
-                    showPrices={showPrices}
-                    isWatched={watchlistCodes.has(row.stockCode)}
-                    onToggleWatch={onToggleWatch}
-                  />
-                ))}
-              </tbody>
-            </table>
-          )}
-        </div>
+        <table className="w-full text-left">
+          <thead>
+            <tr className={HEAD_ROW}>
+              <th className="w-7">
+                <span className="sr-only">순위</span>
+              </th>
+              <th>종목</th>
+              {showPrices && <th className="text-right">현재가</th>}
+              {showPrices && <th className={`text-right ${WIDE_ONLY}`}>등락률</th>}
+              {showPrices && <th className="text-right">거래대금</th>}
+              <th className={`w-20 text-right ${WIDE_ONLY}`}>종합점수</th>
+              <th className="w-11">
+                <span className="sr-only">관심종목</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {(isLoading || displayRows.length === 0) && (
+              <tr>
+                <td colSpan={7} className="py-10 text-center text-sm text-gray-600">
+                  {isLoading
+                    ? '불러오는 중...'
+                    : effectiveWatchlistOnly
+                      ? '관심 종목이 없거나, 관심종목 중 지금 데이터가 있는 종목이 없습니다.'
+                      : scope === 'overseas'
+                        ? '미국장이 열려 있지 않거나 아직 데이터가 준비되지 않았습니다.'
+                        : '장이 열려 있지 않거나 아직 데이터가 준비되지 않았습니다.'}
+                </td>
+              </tr>
+            )}
+            {displayRows.map((row, index) => (
+              <RankingRow
+                key={row.stockCode}
+                row={row}
+                index={index}
+                showPrices={showPrices}
+                isWatched={watchlistCodes.has(row.stockCode)}
+                onToggleWatch={onToggleWatch}
+                onHighlight={onHighlight}
+              />
+            ))}
+          </tbody>
+        </table>
       )}
-      {!showScoreGate && !isLoading && rowCount > VISIBLE_ROWS && (
-        <p className="mt-2 text-center text-xs text-gray-500">{rowCount}종목 · 표를 스크롤하면 더 보여요</p>
+      {!showScoreGate && !isLoading && rowCount >= MAX_ROWS && (
+        <p className="mt-3 text-center text-[13px] text-gray-600">상위 {MAX_ROWS}종목까지 보여드립니다.</p>
       )}
     </section>
   )
