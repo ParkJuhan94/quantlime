@@ -1,6 +1,9 @@
 import { apiClient } from './client'
 import type {
   AdminChannel,
+  AdminCommunityStatus,
+  AdminContentStatus,
+  AdminScoreStatus,
   BatchExecution,
   AdminFeedComment,
   AdminFeedPost,
@@ -28,6 +31,23 @@ export async function sendTestNotification(request: AdminNotificationRequest): P
 // 모든 사용자에게 발송(인앱 알림 저장 + 푸시)
 export async function broadcastNotification(request: AdminNotificationRequest): Promise<void> {
   await apiClient.post('/api/admin/notifications/broadcast', request)
+}
+
+// ---- 운영 상태 첫 화면. 한 영역이 느리거나 실패해도 나머지는 보이도록 나눠서 부른다 ----
+
+export async function fetchAdminScoreStatus(): Promise<AdminScoreStatus> {
+  const { data } = await apiClient.get<AdminScoreStatus>('/api/admin/status/scores')
+  return data
+}
+
+export async function fetchAdminContentStatus(): Promise<AdminContentStatus> {
+  const { data } = await apiClient.get<AdminContentStatus>('/api/admin/status/contents')
+  return data
+}
+
+export async function fetchAdminCommunityStatus(): Promise<AdminCommunityStatus> {
+  const { data } = await apiClient.get<AdminCommunityStatus>('/api/admin/status/community')
+  return data
 }
 
 // ---- 피드 신고 관리(숨김 처리된 글·댓글) ----

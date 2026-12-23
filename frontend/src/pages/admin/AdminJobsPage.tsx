@@ -43,6 +43,7 @@ import {
   type AdminJob,
   type AdminJobId,
 } from '../../utils/adminJobs'
+import { STATUS_EXECUTION_LIMIT } from '../../utils/adminOverview'
 
 const PANELS: Record<AdminJobId, ComponentType<JobPanelProps>> = {
   'stock-domestic': DomesticStockPanel,
@@ -68,15 +69,13 @@ const PANELS: Record<AdminJobId, ComponentType<JobPanelProps>> = {
   'backtest-cross': BacktestCrossPanel,
 }
 
-// 서버가 한 번에 주는 최대치. 매일 도는 배치가 있어 적게 받으면 가끔 돌리는 작업의 기록이 밀려난다
-const EXECUTION_LIMIT = 50
 const PANEL_RUN_COUNT = 3
 
 export function AdminJobsPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   // 표와 패널을 나란히 놓을 폭이 안 되면 표만 보이다가, 작업을 고르면 패널로 바뀐다
   const isWide = useMediaQuery('(min-width: 1280px)')
-  const { data: executions, isError } = useBatchExecutions(EXECUTION_LIMIT)
+  const { data: executions, isError } = useBatchExecutions(STATUS_EXECUTION_LIMIT)
 
   const requested = ADMIN_JOBS.find((job) => job.id === searchParams.get('job'))
   const tab = requested?.tab ?? ADMIN_JOB_TABS.find((item) => item.value === searchParams.get('tab'))?.value ?? 'data'

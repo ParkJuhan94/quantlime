@@ -1,11 +1,15 @@
 import { Link, NavLink } from 'react-router-dom'
+import { useAdminCommunityStatus, useAdminContentStatus } from '../../hooks/queries/useAdminStatus'
+import { useBatchExecutions } from '../../hooks/queries/useBatchExecutions'
 import { useTheme } from '../../hooks/useTheme'
+import { menuBadges, STATUS_EXECUTION_LIMIT } from '../../utils/adminOverview'
 
 // 관리 기능이 늘어나면 그룹과 항목만 추가한다.
 const ADMIN_MENU_GROUPS = [
   {
     title: '운영',
     menus: [
+      { to: '/admin', label: '운영 상태' },
       { to: '/admin/jobs', label: '작업 실행' },
       { to: '/admin/batch', label: '실행 이력' },
     ],
@@ -38,7 +42,7 @@ const THEMES = [
 
 // 선택된 메뉴는 글자색이 아니라 배경색으로 표시한다(frontend/CLAUDE.md 디자인 규칙).
 function menuClass({ isActive }: { isActive: boolean }) {
-  return `rounded-lg px-3 py-2 text-sm font-semibold transition ${
+  return `flex items-center justify-between gap-2 rounded-lg px-3 py-2 text-sm font-semibold transition ${
     isActive ? 'bg-gray-100 text-gray-900' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'
   }`
 }
@@ -46,6 +50,12 @@ function menuClass({ isActive }: { isActive: boolean }) {
 // 메뉴 목록과 그 아래 화면 모드·돌아가기. 넓은 화면의 고정 메뉴와 좁은 화면의 서랍이 함께 쓴다.
 export function AdminSideNav({ onNavigate }: { onNavigate?: () => void }) {
   const { theme, toggleTheme } = useTheme()
+  // 못 불러온 영역은 배지를 비운다 - 0건이라는 뜻이 아니며, 실패 안내는 운영 상태 화면이 맡는다
+  const badges = menuBadges({
+    executions: useBatchExecutions(STATUS_EXECUTION_LIMIT).data,
+    contents: useAdminContentStatus().data,
+    community: useAdminCommunityStatus().data,
+  })
 
   return (
     <>
@@ -54,8 +64,14 @@ export function AdminSideNav({ onNavigate }: { onNavigate?: () => void }) {
           <div key={group.title} className="flex flex-col gap-0.5">
             <span className="px-3 pb-1 text-xs font-semibold text-gray-500">{group.title}</span>
             {group.menus.map((menu) => (
-              <NavLink key={menu.to} to={menu.to} onClick={onNavigate} className={menuClass}>
+              <NavLink key={menu.to} to={menu.to} end={menu.to === '/admin'} onClick={onNavigate} className={menuClass}>
                 {menu.label}
+                {(badges[menu.to] ?? 0) > 0 && (
+                  <span className="rounded-md bg-red-100 px-1.5 text-xs tabular-nums text-red-700">
+                    {badges[menu.to]}
+                    <span className="sr-only">건 확인 필요</span>
+                  </span>
+                )}
               </NavLink>
             ))}
           </div>

@@ -158,3 +158,44 @@ export interface AdminRefundResult {
   fullRefund: boolean
   subscriptionEnded: boolean
 }
+
+// ---- 운영 상태(2026-12-23) - 날짜와 시각은 모두 시간대 없는 한국 시간 문자열이다 ----
+
+export interface AdminScoreGroup {
+  group: 'DOMESTIC' | 'OVERSEAS'
+  latestDate: string | null
+  // null이면 장 달력을 못 받아 지연 여부를 알 수 없다
+  expectedDate: string | null
+  overdue: boolean
+  normalizedStocks: number
+  markets: { market: string; scoredStocks: number; targetStocks: number }[]
+}
+
+export interface AdminScoreStatus {
+  groups: AdminScoreGroup[]
+  flowLatestTradeDate: string | null
+}
+
+export interface AdminContentStatus {
+  video: {
+    waitingTranscript: number
+    overdueTranscript: number
+    waitingSummary: number
+    failed: number
+    lastCollectedAt: string | null
+  }
+  telegram: {
+    enabledChannels: number
+    digestedChannels: number
+    lastDigestAt: string | null
+    lastCollectedAt: string | null
+  }
+  gemini: { used: number; budget: number }
+}
+
+export interface AdminCommunityStatus {
+  hiddenPosts: number
+  hiddenComments: number
+  unresolvedRefunds: number
+  lastRankingNotifiedAt: string | null
+}
