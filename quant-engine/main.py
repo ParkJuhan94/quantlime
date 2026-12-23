@@ -16,7 +16,7 @@ import os
 import pandas as pd
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException
-from google.genai.errors import ClientError
+from google.genai.errors import ClientError, ServerError
 from prometheus_fastapi_instrumentator import Instrumentator
 from youtube_transcript_api import RequestBlocked
 
@@ -349,7 +349,9 @@ def summarize(request: SummarizeRequest) -> SummarizeResponse:
     다만 Gemini 무료 티어 분당 요청 한도(429 RESOURCE_EXHAUSTED)는 예외적으로
     구분해서 429로 응답한다 - 그 외 예외와 뭉뚱그려 500으로 내려가면 Spring
     쪽(PythonEngineClient)이 재시도해도 되는 일시적 상황인지 구분할 수 없어
-    매번 즉시 실패 처리된다(2026-08-09, 신규 채널 백로그 재처리 중 실제 발견)."""
+    매번 즉시 실패 처리된다(2026-08-09, 신규 채널 백로그 재처리 중 실제 발견).
+    Gemini 과부하(503 UNAVAILABLE)도 같은 이유로 503으로 구분한다 - 영상 탓이 아닌데
+    실패로 세면 몇 분 이어진 과부하만으로 재시도 대상에서 빠진다(2026-12-23 운영 2건)."""
     try:
         result = generate_summary(
             request.video_title, request.channel_name, request.transcript_content, request.source_kind
@@ -357,6 +359,10 @@ def summarize(request: SummarizeRequest) -> SummarizeResponse:
     except ClientError as e:
         if e.code == 429:
             raise HTTPException(status_code=429, detail="Gemini API rate limit exceeded") from e
+        raise
+    except ServerError as e:
+        if e.code == 503:
+            raise HTTPException(status_code=503, detail="Gemini model is overloaded") from e
         raise
     return SummarizeResponse(
         summary=result.summary,

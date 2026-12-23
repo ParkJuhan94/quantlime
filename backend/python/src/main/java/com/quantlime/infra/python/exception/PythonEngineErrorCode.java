@@ -17,7 +17,8 @@ public enum PythonEngineErrorCode implements ErrorCode {
     SUMMARY_DAILY_QUOTA_EXCEEDED("Gemini 무료 티어 일일 예산을 소진해 quant-engine 호출을 생략했습니다.", "PYE_006"),
     CROSS_SECTION_NORMALIZATION_FAILED("퀀트 엔진 횡단면 백분위 정규화에 실패했습니다.", "PYE_007"),
     FLOW_SCORE_CALCULATION_FAILED("퀀트 엔진 수급 점수 계산에 실패했습니다.", "PYE_008"),
-    TRANSCRIPT_BLOCKED("유튜브가 이 IP의 자막 요청을 차단했습니다.", "PYE_009");
+    TRANSCRIPT_BLOCKED("유튜브가 이 IP의 자막 요청을 차단했습니다.", "PYE_009"),
+    SUMMARY_MODEL_OVERLOADED("Gemini 서버 과부하로 AI 요약을 생성하지 못했습니다.", "PYE_010");
 
     private final String message;
     private final String code;

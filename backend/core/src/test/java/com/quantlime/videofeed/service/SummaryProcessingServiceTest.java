@@ -23,14 +23,23 @@ import com.quantlime.videofeed.implement.SummaryAppender;
 import com.quantlime.videofeed.implement.SummaryGenerator;
 import com.quantlime.videofeed.implement.TranscriptReader;
 import com.quantlime.videofeed.implement.VideoReader;
+import io.github.resilience4j.bulkhead.Bulkhead;
+import io.github.resilience4j.bulkhead.BulkheadFullException;
+import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
+import io.github.resilience4j.circuitbreaker.CircuitBreaker;
+import io.github.resilience4j.ratelimiter.RateLimiter;
+import io.github.resilience4j.ratelimiter.RequestNotPermitted;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -106,6 +115,30 @@ class SummaryProcessingServiceTest {
         assertThatThrownBy(() -> summaryProcessingService.processVideo(1L))
             .isInstanceOf(ExternalApiException.class);
         verify(summaryAppender).markSummarizeFailed(eq(1L), any());
+    }
+
+    static Stream<RuntimeException> transientFailures() {
+        return Stream.of(
+            new ExternalApiException(PythonEngineErrorCode.SUMMARY_MODEL_OVERLOADED),
+            new ExternalApiException(PythonEngineErrorCode.SUMMARY_RATE_LIMIT_EXCEEDED),
+            CallNotPermittedException.createCallNotPermittedException(CircuitBreaker.ofDefaults("test")),
+            RequestNotPermitted.createRequestNotPermitted(RateLimiter.ofDefaults("test")),
+            BulkheadFullException.createBulkheadFullException(Bulkhead.ofDefaults("test")));
+    }
+
+    @ParameterizedTest
+    @MethodSource("transientFailures")
+    @DisplayName("[일시 오류는 다시 던져 재시도는 받되 실패로 세지 않는다]")
+    void processVideo_transientFailure_rethrowsWithoutCounting(RuntimeException failure) {
+        // given
+        Video video = videoOf(1L, "제목1");
+        given(videoReader.findByIdWithChannel(1L)).willReturn(Optional.of(video));
+        given(transcriptReader.findByVideo(video)).willReturn(Optional.of(transcriptOf(video, "자막 내용")));
+        given(pythonEngineClient.summarize(any())).willThrow(failure);
+
+        // when / then
+        assertThatThrownBy(() -> summaryProcessingService.processVideo(1L)).isSameAs(failure);
+        verifyNoInteractions(summaryAppender);
     }
 
     @Test
