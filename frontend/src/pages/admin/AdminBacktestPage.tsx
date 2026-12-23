@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { prepareBacktestDataset, runBacktest, runCrossSectionalBacktest, runUniverseBacktest } from '../../api/admin'
 import { Link } from 'react-router-dom'
+import { AdminPageHeader } from '../../components/admin/AdminPageHeader'
 import { AdminActionCard } from '../../components/admin/AdminActionCard'
 import { BatchStartedResult } from '../../components/admin/BatchStartedResult'
 import type { BacktestMarket } from '../../types/admin'
@@ -38,16 +39,13 @@ export function AdminBacktestPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div>
-        <h2 className="text-base font-bold text-gray-900">백테스트</h2>
-        <p className="text-sm text-gray-500">
-          무거운 연산이라 시작하면 바로 응답하고 서버에서 계속 진행해요. 진행 상황과 실패했을 때 이어서 실행은{' '}
-          <Link to="/admin/batch" className="font-semibold text-gray-700 hover:underline">
-            배치 실행
-          </Link>{' '}
-          화면에서 확인하세요. 2번(종목 백테스트)만 끝날 때까지 기다려요.
-        </p>
-      </div>
+      <AdminPageHeader title="백테스트">
+        무거운 연산이라 시작하면 바로 응답하고 서버에서 계속 진행해요. 진행 상황과 실패했을 때 이어서 실행은{' '}
+        <Link to="/admin/batch" className="font-semibold text-gray-700 hover:underline">
+          배치 실행
+        </Link>{' '}
+        화면에서 확인하세요. 2번(종목 백테스트)만 끝날 때까지 기다려요.
+      </AdminPageHeader>
 
       <AdminActionCard
         title="1. 백테스트용 데이터 준비"

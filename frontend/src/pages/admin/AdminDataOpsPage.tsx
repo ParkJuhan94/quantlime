@@ -11,6 +11,7 @@ import {
   syncDomesticStockMaster,
   syncOverseasStockMaster,
 } from '../../api/admin'
+import { AdminPageHeader } from '../../components/admin/AdminPageHeader'
 import { AdminActionCard } from '../../components/admin/AdminActionCard'
 import { BatchStartedResult } from '../../components/admin/BatchStartedResult'
 import type { PriceRepairMarket } from '../../types/admin'
@@ -51,14 +52,11 @@ export function AdminDataOpsPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div>
-        <h2 className="text-base font-bold text-gray-900">데이터 복구</h2>
-        <p className="text-sm text-gray-500">
-          시세와 스코어가 어긋났을 때 운영에서 직접 바로잡는 도구예요. 배치로 도는 작업은 화면을 닫아도 계속되고 진행은
-          배치 실행 이력에서 봅니다. 그 밖의 오래 걸리는 작업은 응답이 끊겨도 서버에서는 계속 진행되니 서버 로그로
-          확인하세요.
-        </p>
-      </div>
+      <AdminPageHeader title="데이터 복구">
+        시세와 스코어가 어긋났을 때 운영에서 직접 바로잡는 도구예요. 배치로 도는 작업은 화면을 닫아도 계속되고 진행은
+        배치 실행 이력에서 봅니다. 그 밖의 오래 걸리는 작업은 응답이 끊겨도 서버에서는 계속 진행되니 서버 로그로
+        확인하세요.
+      </AdminPageHeader>
 
       <AdminActionCard
         title="1. 국내 종목 마스터 동기화"

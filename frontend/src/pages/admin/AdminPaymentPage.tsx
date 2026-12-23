@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { fetchUserPayments, refundPayment } from '../../api/admin'
+import { AdminPageHeader } from '../../components/admin/AdminPageHeader'
 import { AdminActionCard } from '../../components/admin/AdminActionCard'
 import { Toast } from '../../components/common/Toast'
 import { queryKeys } from '../../hooks/queryKeys'
@@ -55,14 +56,11 @@ export function AdminPaymentPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div>
-        <h2 className="text-base font-bold text-gray-900">결제·환불</h2>
-        <p className="text-sm text-gray-500">
-          가입 이메일로 사용자를 찾아 이용 중인 구독의 현재 주기 결제를 환불합니다. 결제당 한 번만 환불할 수 있고, 금액
-          기본값은 오늘 기준 일할액(남은 일수 비례, 오늘은 쓴 날로 계산, 원 단위 내림)이에요. 일할액 이상을 환불하면
-          구독이 바로 끝나고, 그보다 적게(장애 보상 등) 환불하면 구독은 유지돼요.
-        </p>
-      </div>
+      <AdminPageHeader title="결제·환불">
+        가입 이메일로 사용자를 찾아 이용 중인 구독의 현재 주기 결제를 환불합니다. 결제당 한 번만 환불할 수 있고, 금액
+        기본값은 오늘 기준 일할액(남은 일수 비례, 오늘은 쓴 날로 계산, 원 단위 내림)이에요. 일할액 이상을 환불하면
+        구독이 바로 끝나고, 그보다 적게(장애 보상 등) 환불하면 구독은 유지돼요.
+      </AdminPageHeader>
 
       <form onSubmit={handleSearch} className="flex gap-2 rounded-2xl border border-gray-100 bg-white p-5">
         <input

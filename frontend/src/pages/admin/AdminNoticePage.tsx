@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { AdminPageHeader } from '../../components/admin/AdminPageHeader'
 import { ConfirmDialog } from '../../components/common/ConfirmDialog'
 import { Toast } from '../../components/common/Toast'
 import {
@@ -110,13 +111,13 @@ export function AdminNoticePage() {
 
   return (
     <div className="flex flex-col gap-4">
+      <AdminPageHeader title="공지 관리">
+        공지는 로그인 없이도 볼 수 있어요. 본문은 일반 텍스트이고 줄바꿈이 그대로 보여요.
+      </AdminPageHeader>
       <section className="rounded-2xl border border-gray-100 bg-white p-5">
-        <h2 className="mb-1 text-base font-bold text-gray-900">
+        <h2 className="mb-4 text-base font-bold text-gray-900">
           {editing ? `공지 수정 #${editingId}` : '새 공지 작성'}
         </h2>
-        <p className="mb-4 text-sm text-gray-500">
-          공지는 로그인 없이도 볼 수 있어요. 본문은 일반 텍스트이고 줄바꿈이 그대로 보여요.
-        </p>
 
         <label className="mb-3 block text-sm font-semibold text-gray-700" htmlFor="admin-notice-title">
           제목

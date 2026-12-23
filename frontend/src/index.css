@@ -20,6 +20,7 @@
      어두워야 해서 gray-100과 따로 둔다(gray-100은 카드 안 선택/호버 배경으로도
      쓰이기 때문). */
   --color-page: #f2f4f7;
+  --color-admin-nav: #ffffff;
   /* 테마가 바뀌어도 변하지 않는 색 - 브랜드/이미지/색 배경 위 글자처럼 배경이
      테마와 무관할 때 쓴다. text-white/text-gray-900는 다크에서 값이 뒤집힌다. */
   --color-fixed-white: #ffffff;
@@ -64,6 +65,7 @@
   color-scheme: dark;
 
   --color-page: #1e2030;
+  --color-admin-nav: #181926;
   --color-white: #24273a;
 
   --color-primary: var(--color-brand-lime);

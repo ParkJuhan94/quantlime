@@ -6,6 +6,7 @@ import {
   republishSummarize,
   republishTranscribe,
 } from '../../api/admin'
+import { AdminPageHeader } from '../../components/admin/AdminPageHeader'
 import { AdminActionCard } from '../../components/admin/AdminActionCard'
 import { AdminChannelList } from '../../components/admin/AdminChannelList'
 import { CollectResultTable } from '../../components/admin/CollectResultTable'
@@ -52,12 +53,9 @@ export function AdminVideoFeedPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div>
-        <h2 className="text-base font-bold text-gray-900">영상 수집</h2>
-        <p className="text-sm text-gray-500">
-          유튜브 채널의 새 영상을 모아 자막과 AI 요약까지 처리하는 파이프라인을 수동으로 돌립니다.
-        </p>
-      </div>
+      <AdminPageHeader title="영상 수집">
+        유튜브 채널의 새 영상을 모아 자막과 AI 요약까지 처리하는 파이프라인을 수동으로 돌립니다.
+      </AdminPageHeader>
 
       <AdminChannelList
         title="채널"
