@@ -60,14 +60,14 @@ export function VideoBacklogList() {
   return (
     <section className="rounded-2xl border border-gray-100 bg-white p-5">
       <h2 className="mb-1 text-sm font-bold text-gray-900">밀린 영상</h2>
-      {isLoading && <p className="py-6 text-center text-sm text-gray-400">불러오는 중…</p>}
+      {isLoading && <p className="py-6 text-center text-sm text-gray-500">불러오는 중…</p>}
       {isError && (
         <p role="alert" className="py-6 text-center text-sm text-red-600">
           밀린 영상을 불러오지 못했어요.
         </p>
       )}
       {!isError && videos?.length === 0 && (
-        <p className="py-6 text-center text-sm text-gray-400">밀린 영상이 없어요.</p>
+        <p className="py-6 text-center text-sm text-gray-500">밀린 영상이 없어요.</p>
       )}
       {!isError && videos && videos.length > 0 && (
         <ul className="divide-y divide-gray-100">

@@ -1,32 +1,39 @@
-import { useEffect, useRef, useState } from 'react'
-import { Outlet, useLocation } from 'react-router-dom'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Link, Outlet, useLocation, useNavigationType } from 'react-router-dom'
 import { AdminSideNav } from '../../components/admin/AdminSideNav'
 import { ErrorBoundary } from '../../components/common/ErrorBoundary'
 import { NotificationBell } from '../../components/layout/NotificationBell'
 import { useMediaQuery } from '../../hooks/useMediaQuery'
 import { useFcmRegistration } from '../../notification/useFcmRegistration'
 
+// 서비스로 돌아가는 길은 이 로고 하나다(따로 버튼을 두지 않는다)
 function AdminLogo() {
   return (
-    <div className="flex items-center gap-2">
+    <Link to="/" title="서비스로 돌아가기" aria-label="퀀트라임 서비스로 돌아가기" className="flex items-center gap-2">
       <img src="/favicon.svg" alt="" className="h-6 w-6" />
       <span className="flex items-baseline gap-1.5 whitespace-nowrap">
         <span className="font-logo text-base font-bold tracking-tight text-gray-900">퀀트라임</span>
         <span className="text-xs font-semibold text-gray-500">관리자</span>
       </span>
-    </div>
+    </Link>
   )
 }
 
 // 관리자 전용 틀 - 서비스 헤더 없이 왼쪽 메뉴와 본문만 둔다. 좁은 화면에서는 위쪽 버튼으로 메뉴를 연다.
 export function AdminLayout() {
   const { pathname } = useLocation()
+  const navigationType = useNavigationType()
   const isDesktop = useMediaQuery('(min-width: 1024px)')
   const [menuOpen, setMenuOpen] = useState(false)
   const menuButtonRef = useRef<HTMLButtonElement>(null)
 
   // 서비스에서는 AppHeader가 하는 푸시 등록 - 관리자 화면에는 그 헤더가 없어 여기서 한다.
   useFcmRegistration()
+
+  // 메뉴로 화면을 옮기면 맨 위에서 시작한다. 뒤로 가기는 브라우저가 되돌린 위치를 그대로 둔다
+  useLayoutEffect(() => {
+    if (navigationType !== 'POP') window.scrollTo(0, 0)
+  }, [pathname, navigationType])
 
   function closeMenu() {
     setMenuOpen(false)

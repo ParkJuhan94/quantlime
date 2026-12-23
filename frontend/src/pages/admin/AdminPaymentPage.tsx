@@ -57,9 +57,7 @@ export function AdminPaymentPage() {
   return (
     <div className="flex flex-col gap-4">
       <AdminPageHeader title="결제·환불">
-        가입 이메일로 사용자를 찾아 이용 중인 구독의 현재 주기 결제를 환불합니다. 결제당 한 번만 환불할 수 있고, 금액
-        기본값은 오늘 기준 일할액(남은 일수 비례, 오늘은 쓴 날로 계산, 원 단위 내림)이에요. 일할액 이상을 환불하면
-        구독이 바로 끝나고, 그보다 적게(장애 보상 등) 환불하면 구독은 유지돼요.
+        가입 이메일로 찾아 이용 중인 구독의 이번 결제를 환불해요. 결제당 한 번만 환불할 수 있어요.
       </AdminPageHeader>
 
       <form onSubmit={handleSearch} className="flex gap-2 rounded-2xl border border-gray-100 bg-white p-5">
@@ -141,7 +139,7 @@ function UserPayments({
           onRefunded={onRefunded}
         />
       ) : (
-        <p className="text-xs text-gray-400">지금 환불할 수 있는 결제가 없어요(구독이 끝났거나 이미 환불됐어요).</p>
+        <p className="text-xs text-gray-500">지금 환불할 수 있는 결제가 없어요(구독이 끝났거나 이미 환불됐어요).</p>
       )}
     </section>
   )
@@ -157,7 +155,7 @@ function PaymentRow({ payment }: { payment: AdminPayment }) {
         </span>
         <span className="font-medium text-gray-900">{won(payment.amount)}</span>
       </div>
-      <p className="text-xs text-gray-400">
+      <p className="text-xs text-gray-500">
         주문 {payment.orderId}
         {payment.failReason && ` · 실패 사유: ${payment.failReason}`}
       </p>
@@ -198,7 +196,7 @@ function RefundForm({
       description={
         pending
           ? '지난 환불 요청의 결과를 받지 못했어요. 같은 금액·사유로 다시 보내면 토스가 처음 결과를 돌려줘 이중 환불 없이 확정돼요.'
-          : `결제 ${won(refundable.paidAmount)} · 오늘 기준 일할액 ${won(refundable.proratedAmount)}. 일할액 이상이면 구독이 즉시 종료돼요.`
+          : `결제 ${won(refundable.paidAmount)} · 오늘 기준 일할액 ${won(refundable.proratedAmount)}(남은 일수 비례, 오늘은 쓴 날로 계산). 일할액 이상이면 구독이 즉시 종료되고, 적으면 유지돼요.`
       }
       buttonLabel="환불"
       tone="danger"

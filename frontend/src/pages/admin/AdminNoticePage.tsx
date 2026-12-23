@@ -142,7 +142,7 @@ export function AdminNoticePage() {
             placeholder="10월 21일 02:00~03:00 점검이 예정되어 있어요."
             className={`mt-1 resize-y ${INPUT_CLASS}`}
           />
-          <span className="mt-1 block text-right text-xs font-normal text-gray-400">
+          <span className="mt-1 block text-right text-xs font-normal text-gray-500">
             {content.length}/{NOTICE_LIMITS.content}
           </span>
         </label>
@@ -193,14 +193,14 @@ export function AdminNoticePage() {
 
       <section className="rounded-2xl border border-gray-100 bg-white p-5">
         <h2 className="mb-2 text-base font-bold text-gray-900">등록된 공지</h2>
-        {query.isLoading && <p className="py-8 text-center text-sm text-gray-400">불러오는 중…</p>}
+        {query.isLoading && <p className="py-8 text-center text-sm text-gray-500">불러오는 중…</p>}
         {query.isError && (
           <p role="alert" className="py-8 text-center text-sm text-red-600">
             목록을 불러오지 못했어요. 새로고침해 주세요.
           </p>
         )}
         {!query.isLoading && !query.isError && notices.length === 0 && (
-          <p className="py-8 text-center text-sm text-gray-400">등록된 공지가 없어요.</p>
+          <p className="py-8 text-center text-sm text-gray-500">등록된 공지가 없어요.</p>
         )}
         {notices.length > 0 && (
           <ul className="divide-y divide-gray-100">
@@ -208,7 +208,7 @@ export function AdminNoticePage() {
               <li key={notice.id} className="py-3">
                 <div className="flex items-baseline justify-between gap-3">
                   <span className="break-words text-sm font-semibold text-gray-900">{notice.title}</span>
-                  <time dateTime={notice.createdAt} className="shrink-0 text-xs text-gray-400">
+                  <time dateTime={notice.createdAt} className="shrink-0 text-xs text-gray-500">
                     {formatNoticeDate(notice.createdAt)}
                   </time>
                 </div>

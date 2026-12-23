@@ -19,7 +19,7 @@ export function AdminTelegramFeedPage() {
           </Link>
         }
       >
-        텔레그램 채널 글을 모아 채널과 날짜 단위로 AI 다이제스트를 만듭니다.
+        텔레그램 채널 글을 모아 채널과 날짜 단위로 AI 다이제스트를 만들어요.
       </AdminPageHeader>
 
       <AdminChannelList
