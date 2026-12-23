@@ -181,27 +181,6 @@ button:not(:disabled):hover,
     shimmer-sweep 1.6s ease-out 1;
 }
 
-/* 스코어 카드의 현재 상태(사분면) 박스가 "살아있다"는 느낌을 주는 은은한 글로우
-   펄스 - 색상은 상태별 톤에 맞춰
-   사용처에서 --glow-color CSS 변수로 주입한다. */
-@keyframes glow-pulse {
-  0%,
-  100% {
-    box-shadow: 0 0 0px 0px var(--glow-color, transparent);
-    transform: scale(1);
-  }
-  50% {
-    box-shadow:
-      0 0 20px 5px var(--glow-color, transparent),
-      0 0 6px 1px var(--glow-color, transparent);
-    transform: scale(1.035);
-  }
-}
-
-.animate-glow-pulse {
-  animation: glow-pulse 2.8s ease-in-out infinite;
-}
-
 /* 피드 글쓰기에서 주제를 안 고르고 "남기기"를 누르면 주제 선택 버튼을
    짧게 좌우로 흔들어 "여기부터 골라주세요"를 유도한다(2026-07-16). */
 @keyframes shake-x {

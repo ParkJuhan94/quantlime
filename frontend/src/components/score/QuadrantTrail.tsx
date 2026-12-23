@@ -25,7 +25,7 @@ export function QuadrantTrail({ trail }: { trail: TrailPoint[] }) {
       >
         <div className="absolute inset-0 grid grid-cols-2 grid-rows-2 gap-px bg-white">
           {AREAS.map(({ quadrant, className }) => (
-            <span key={quadrant} className={`flex p-2 text-[11px] font-medium text-gray-500 ${className}`}>
+            <span key={quadrant} className={`flex p-2 text-[11px] font-medium text-gray-600 ${className}`}>
               {quadrant}
             </span>
           ))}
@@ -68,7 +68,7 @@ export function QuadrantTrail({ trail }: { trail: TrailPoint[] }) {
           })}
         </div>
       </div>
-      <div className="mt-1 flex justify-between text-[11px] text-gray-400">
+      <div className="mt-1 flex justify-between text-[11px] text-gray-500">
         <span>← 하락추세</span>
         <span>상승추세 →</span>
       </div>

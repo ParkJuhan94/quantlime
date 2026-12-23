@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useAuth } from '../../auth/useAuth'
 import { useScoreMapQuery } from '../../hooks/queries/useDashboardScores'
 import { useIsPremium } from '../../hooks/queries/useSubscription'
-import { QUADRANT_DOT_STYLES } from '../../utils/quadrantStyle'
+import { QUADRANT_DOT_STYLES, QUADRANT_GUIDES } from '../../utils/quadrantStyle'
 import { formatScoreDate } from '../../utils/scoreFormat'
 import { formatCountChange, signalMapTitle } from '../../utils/signalMap'
 import type { Scope } from './RankingTable'
@@ -10,13 +10,6 @@ import { SignalMapPlot } from './SignalMapPlot'
 
 // Tailwind @2xl 컨테이너 폭(42rem). 카드 안쪽 폭이 이보다 좁으면 구역 정보를 지도 안에 적는다.
 const WIDE_CARD_WIDTH = 672
-
-const QUADRANT_DESCRIPTIONS: Record<string, string> = {
-  '상승추세 눌림목': '오르는 흐름 속에서 잠시 눌린 상태',
-  '추세 연장·과열': '흐름은 강하지만 단기로 많이 오른 상태',
-  '낙폭과대·위험': '많이 떨어졌고 흐름도 약한 상태',
-  '하락추세 반등실패': '흐름이 약한데 반등도 힘이 빠진 상태',
-}
 
 interface SignalMapCardProps {
   scope: Scope
@@ -108,7 +101,7 @@ export function SignalMapCard({ scope, selectedQuadrant, onSelectQuadrant, watch
                   {change != null && ` ${formatCountChange(change)}`}
                 </span>
               </span>
-              <span className="mt-0.5 break-keep text-xs text-gray-500">{QUADRANT_DESCRIPTIONS[quadrant]}</span>
+              <span className="mt-0.5 break-keep text-xs text-gray-500">{QUADRANT_GUIDES[quadrant]}</span>
             </button>
           ))}
         </div>

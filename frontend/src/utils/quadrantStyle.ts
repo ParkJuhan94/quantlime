@@ -48,3 +48,11 @@ export function quadrantOf(trendScore: number | null, meanReversionScore: number
   if (trendScore > 50) return meanReversionScore > 50 ? '상승추세 눌림목' : '추세 연장·과열'
   return meanReversionScore > 50 ? '낙폭과대·위험' : '하락추세 반등실패'
 }
+
+// 상태를 풀어 쓴 설명. 홈 지도와 종목 상세가 같은 문구를 쓴다. 매매 의견으로 읽히는 표현은 넣지 않는다.
+export const QUADRANT_GUIDES: Record<string, string> = {
+  '상승추세 눌림목': '오르는 흐름 속에서 평소보다 눌린 상태',
+  '추세 연장·과열': '오르는 흐름이 이어져 단기로 과열된 상태',
+  '낙폭과대·위험': '내리는 흐름 속에서 많이 떨어진 상태',
+  '하락추세 반등실패': '내리는 흐름인데 단기로는 눌리지 않은 상태',
+}

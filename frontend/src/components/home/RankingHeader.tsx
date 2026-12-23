@@ -37,7 +37,7 @@ export function RankingHeader({ scope, onScopeChange }: { scope: Scope; onScopeC
             onClick={() => onScopeChange(option.key)}
             aria-pressed={scope === option.key}
             className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-              scope === option.key ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500'
+              scope === option.key ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-600'
             }`}
           >
             {option.label}

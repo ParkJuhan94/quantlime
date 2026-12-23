@@ -1,4 +1,4 @@
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { useFlashOnChange } from '../../hooks/useFlashOnChange'
 import { changeRateColorClass, formatChangeRate, formatPrice, formatTradingAmount } from '../../utils/priceFormat'
 import { quadrantOf } from '../../utils/quadrantStyle'
@@ -67,7 +67,7 @@ function ScoreBar({ value }: { value: number | null }) {
 function TableHead({ showPrices, showChange }: ColumnOptions) {
   return (
     <thead className="sticky top-0 z-10 bg-white">
-      <tr className="whitespace-nowrap border-b border-gray-100 text-xs font-medium text-gray-400">
+      <tr className="whitespace-nowrap border-b border-gray-100 text-xs font-medium text-gray-500">
         <th className="w-10 pb-2 @2xl:w-16">
           <span className="hidden @2xl:inline">순위</span>
         </th>
@@ -154,14 +154,16 @@ function Row({
           </span>
           <div>
             <p className="text-sm font-semibold text-gray-900">
-              {row.stockName}
+              <Link to={`/stocks/${row.stockCode}`} onClick={(event) => event.stopPropagation()}>
+                {row.stockName}
+              </Link>
               {row.shortHistoryDays != null && (
                 <span className="ml-1.5 inline-block whitespace-nowrap rounded bg-gray-100 px-1.5 text-[11px] font-medium leading-[18px] text-gray-600">
                   이력 짧음 · {row.shortHistoryDays}일
                 </span>
               )}
             </p>
-            <p className="hidden text-xs text-gray-400 @2xl:block">{row.stockCode}</p>
+            <p className="hidden text-xs text-gray-500 @2xl:block">{row.stockCode}</p>
             {quadrant && (
               <p className="text-xs tabular-nums text-gray-500 @2xl:hidden">
                 {quadrant} · {Math.round(row.trendScore ?? 0)} / {Math.round(row.meanReversionScore ?? 0)}
@@ -252,7 +254,7 @@ export function ScoreRankingTable({
         {(isLoading || rows.length === 0) && (
           <tr>
             {/* 좁은 화면에서 숨는 열이 있어 colSpan은 넉넉히 잡는다(남는 값은 무시된다). */}
-            <td colSpan={11} className="py-6 text-center text-sm text-gray-400">
+            <td colSpan={11} className="py-6 text-center text-sm text-gray-500">
               {isLoading ? '불러오는 중...' : emptyMessage}
             </td>
           </tr>
