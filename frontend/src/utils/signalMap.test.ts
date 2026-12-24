@@ -141,8 +141,8 @@ describe('signalMapTitle', () => {
 
 describe('formatCountChange', () => {
   it('부호 대신 말로 적고, 비교할 수 없으면 null이다', () => {
-    expect(formatCountChange(1200)).toBe('1,200 많음')
-    expect(formatCountChange(-83)).toBe('83 적음')
+    expect(formatCountChange(1200)).toBe('1,200종목 증가')
+    expect(formatCountChange(-83)).toBe('83종목 감소')
     expect(formatCountChange(0)).toBe('변화 없음')
     expect(formatCountChange(null)).toBeNull()
   })
