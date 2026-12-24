@@ -420,6 +420,11 @@ upload:
   max-size-bytes: ${UPLOAD_MAX_SIZE_BYTES:5242880}
   public-base-url: ${UPLOAD_PUBLIC_BASE_URL:http://localhost:8080}
 
+# 전문가 의견 파일을 읽는 버킷(백업과 같은 버킷의 expert-opinions/). 비어 있으면 가져오지 않는다(로컬 기본값).
+s3:
+  bucket: ${BACKUP_S3_BUCKET:}
+  region: ${AWS_REGION:ap-northeast-2}
+
 # 로컬↔운영 자막 동기화(2026-09-15, youtube-transcript-api의 운영 IP 차단
 # 우회) 전용 설정 - api-key는 로컬/운영 양쪽에 같은 값을 넣어야 하는
 # 대칭키(SyncApiKeyAuthenticationFilter/SyncApiClient 참고). prod-api-base는

@@ -1,0 +1,12 @@
+dependencies {
+    // 기본 HTTP 클라이언트(Apache/Netty) 대신 JDK 기반 url-connection-client만 써서 이미지 크기를 줄인다.
+    implementation platform('software.amazon.awssdk:bom:2.61.6')
+    implementation('software.amazon.awssdk:s3') {
+        exclude group: 'software.amazon.awssdk', module: 'apache-client'
+        exclude group: 'software.amazon.awssdk', module: 'apache5-client'
+        exclude group: 'software.amazon.awssdk', module: 'netty-nio-client'
+    }
+    implementation 'software.amazon.awssdk:url-connection-client'
+
+    implementation 'org.springframework.boot:spring-boot-starter-web'
+}

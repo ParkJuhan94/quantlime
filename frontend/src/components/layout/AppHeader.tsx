@@ -111,11 +111,8 @@ export function AppHeader({ onLoggedOut, showThemeToggle = false }: AppHeaderPro
                 <NavLink to="/feed" className={navLinkClassName} onClick={() => setMobileNavOpen(false)}>
                   피드
                 </NavLink>
-                <NavLink to="/videos" className={navLinkClassName} onClick={() => setMobileNavOpen(false)}>
-                  <span className="flex items-center gap-1.5">
-                    <PlatformLogo platform="youtube" className="h-4 w-5" />
-                    유튜브 요약
-                  </span>
+                <NavLink to="/opinions" className={navLinkClassName} onClick={() => setMobileNavOpen(false)}>
+                  전문가 의견
                 </NavLink>
                 <NavLink to="/telegram" className={navLinkClassName} onClick={() => setMobileNavOpen(false)}>
                   <span className="flex items-center gap-1.5">
@@ -182,11 +179,8 @@ export function AppHeader({ onLoggedOut, showThemeToggle = false }: AppHeaderPro
           <NavLink to="/feed" className={navLinkClassName}>
             피드
           </NavLink>
-          <NavLink to="/videos" className={navLinkClassName}>
-            <span className="flex items-center gap-1.5">
-              <PlatformLogo platform="youtube" className="h-4 w-5" />
-              유튜브 요약
-            </span>
+          <NavLink to="/opinions" className={navLinkClassName}>
+            전문가 의견
           </NavLink>
           <NavLink to="/telegram" className={navLinkClassName}>
             <span className="flex items-center gap-1.5">
