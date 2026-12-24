@@ -66,6 +66,7 @@ const PERIOD_CODES: Record<Period, RankingPeriodCode> = {
 const LIVE_TOP_ROWS = 10
 
 // 두 랭킹 API의 서버 측 상한(@Max(50), MarketController/ScoreController)과 같은 값이다.
+// 시세 정렬이 보여주는 최대 종목 수이자, 스코어 랭킹을 한 번에 불러오는 종목 수다.
 const MAX_ROWS = 50
 
 const PERIOD_OPTIONS: Period[] = ['실시간', '1일', '1주일', '1개월', '3개월', '6개월', '1년']
@@ -268,7 +269,10 @@ export function RankingTable({
     quadrantFilter ? QUADRANT_CODES[quadrantFilter] : undefined,
   )
   const scoreStockCodes =
-    showPrices && isScoreMode && isPremium ? (scoreQuery.data ?? []).map((item) => item.stockCode) : []
+    showPrices && isScoreMode && isPremium
+      ? // 현재가는 종목마다 5초에 한 번씩 요청하므로, 더 보기로 늘어난 종목까지 부르지 않는다.
+        (scoreQuery.data ?? []).slice(0, MAX_ROWS).map((item) => item.stockCode)
+      : []
   // WebSocket 실시간 브로드캐스트는 장중에만 오므로 소켓만 쓰면 장마감엔
   // 현재가/등락률이 전부 "-"로 보인다(AppSidePanel에서 이미 한 번 겪은
   // 문제와 동일 - 2026-07-16). REST 폴링을 베이스라인으로 깔고 실시간
@@ -541,7 +545,28 @@ export function RankingTable({
           </tbody>
         </table>
       )}
-      {!showScoreGate && !isLoading && rowCount >= MAX_ROWS && (
+      {!showScoreGate && isScoreMode && rowCount > 0 && scoreQuery.hasNextPage && (
+        <div className="mt-4 text-center text-[13px] text-gray-600">
+          <p role="status">
+            {scoreQuery.isFetchNextPageError
+              ? '더 불러오지 못했습니다.'
+              : `${rowCount.toLocaleString('ko-KR')}위까지 보고 있습니다.`}
+          </p>
+          <button
+            type="button"
+            onClick={() => void scoreQuery.fetchNextPage()}
+            disabled={scoreQuery.isFetchingNextPage}
+            className="mt-2 rounded-lg bg-selected px-4 py-2.5 text-sm font-semibold text-gray-900"
+          >
+            {scoreQuery.isFetchingNextPage
+              ? '불러오는 중...'
+              : scoreQuery.isFetchNextPageError
+                ? '다시 시도'
+                : '더 보기'}
+          </button>
+        </div>
+      )}
+      {isRealMode && !isLoading && rowCount >= MAX_ROWS && (
         <p className="mt-3 text-center text-[13px] text-gray-600">상위 {MAX_ROWS}종목까지 보여드립니다.</p>
       )}
     </section>

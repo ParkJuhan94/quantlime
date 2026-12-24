@@ -30,7 +30,7 @@ public interface ScoreQueryRepository {
      * @param quadrant    지정하면 그 사분면 종목 중 상위 N개, null이면 전체.
      */
     List<Score> findTopScoresOrderByCompositeScoreDesc(
-        int limit, @Nullable List<MarketType> marketTypes, @Nullable Quadrant quadrant);
+        int offset, int limit, @Nullable List<MarketType> marketTypes, @Nullable Quadrant quadrant);
 
     /**
      * {@code marketTypes}(상장·가격지원·유동성 조건을 모두 만족하는

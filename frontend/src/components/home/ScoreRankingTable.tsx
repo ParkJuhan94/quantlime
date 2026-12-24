@@ -130,7 +130,7 @@ function Row({
       onBlur={() => onHighlight(null)}
       className={`cursor-pointer ${BODY_ROW}`}
     >
-      <td className="text-sm tabular-nums text-gray-600">{row.rank}</td>
+      <td className="pr-2 text-sm tabular-nums text-gray-600">{row.rank}</td>
       <td className="pr-3">
         <div className="flex items-center gap-2.5">
           {showState && (

@@ -8,9 +8,10 @@ export async function getDashboardScores(
   scope: 'all' | 'domestic' | 'overseas' = 'all',
   period: RankingPeriodCode = 'realtime',
   quadrant?: string,
+  page = 0,
 ): Promise<ScoreRankingResponse[]> {
   const { data } = await apiClient.get<ScoreRankingResponse[]>('/api/dashboard/scores', {
-    params: { watchlistOnly, limit, scope, period, quadrant },
+    params: { watchlistOnly, limit, scope, period, quadrant, page },
   })
   return data
 }

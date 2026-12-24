@@ -66,7 +66,7 @@ public class ScoreReader {
     }
 
     public List<Score> findTopScoresOrderByCompositeScoreDesc(
-        int limit, @Nullable List<MarketType> marketTypes, @Nullable Quadrant quadrant) {
-        return scoreRepository.findTopScoresOrderByCompositeScoreDesc(limit, marketTypes, quadrant);
+        int offset, int limit, @Nullable List<MarketType> marketTypes, @Nullable Quadrant quadrant) {
+        return scoreRepository.findTopScoresOrderByCompositeScoreDesc(offset, limit, marketTypes, quadrant);
     }
 }
