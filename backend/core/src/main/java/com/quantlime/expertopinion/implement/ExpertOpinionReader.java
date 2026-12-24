@@ -20,6 +20,10 @@ public class ExpertOpinionReader {
         return expertOpinionDayRepository.findByOpinionDate(date);
     }
 
+    public boolean existsByDate(LocalDate date) {
+        return expertOpinionDayRepository.existsByOpinionDate(date);
+    }
+
     public Optional<ExpertOpinionDay> findLatest() {
         return expertOpinionDayRepository.findFirstByOrderByOpinionDateDesc();
     }
