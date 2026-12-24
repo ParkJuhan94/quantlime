@@ -53,6 +53,10 @@ public final class DailyPriceSettlementPolicy {
     // 개발 중 잦은 재기동마다 전종목 스윕(~22분)이 반복되는 것을 막는다.
     public static final Duration PROVISIONAL_REFRESH_MIN_INTERVAL = Duration.ofMinutes(60);
 
+    // 정규장 종가 캡처(DomesticRegularCloseCaptureScheduler)가 행을 쓸 수 있는 마지막 시각의 다음 순간.
+    // 정기 캡처는 15:35, 기동 캐치업은 15:39까지다.
+    static final LocalTime CLOSE_CAPTURE_END = LocalTime.of(15, 40);
+
     private DailyPriceSettlementPolicy() {
     }
 
@@ -86,6 +90,16 @@ public final class DailyPriceSettlementPolicy {
             return false;
         }
         return Duration.between(updatedAt, now).compareTo(PROVISIONAL_REFRESH_MIN_INTERVAL) < 0;
+    }
+
+    /**
+     * 오늘 행의 마지막 저장이 일봉 조회가 아니라 정규장 종가 캡처일 수 있는지. 캡처는 종가만 쓰므로 새 행이면 거래량이 0이고
+     * 시가·고가·저가가 종가와 같으며, 장중에 만들어진 행이면 거래량이 그 시각에 멈춰 있다. 캡처 1분 뒤에 도는 15:36 배치가 이 행을
+     * "최근에 재조회했다"고 보고 건너뛰어 당일 점수가 거래량 0으로 계산됐다(2026-12-24 운영 표본 212종목 전부).
+     */
+    public static boolean mayBeCloseCaptureOnly(boolean regularCloseConfirmed, LocalDateTime updatedAt) {
+        return regularCloseConfirmed && updatedAt != null
+            && updatedAt.toLocalTime().isBefore(CLOSE_CAPTURE_END);
     }
 
     public static boolean isRestatement(double storedClose, double fetchedClose, double threshold) {

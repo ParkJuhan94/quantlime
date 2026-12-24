@@ -15,6 +15,7 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.time.ZoneId;
 import java.util.Optional;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
@@ -127,6 +128,53 @@ class PriceGapFillServiceTest {
     }
 
     @Test
+    @DisplayName("[15:35 종가 캡처가 만든 행은 방금 저장됐어도 15:36 배치가 다시 조회한다 - 거래량이 0이다]")
+    void fillDomesticGap_closeCaptureRow_refetches() {
+        // given
+        fixClockAt("2026-12-24T15:36:30");
+        DomesticDailyPrice captured = DomesticDailyPrice.ofRegularCloseOnly(
+            STOCK_CODE, LocalDate.of(2026, 12, 24), 70500L);
+        ReflectionTestUtils.setField(captured, "updatedAt", LocalDateTime.parse("2026-12-24T15:35:00"));
+        given(dailyPriceReader.findLatestDomestic(STOCK_CODE)).willReturn(Optional.of(captured));
+
+        // when
+        PriceGapFillService.GapFillOutcome outcome = priceGapFillService.fillDomesticGap(STOCK_CODE);
+
+        // then
+        assertThat(outcome.calledApi()).isTrue();
+        verify(domesticDailyPriceService).refreshRecent(STOCK_CODE, 5);
+    }
+
+    @Test
+    @DisplayName("[장중에 만들어진 행의 종가를 15:35에 확정한 경우에도 다시 조회한다 - 거래량이 장중 값이다]")
+    void fillDomesticGap_intradayRowWithCapturedClose_refetches() {
+        // given
+        fixClockAt("2026-12-24T15:36:30");
+        DomesticDailyPrice captured = domesticDailyPrice(LocalDate.of(2026, 12, 24));
+        captured.confirmRegularClose(70500L);
+        ReflectionTestUtils.setField(captured, "updatedAt", LocalDateTime.parse("2026-12-24T15:35:02"));
+        given(dailyPriceReader.findLatestDomestic(STOCK_CODE)).willReturn(Optional.of(captured));
+
+        // when & then
+        assertThat(priceGapFillService.fillDomesticGap(STOCK_CODE).calledApi()).isTrue();
+    }
+
+    @Test
+    @DisplayName("[종가가 확정된 행도 15:40 이후 일봉으로 갱신됐으면 한 시간 안에는 다시 조회하지 않는다]")
+    void fillDomesticGap_refreshedAfterCapture_skipsApiCall() {
+        // given
+        fixClockAt("2026-12-24T16:10:00");
+        DomesticDailyPrice refreshed = domesticDailyPrice(LocalDate.of(2026, 12, 24));
+        refreshed.confirmRegularClose(70500L);
+        ReflectionTestUtils.setField(refreshed, "updatedAt", LocalDateTime.parse("2026-12-24T15:45:00"));
+        given(dailyPriceReader.findLatestDomestic(STOCK_CODE)).willReturn(Optional.of(refreshed));
+
+        // when & then
+        assertThat(priceGapFillService.fillDomesticGap(STOCK_CODE).calledApi()).isFalse();
+        verify(domesticDailyPriceService, never()).refreshRecent(any(), anyInt());
+    }
+
+    @Test
     @DisplayName("[최근 며칠만 비어 있으면 그 갭만큼만 단일 호출로 채운다]")
     void fillDomesticGap_smallGap_collectsExactGapOnly() {
         // given: 5일 전까지만 저장돼 있음
@@ -206,6 +254,12 @@ class PriceGapFillServiceTest {
         verify(overseasDailyPriceBackfillService)
             .backfillHistoryIfNeeded(OVERSEAS_STOCK_CODE, 200);
         verify(overseasDailyPriceBackfillService, never()).refreshRecent(any(), anyInt());
+    }
+
+    private void fixClockAt(String kst) {
+        ZoneId zone = ZoneId.of("Asia/Seoul");
+        given(clock.instant()).willReturn(LocalDateTime.parse(kst).atZone(zone).toInstant());
+        given(clock.getZone()).willReturn(zone);
     }
 
     private DomesticDailyPrice domesticDailyPrice(LocalDate tradeDate) {

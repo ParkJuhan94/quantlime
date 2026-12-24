@@ -120,9 +120,14 @@ public class PriceGapFillService {
             && DailyPriceSettlementPolicy.isSettled(today, latest.getUpdatedAt());
     }
 
-    /** 미확정이더라도 최근에 이미 재조회했다면 이번 실행에서는 다시 부르지 않는다(재기동 가드). */
+    /**
+     * 미확정이더라도 최근에 이미 재조회했다면 이번 실행에서는 다시 부르지 않는다(재기동 가드). 정규장 종가 캡처가 쓴 시각은
+     * 재조회로 치지 않는다 - 캡처는 거래량·시가·고가·저가를 채우지 않는다.
+     */
     private boolean isRecentlyRefreshedToday(DomesticDailyPrice latest) {
         return latest.getTradeDate().isEqual(LocalDate.now(clock))
+            && !DailyPriceSettlementPolicy.mayBeCloseCaptureOnly(
+                latest.isRegularCloseConfirmed(), latest.getUpdatedAt())
             && DailyPriceSettlementPolicy.isRecentlyRefreshed(latest.getUpdatedAt(), LocalDateTime.now(clock));
     }
 
