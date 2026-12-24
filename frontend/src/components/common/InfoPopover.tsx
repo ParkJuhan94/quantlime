@@ -32,7 +32,7 @@ export function InfoPopover({ label, children }: { label: string; children: Reac
         aria-label={`${label} 설명`}
         popoverTarget={id}
         popoverTargetAction="show"
-        className="p-1 text-gray-400 transition hover:text-gray-600"
+        className="relative p-1 text-gray-400 transition hover:text-gray-600 pointer-coarse:after:absolute pointer-coarse:after:-inset-3"
       >
         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
           <circle cx="12" cy="12" r="9" />

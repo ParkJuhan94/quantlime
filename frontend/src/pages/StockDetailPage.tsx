@@ -12,6 +12,7 @@ import {
 import { useStockPriceSocket } from '../hooks/useStockPriceSocket'
 import { useAuth } from '../auth/useAuth'
 import { useIsAdmin } from '../hooks/useIsAdmin'
+import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { useSectionOpen } from '../hooks/useSectionOpen'
 import { useRemoveWatchlist, useWatchlistQuery } from '../hooks/queries/useWatchlist'
 import { useWatchlistGroupsQuery } from '../hooks/queries/useWatchlistGroups'
@@ -95,6 +96,7 @@ export function StockDetailPage() {
   }
 
   const detailQuery = useStockDetailQuery(stockCode)
+  useDocumentTitle(detailQuery.data ? `${detailQuery.data.stockName} | 퀀트라임` : null)
   // 현재가·차트·매매동향은 관리자만 본다 - 그 외에는 요청도 보내지 않는다(useIsAdmin 참고).
   const { isAdmin } = useIsAdmin()
   // 차트는 접혀 있으면 요청도 보내지 않는다.

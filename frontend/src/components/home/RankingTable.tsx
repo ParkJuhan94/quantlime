@@ -373,20 +373,21 @@ export function RankingTable({
       type="button"
       onClick={() => setWatchlistOnly(!watchlistOnly)}
       aria-pressed={watchlistOnly}
-      aria-label={watchlistOnly ? '관심종목만 보기 해제' : '관심종목만 보기'}
-      className={`flex h-9 w-9 items-center justify-center rounded-lg transition ${
-        watchlistOnly ? 'bg-selected' : 'hover:bg-selected'
+      className={`flex h-9 items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 text-sm transition ${
+        watchlistOnly ? 'bg-selected font-semibold text-gray-900' : 'font-medium text-gray-600 hover:bg-selected'
       }`}
     >
       <svg
-        width="18"
-        height="18"
+        aria-hidden="true"
+        width="16"
+        height="16"
         viewBox="0 0 24 24"
         className={watchlistOnly ? 'fill-red-600 stroke-red-600' : 'fill-none stroke-gray-500'}
         strokeWidth="1.6"
       >
         <path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.6l-1-1a5.5 5.5 0 1 0-7.8 7.8l1 1L12 21l7.8-7.6 1-1a5.5 5.5 0 0 0 0-7.8Z" />
       </svg>
+      관심종목만
     </button>
   )
 

@@ -156,7 +156,13 @@ function Row({
               {row.shortHistoryDays != null && ' '}
               {row.shortHistoryDays != null && (
                 <span className="whitespace-nowrap text-xs font-medium text-gray-600">
-                  이력 {row.shortHistoryDays}일
+                  시세 {row.shortHistoryDays}일치
+                  {/* 행 전체가 종목으로 이동하는 버튼이라, 설명을 누를 때는 이동하지 않게 막는다. */}
+                  <span onClick={(event) => event.stopPropagation()}>
+                    <InfoPopover label="시세 이력">
+                      시세 이력이 60거래일보다 짧은 종목입니다. 점수가 0점이나 100점으로 쉽게 치우칩니다.
+                    </InfoPopover>
+                  </span>
                 </span>
               )}
             </p>
