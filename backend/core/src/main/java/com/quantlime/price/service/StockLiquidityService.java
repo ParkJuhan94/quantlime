@@ -23,8 +23,8 @@ import org.springframework.transaction.annotation.Transactional;
  * <p>{@code refreshDomestic}/{@code refreshOverseas}를 각각 {@code @Transactional}
  * public 메서드로 두고 upsert 루프는 그 안에서 private 헬퍼로 호출한다 -
  * 헬퍼 자체에 {@code @Transactional}을 붙여 두 곳에서 self-invocation으로
- * 부르면 프록시를 안 타 트랜잭션이 조용히 무시된다(VideoRetentionService
- * 등에서 이미 실제로 겪은 함정, 전역 Spring Boot 컨벤션 "리포지토리" 참고).
+ * 부르면 프록시를 안 타 트랜잭션이 조용히 무시된다(이미 실제로
+ * 겪은 함정, 전역 Spring Boot 컨벤션 "리포지토리" 참고).
  */
 @Slf4j
 @Service

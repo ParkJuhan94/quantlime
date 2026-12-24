@@ -8,8 +8,6 @@ import com.quantlime.event.payment.PaymentWebhookReceivedMessage;
 import com.quantlime.event.score.QuadrantAlertRequestedMessage;
 import com.quantlime.event.subscription.SubscriptionRenewalDueMessage;
 import com.quantlime.event.telegramfeed.TelegramDigestGenerationRequestedMessage;
-import com.quantlime.event.videofeed.VideoSelectedMessage;
-import com.quantlime.event.videofeed.VideoTranscribedMessage;
 import com.quantlime.support.ApiTestSupport;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
@@ -58,8 +56,6 @@ class KafkaMessageContractTest extends ApiTestSupport {
     // 새 DomainEventEnvelope 구현체(= Kafka 메시지)를 추가하면 여기에 샘플을 추가한다.
     private static List<Object> samples() {
         return List.of(
-            VideoSelectedMessage.of(1L),
-            VideoTranscribedMessage.of(2L),
             new PriceRefreshRequestedMessage(UUID.randomUUID(), Instant.now(), 1,
                 "run-1", "005930", "domestic", LocalDate.of(2026, 9, 30)),
             // latestScoreDate는 nullable(스냅샷에 값이 없는 종목)
@@ -119,10 +115,6 @@ class KafkaMessageContractTest extends ApiTestSupport {
      */
     private static List<GoldenMessage> goldenMessages(WireFormat f) {
         return List.of(
-            new GoldenMessage(new VideoSelectedMessage(GOLDEN_EVENT_ID, GOLDEN_OCCURRED_AT, 1, 1L),
-                f.envelopeJson("\"videoId\":1")),
-            new GoldenMessage(new VideoTranscribedMessage(GOLDEN_EVENT_ID, GOLDEN_OCCURRED_AT, 1, 2L),
-                f.envelopeJson("\"videoId\":2")),
             new GoldenMessage(new PriceRefreshRequestedMessage(GOLDEN_EVENT_ID, GOLDEN_OCCURRED_AT, 1,
                 "run-1", "005930", "domestic", LocalDate.of(2026, 9, 30)),
                 f.envelopeJson("\"runId\":\"run-1\",\"stockCode\":\"005930\",\"peerGroup\":\"domestic\","
@@ -178,8 +170,8 @@ class KafkaMessageContractTest extends ApiTestSupport {
         // when
         Set<String> covered = samples().stream().map(s -> s.getClass().getName()).collect(Collectors.toSet());
 
-        // then - 스캔이 아무것도 못 찾아 조용히 통과하는 일을 막는 하한(현재 6종)
-        assertThat(declared).hasSizeGreaterThanOrEqualTo(6);
+        // then - 스캔이 아무것도 못 찾아 조용히 통과하는 일을 막는 하한(현재 5종)
+        assertThat(declared).hasSizeGreaterThanOrEqualTo(5);
         assertThat(covered).containsAll(declared);
     }
 

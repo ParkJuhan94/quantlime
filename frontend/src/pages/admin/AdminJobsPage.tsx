@@ -13,10 +13,6 @@ import {
   TelegramCleanupPanel,
   TelegramCollectPanel,
   TelegramDigestPanel,
-  VideoCleanupPanel,
-  VideoCollectPanel,
-  VideoSummarizePanel,
-  VideoTranscribePanel,
 } from '../../components/admin/jobs/ContentJobPanels'
 import {
   DomesticStockPanel,
@@ -56,10 +52,6 @@ const PANELS: Record<AdminJobId, ComponentType<JobPanelProps>> = {
   'trading-refresh': TradingRefreshPanel,
   'trading-backfill': TradingBackfillPanel,
   'flow-score': FlowScorePanel,
-  'video-collect': VideoCollectPanel,
-  'video-transcribe': VideoTranscribePanel,
-  'video-summarize': VideoSummarizePanel,
-  'video-cleanup': VideoCleanupPanel,
   'telegram-collect': TelegramCollectPanel,
   'telegram-digest': TelegramDigestPanel,
   'telegram-cleanup': TelegramCleanupPanel,

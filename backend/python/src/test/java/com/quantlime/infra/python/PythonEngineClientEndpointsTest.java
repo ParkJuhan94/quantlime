@@ -6,7 +6,6 @@ import static org.springframework.test.web.client.match.MockRestRequestMatchers.
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withServerError;
-import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
 import com.quantlime.common.exception.ExternalApiException;
@@ -20,8 +19,6 @@ import com.quantlime.infra.python.dto.FlowScoreBatchApiRequest;
 import com.quantlime.infra.python.dto.FlowScoreSeriesBatchApiResponse;
 import com.quantlime.infra.python.dto.ScoreBatchApiRequest;
 import com.quantlime.infra.python.dto.ScoreSeriesBatchApiResponse;
-import com.quantlime.infra.python.dto.TranscribeApiRequest;
-import com.quantlime.infra.python.dto.TranscribeApiResponse;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.Timer;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
@@ -37,7 +34,6 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.Mockito;
 import org.springframework.http.HttpMethod;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
@@ -203,34 +199,6 @@ class PythonEngineClientEndpointsTest {
         assertThat(calls("success")).isEqualTo(1.0);
     }
 
-    @Test
-    @DisplayName("[자막 조회는 /transcribe로 video_id를 보내고 자막이 없으면 available=false와 사유를 그대로 받는다]")
-    void fetchTranscript_postsAndMaps_includingUnavailable() {
-        mockServer.expect(requestTo(BASE_URL + "/transcribe"))
-            .andExpect(method(HttpMethod.POST))
-            .andExpect(jsonPath("$.video_id").value("vid-1"))
-            .andRespond(withSuccess("""
-                {"available":false,"source":null,"lang":null,"content":null,"char_count":null,"reason":"자막 없음"}
-                """, MediaType.APPLICATION_JSON));
-
-        TranscribeApiResponse response = client.fetchTranscript(new TranscribeApiRequest("vid-1"));
-
-        assertThat(response.available()).isFalse();
-        assertThat(response.reason()).isEqualTo("자막 없음");
-        assertThat(calls("success")).isEqualTo(1.0);
-    }
-
-    @Test
-    @DisplayName("[자막 조회의 429는 유튜브 IP 차단(PYE_009)으로 구분하고 다시 요청하지 않는다]")
-    void fetchTranscript_blocked_isDistinguishedWithoutRetry() {
-        mockServer.expect(requestTo(BASE_URL + "/transcribe")).andRespond(withStatus(HttpStatus.TOO_MANY_REQUESTS));
-
-        assertThatThrownBy(() -> client.fetchTranscript(new TranscribeApiRequest("vid-1")))
-            .isInstanceOfSatisfying(ExternalApiException.class, e -> assertThat(e.getCode()).isEqualTo("PYE_009"));
-        mockServer.verify();
-        assertThat(calls("failure")).isEqualTo(1.0);
-    }
-
     static Stream<Arguments> failingCalls() {
         BacktestApiRequest.OhlcvApiItem bar = new BacktestApiRequest.OhlcvApiItem("2026-09-30", 1, 2, 0.5, 1.5, 10);
         return Stream.of(
@@ -245,9 +213,7 @@ class PythonEngineClientEndpointsTest {
                     new CrossSectionalBacktestApiRequest("KOSPI", "v3.0", List.of(), List.of(), "trend", 5, false, 0))),
             Arguments.of("횡단면 정규화", "/normalize/cross-section", "PYE_007",
                 (Consumer<PythonEngineClient>) c -> c.normalizeCrossSection(
-                    new CrossSectionNormalizeApiRequest("2026-09-30", "domestic", List.of()))),
-            Arguments.of("자막 조회", "/transcribe", "PYE_002",
-                (Consumer<PythonEngineClient>) c -> c.fetchTranscript(new TranscribeApiRequest("vid-1"))));
+                    new CrossSectionNormalizeApiRequest("2026-09-30", "domestic", List.of()))));
     }
 
     @ParameterizedTest(name = "[{0}] 엔진 5xx는 도메인 에러코드 {2}로 감싸고 실패 메트릭만 올린다]")
@@ -267,10 +233,11 @@ class PythonEngineClientEndpointsTest {
     @Test
     @DisplayName("[응답 본문이 비어 있으면(null) 같은 도메인 에러코드로 실패한다]")
     void emptyBody_failsWithDomainCode() {
-        mockServer.expect(requestTo(BASE_URL + "/transcribe")).andRespond(withSuccess());
+        mockServer.expect(requestTo(BASE_URL + "/normalize/cross-section")).andRespond(withSuccess());
 
-        assertThatThrownBy(() -> client.fetchTranscript(new TranscribeApiRequest("vid-1")))
-            .isInstanceOfSatisfying(ExternalApiException.class, e -> assertThat(e.getCode()).isEqualTo("PYE_002"));
+        assertThatThrownBy(() -> client.normalizeCrossSection(
+            new CrossSectionNormalizeApiRequest("2026-09-30", "domestic", List.of())))
+            .isInstanceOfSatisfying(ExternalApiException.class, e -> assertThat(e.getCode()).isEqualTo("PYE_007"));
         assertThat(calls("failure")).isEqualTo(1.0);
     }
 }

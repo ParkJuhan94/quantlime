@@ -39,9 +39,6 @@ export default function () {
     safeGet('/api/market/ranking?scope=domestic&sort=gainers&limit=20', { name: 'ranking' }),
     { 'ranking 200': (r) => r.status === 200 }
   );
-  check(safeGet('/api/video-feed/videos?page=0&size=20', { name: 'video-feed' }), {
-    'video-feed 200': (r) => r.status === 200,
-  });
   check(safeGet('/api/feed/posts?page=0&size=20', { name: 'feed' }), {
     'feed 200': (r) => r.status === 200,
   });

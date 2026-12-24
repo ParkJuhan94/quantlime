@@ -12,7 +12,6 @@ import com.quantlime.score.dto.response.ScoreRankingResponse;
 import com.quantlime.subscription.event.SubscriptionRenewalDueEvent;
 import com.quantlime.support.ApiTestSupport;
 import com.quantlime.telegramfeed.dto.TelegramSummaryPayload;
-import com.quantlime.videofeed.dto.SummaryPayload;
 import java.time.LocalDate;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
@@ -60,36 +59,6 @@ class StoredJsonContractTest extends ApiTestSupport {
     }
 
     // ----- DB: 요약 payload (Summary/TelegramDigest.payload, Map으로 쓰고 레코드로 읽음) -----
-
-    @Test
-    @DisplayName("[저장된 영상 요약 payload(종목 언급 포함)를 읽고, 모르는 필드는 무시한다]")
-    void readsStoredVideoSummaryPayload() throws Exception {
-        // given - SummaryAppender.toPayloadJson이 쓰는 형태 그대로
-        String stored = """
-            {"summary":"요약","key_points":["포인트1","포인트2"],"macro_points":["금리"],\
-            "mentioned_tickers":[{"ticker_code":"005930","ticker_name":"삼성전자","stance":"BULLISH",\
-            "confidence":0.8}],"caveat":null}""";
-
-        // when
-        SummaryPayload actual = objectMapper.readValue(stored, SummaryPayload.class);
-
-        // then
-        assertThat(actual).isEqualTo(new SummaryPayload("요약", List.of("포인트1", "포인트2"), List.of("금리"), null));
-    }
-
-    @Test
-    @DisplayName("[macro_points가 없던 시기의 영상 요약 payload도 읽는다(빈 값은 null)]")
-    void readsLegacyVideoSummaryPayloadWithoutMacroPoints() throws Exception {
-        // given
-        String stored = """
-            {"summary":"요약","key_points":["포인트1"],"mentioned_tickers":[],"caveat":"주의"}""";
-
-        // when
-        SummaryPayload actual = objectMapper.readValue(stored, SummaryPayload.class);
-
-        // then
-        assertThat(actual).isEqualTo(new SummaryPayload("요약", List.of("포인트1"), null, "주의"));
-    }
 
     @Test
     @DisplayName("[저장된 텔레그램 다이제스트 payload를 읽고, 모르는 필드는 무시한다]")

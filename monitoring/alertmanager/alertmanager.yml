@@ -42,14 +42,6 @@ route:
   group_interval: 5m
   repeat_interval: 24h
   routes:
-    # 운영 자막 수집(videofeed-transcript)은 YouTube가 AWS 등 클라우드 IP를 차단해(RequestBlocked,
-    # 2026-10-08 확인 - 48시간 63건 전부 실패) 영상마다 DLT가 쌓인다. 자막은 로컬에서 가져와 운영에
-    # 동기화(scripts/sync-transcripts-to-prod.sh)하는 방식으로 운영하기로 해 이 도메인의 집계 알림은 버린다.
-    # (앱의 개별 DLT Slack 메시지 억제는 KafkaDltNotifier 쪽 별도 변경 - 그 전까지는 정보성 채널로만 간다)
-    - matchers:
-        - alertname="KafkaDltMessageArrived"
-        - domain="videofeed-transcript"
-      receiver: "null"
     - matchers:
         - alertname="TlsCertExpiringSoon"
       receiver: slack-critical-quiet
@@ -64,7 +56,6 @@ route:
       repeat_interval: 12h
 
 receivers:
-  - name: "null"
   # 제목 앞 이모지와 막대 색으로 심각도를 한눈에 구분한다(2026-10-08): 🔴 critical(빨강) / 🟠 warning(주황) /
   # 🔵 info(파랑). Slack 채널 이름에는 이모지를 넣을 수 없어 메시지 쪽에서 구분한다. critical만 해결(resolved)
   # 메시지를 보내므로 그때는 ✅ [해결]로 바꾸고 막대를 초록으로 둔다.

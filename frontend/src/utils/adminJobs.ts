@@ -98,22 +98,6 @@ export const ADMIN_JOBS = [
     summary: '기간을 정해 다시 계산',
     jobName: 'flowScoreJob',
   },
-  { id: 'video-collect', tab: 'content', group: '영상', name: '전체 채널 영상 수집', summary: '새 영상을 지금 모으기' },
-  {
-    id: 'video-transcribe',
-    tab: 'content',
-    group: '영상',
-    name: '자막 수집 다시 요청',
-    summary: '자막 대기 영상에 이벤트 재발행',
-  },
-  {
-    id: 'video-summarize',
-    tab: 'content',
-    group: '영상',
-    name: 'AI 요약 다시 요청',
-    summary: '요약 대기 영상에 이벤트 재발행',
-  },
-  { id: 'video-cleanup', tab: 'content', group: '영상', name: '지난 영상 정리', summary: '14일이 지난 영상 영구 삭제' },
   {
     id: 'telegram-collect',
     tab: 'content',

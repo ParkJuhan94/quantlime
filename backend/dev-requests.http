@@ -42,33 +42,6 @@ GET {{baseUrl}}/api/subscription/me
 Authorization: Bearer {{devLogin.response.body.$.accessToken}}
 
 ###
-# ── 투자 콘텐츠 요약 피드 관리자 트리거 (FeedCollectionAdminController) ──
-# 전부 ROLE_ADMIN 필요 - devLogin으로 받은 토큰은 기본 일반 유저라 그대로는
-# 401/403이 난다. 로컬 DB에서 그 유저의 role 컬럼을 'ADMIN'으로 한 번
-# 수동 변경한 뒤 devLogin을 다시 실행해서 새 토큰을 받아야 한다.
-# 정규 실행은 하루 3회 도는 FeedCollectionScheduler이고, 아래는 그 사이
-# 즉시 실행용.
-
-### 전체 채널 영상 수집 수동 트리거(수집→적재→필터링)
-POST {{baseUrl}}/api/admin/feed/collect
-Authorization: Bearer {{devLogin.response.body.$.accessToken}}
-
-### 자막 조회 이벤트 재발행(2026-09-14 이벤트화 - 정규 경로는 SELECTED 시점 실시간 Kafka 이벤트, 이건 놓친 백로그만. 응답=발행 건수)
-POST {{baseUrl}}/api/admin/feed/transcribe
-Authorization: Bearer {{devLogin.response.body.$.accessToken}}
-
-### AI 요약 이벤트 재발행(위와 동일한 이유, TRANSCRIBED 백로그 대상)
-POST {{baseUrl}}/api/admin/feed/summarize
-Authorization: Bearer {{devLogin.response.body.$.accessToken}}
-
-### 채널 중앙값 업로드 속도(views/hours) 초기 산정 - channelId 바꿔서 사용
-POST {{baseUrl}}/api/admin/feed/channels/1/velocity/initialize
-Authorization: Bearer {{devLogin.response.body.$.accessToken}}
-
-### 보존 기간(14일) 초과 영상 데이터 수동 정리
-POST {{baseUrl}}/api/admin/feed/retention/cleanup
-Authorization: Bearer {{devLogin.response.body.$.accessToken}}
-
 ###
 # ── 무거운(수 분~수십 분) 트리거는 여기 없음 ──
 # 전종목 갱신(`/dev/refresh`, stockCode 없이)·백테스트 데이터셋 준비·유니버스

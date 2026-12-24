@@ -239,7 +239,7 @@ class TelegramDigestGenerationFacadeTest {
         SummarizeApiResponse response = new SummarizeApiResponse(
             "오늘의 요약", List.of(), List.of(), List.of(), "고지", "gemini-3.5-flash-lite", 100, 50);
         given(pythonEngineClient.summarize(
-            new SummarizeApiRequest(null, "테스트 채널", "아침 게시글\n\n---\n\n오후 게시글", "telegram")))
+            new SummarizeApiRequest("테스트 채널", "아침 게시글\n\n---\n\n오후 게시글")))
             .willReturn(response);
 
         // when
@@ -312,7 +312,7 @@ class TelegramDigestGenerationFacadeTest {
         given(telegramPostReader.findPublishedBetween(
             eq(channel), eq(TelegramPostStatus.SELECTED), any(), any()))
             .willReturn(List.of(postOf(channel, 1L, "본문", LocalDateTime.now())));
-        given(pythonEngineClient.summarize(new SummarizeApiRequest(null, "테스트 채널", "본문", "telegram")))
+        given(pythonEngineClient.summarize(new SummarizeApiRequest("테스트 채널", "본문")))
             .willThrow(new ExternalApiException(PythonEngineErrorCode.SUMMARY_GENERATION_FAILED));
 
         // when & then

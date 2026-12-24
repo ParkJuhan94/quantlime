@@ -21,7 +21,7 @@ import org.springframework.stereotype.Component;
  * 루프의 try/catch 격리를 Kafka 재시도/DLT 격리로 대체).
  *
  * <p>동시성을 지정하지 않아 기본값 1을 쓴다 - 채널 수가 적고(수 개),
- * Gemini 무료 티어 쿼터를 유튜브와 공유하므로 동시 호출로 얻을 이점보다
+ * Gemini 무료 티어 쿼터가 작아 동시 호출로 얻을 이점보다
  * 순차 처리로 쿼터 소모를 예측 가능하게 유지하는 쪽을 택했다.
  */
 @Slf4j

@@ -78,14 +78,6 @@ const PROFILES = {
     maxVUs: 400,
     req: () => safeGet('/api/telegram-feed/digests?page=0&size=20', { name: 'telegram-feed' }),
   },
-  // 잘 배치된(N+1 없는) 3~4쿼리 경로. telegram과 나란히 놓으면 N+1의
-  // 실질 비용이 정량적으로 드러난다.
-  videofeed: {
-    startRate: 20,
-    steps: [100, 300, 600, 1000],
-    maxVUs: 500,
-    req: () => safeGet('/api/video-feed/videos?page=0&size=20', { name: 'video-feed' }),
-  },
 };
 
 const target = __ENV.TARGET || 'health';

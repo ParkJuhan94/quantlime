@@ -52,13 +52,6 @@ const SCORES: AdminScoreStatus = {
 }
 
 const CONTENTS: AdminContentStatus = {
-  video: {
-    waitingTranscript: 3,
-    overdueTranscript: 0,
-    waitingSummary: 2,
-    failed: 0,
-    lastCollectedAt: `${TODAY}T12:00:41`,
-  },
   telegram: {
     enabledChannels: 5,
     digestedChannels: 4,
@@ -162,10 +155,11 @@ describe('buildDayLanes', () => {
   })
 
   it('어제 끝난 기록은 오늘 회차의 근거가 되지 않는다', () => {
-    const contents = ready({ ...CONTENTS, video: { ...CONTENTS.video, lastCollectedAt: '2026-12-22T19:00:41' } })
-    expect(states('영상', input({ contents }))).toEqual([
-      [720, 'unrecorded'],
-      [1140, 'planned'],
+    const contents = ready({ ...CONTENTS, telegram: { ...CONTENTS.telegram, lastDigestAt: '2026-12-22T20:06:41' } })
+    expect(states('텔레그램', input({ contents }))).toEqual([
+      [510, 'unrecorded'],
+      [810, 'unrecorded'],
+      [1205, 'planned'],
     ])
   })
 
@@ -176,10 +170,11 @@ describe('buildDayLanes', () => {
 
   it('불러오지 못한 영역은 확인 못 함으로만 보이고 다른 영역은 그대로다', () => {
     const source = input({ contents: { state: 'error' } })
-    expect(lane('영상', source).summary).toBe('확인 못 함')
-    expect(states('영상', source)).toEqual([
-      [720, 'unknown'],
-      [1140, 'planned'],
+    expect(lane('텔레그램', source).summary).toBe('확인 못 함')
+    expect(states('텔레그램', source)).toEqual([
+      [510, 'unknown'],
+      [810, 'unknown'],
+      [1205, 'planned'],
     ])
     expect(states('알림·구독', source)[0]).toEqual([510, 'done'])
   })
@@ -216,14 +211,14 @@ describe('buildIssues', () => {
     const issues = buildIssues(
       input({
         executions: ready([failure]),
-        contents: ready({ ...CONTENTS, video: { ...CONTENTS.video, overdueTranscript: 2 } }),
+        contents: ready({ ...CONTENTS, gemini: { used: 18, budget: 18 } }),
         community: ready({ ...COMMUNITY, hiddenPosts: 1, hiddenComments: 2, unresolvedRefunds: 1 }),
       }),
     )
     expect(issues.map(({ id, tone }) => [id, tone])).toEqual([
       ['batch-128', 'bad'],
       ['refund', 'bad'],
-      ['transcript', 'warn'],
+      ['gemini', 'warn'],
       ['moderation', 'warn'],
     ])
     expect(issues[0].action).toEqual({ label: '이어서 실행', restart: failure })
@@ -294,7 +289,6 @@ describe('menuBadges', () => {
       menuBadges({ community: { ...COMMUNITY, hiddenPosts: 1, hiddenComments: 2, unresolvedRefunds: 1 } }),
     ).toEqual({
       '/admin/batch': 0,
-      '/admin/video-feed': 0,
       '/admin/moderation': 3,
       '/admin/payments': 1,
     })

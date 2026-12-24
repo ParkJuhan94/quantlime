@@ -46,10 +46,6 @@ export const queryKeys = {
   noticesAll: ['notices'] as const,
   noticesList: ['notices', 'list'] as const,
   notice: (noticeId: number) => ['notices', 'detail', noticeId] as const,
-  videoFeed: (tickerCode?: string, channelId?: number, date?: string) =>
-    ['videoFeed', tickerCode ?? 'all', channelId ?? 'all', date ?? 'all'] as const,
-  videoFeedDetail: (videoId: number) => ['videoFeed', 'detail', videoId] as const,
-  videoFeedChannels: () => ['videoFeed', 'channels'] as const,
   expertOpinionDay: (date?: string) => ['expertOpinion', date ?? 'latest'] as const,
   telegramFeed: (tickerCode?: string, channelId?: number, date?: string) =>
     ['telegramFeed', tickerCode ?? 'all', channelId ?? 'all', date ?? 'all'] as const,
@@ -68,8 +64,6 @@ export const queryKeys = {
   adminModerationAll: ['admin', 'moderation'] as const,
   adminHiddenPosts: ['admin', 'moderation', 'posts'] as const,
   adminHiddenComments: ['admin', 'moderation', 'comments'] as const,
-  adminVideoBacklog: ['admin', 'video-backlog'] as const,
-  adminVideoChannels: ['admin', 'video-channels'] as const,
   adminUserPayments: (email: string) => ['admin', 'user-payments', email] as const,
   adminTelegramChannels: ['admin', 'telegram-channels'] as const,
 }

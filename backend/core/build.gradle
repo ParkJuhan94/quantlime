@@ -16,12 +16,10 @@ dependencies {
     implementation project(':upbit')
     implementation project(':slack')
     implementation project(':telegram')
-    implementation project(':youtube')
     implementation project(':naver')
     implementation project(':python')
     implementation project(':firebase')
     implementation project(':toss')
-    implementation project(':sync')
     implementation project(':oauth')
     implementation project(':s3')
 

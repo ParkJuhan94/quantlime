@@ -5,8 +5,8 @@ import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.verify;
 
 import com.quantlime.videofeed.domain.Channel;
-import com.quantlime.videofeed.domain.ChannelFilterConfig;
 import com.quantlime.videofeed.domain.Platform;
+import com.quantlime.videofeed.domain.TelegramFilterConfig;
 import com.quantlime.videofeed.implement.ChannelReader;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
@@ -31,8 +31,7 @@ class TelegramChannelQueryServiceTest {
     @DisplayName("[플랫폼을 TELEGRAM으로 한정해 우선순위순으로 조회한다 - 유튜브 채널이 관리자 텔레그램 목록에 섞이지 않게]")
     void findAllOrderByPriority_scopesToTelegramPlatform() {
         // given
-        Channel channel = Channel.of(Platform.TELEGRAM, "tg", "tg", "텔레그램 채널", 10,
-            new ChannelFilterConfig(0, 0.0, 0, List.of(), List.of()));
+        Channel channel = Channel.ofTelegram("tg", "텔레그램 채널", 10, new TelegramFilterConfig(300, List.of()));
         given(channelReader.findByPlatform(Platform.TELEGRAM)).willReturn(List.of(channel));
 
         // when & then

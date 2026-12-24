@@ -27,16 +27,8 @@ public class ChannelReader {
         return channelRepository.findByPlatformAndExternalChannelId(platform, externalChannelId);
     }
 
-    public List<Channel> findAll() {
-        return channelRepository.findAllByOrderByPriorityAsc();
-    }
-
     public List<Channel> findActive(Platform platform) {
         return channelRepository.findByPlatformAndEnabledTrueOrderByPriorityAsc(platform);
-    }
-
-    public List<Channel> findWithoutProfileImage(Platform platform) {
-        return channelRepository.findByPlatformAndProfileImageUrlIsNull(platform);
     }
 
     public List<Channel> findByPlatform(Platform platform) {

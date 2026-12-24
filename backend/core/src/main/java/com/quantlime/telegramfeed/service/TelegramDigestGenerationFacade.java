@@ -32,18 +32,16 @@ import org.springframework.stereotype.Service;
 
 /**
  * 채널×오늘 단위로 그날 SELECTED된 텔레그램 글 전부를 하나로 합쳐 AI
- * 다이제스트를 생성한다(2026-08-15, 글 단위 SummaryCollectionFacade 대응물을
- * 대체). TelegramCollectionScheduler(수집, 1시간마다)와 스케줄을 분리해
+ * 다이제스트를 생성한다(2026-08-15, 글 단위 요약을 대체). TelegramCollectionScheduler(수집, 1시간마다)와 스케줄을 분리해
  * 이 파사드는 하루 3회(08:30/13:30/20:05)만 실행된다 - 수집을 촘촘히 돌려도
- * 다이제스트 재생성(Gemini 호출)까지 그 빈도를 따라가면 유튜브와 공유하는
+ * 다이제스트 재생성(Gemini 호출)까지 그 빈도를 따라가면
  * 무료 티어 일일 쿼터를 초과하기 때문(docs/ROADMAP.md "Phase 8 P7" 참고).
  *
  * <p><b>2026-09-30 카프카 다도메인 확장 Phase 4</b> - 트리거 빈도(하루
  * 3회)는 위 쿼터 제약 때문에 그대로 유지하고, 그 대신 "채널마다 순차 루프를
  * 돌며 예외를 삼켜 장애를 격리하던" 방식을 "채널마다 이벤트를 발행해 Kafka
- * 재시도(30s→90s→270s)+DLT로 격리"하는 방식으로 바꿨다 - videofeed/market/
- * subscription/payment와 동일한 원칙(SummaryCollectionFacade.publishBacklog가
- * 가장 가까운 선례). {@link #publishAll()}은 더 이상 실제 생성을 하지 않고
+ * 재시도(30s→90s→270s)+DLT로 격리"하는 방식으로 바꿨다(market/subscription/payment와
+ * 동일한 원칙). {@link #publishAll()}은 더 이상 실제 생성을 하지 않고
  * 이벤트만 발행하므로, 채널 단위 실패 격리 테스트는 이제 여기가 아니라
  * {@link #generateForChannel(Long, LocalDate)}(Kafka 컨슈머가 호출)와 그
  * 컨슈머의 재시도/DLT 처리 쪽 책임이다.

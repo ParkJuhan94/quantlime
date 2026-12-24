@@ -201,7 +201,7 @@ tests:
               name: quantlime-prod-redpanda
             exp_annotations:
               summary: "Redpanda(Kafka 브로커) 컨테이너가 실행 중이 아님"
-              description: "redpanda 컨테이너가 3분 이상 정지(또는 목록에서 사라짐) 상태입니다 - 이벤트 발행이 조용히 유실되고 컨슈머(가격 갱신/구독 갱신/결제 웹훅/자막·요약/텔레그램 다이제스트)가 멈춘 상태일 수 있습니다."
+              description: "redpanda 컨테이너가 3분 이상 정지(또는 목록에서 사라짐) 상태입니다 - 이벤트 발행이 조용히 유실되고 컨슈머(가격 갱신/구독 갱신/결제 웹훅/텔레그램 다이제스트)가 멈춘 상태일 수 있습니다."
 
   # frontend도 같은 방식.
   - interval: 1m
@@ -236,7 +236,7 @@ tests:
               name: quantlime-prod-redpanda
             exp_annotations:
               summary: "Redpanda(Kafka 브로커) 컨테이너가 실행 중이 아님"
-              description: "redpanda 컨테이너가 3분 이상 정지(또는 목록에서 사라짐) 상태입니다 - 이벤트 발행이 조용히 유실되고 컨슈머(가격 갱신/구독 갱신/결제 웹훅/자막·요약/텔레그램 다이제스트)가 멈춘 상태일 수 있습니다."
+              description: "redpanda 컨테이너가 3분 이상 정지(또는 목록에서 사라짐) 상태입니다 - 이벤트 발행이 조용히 유실되고 컨슈머(가격 갱신/구독 갱신/결제 웹훅/텔레그램 다이제스트)가 멈춘 상태일 수 있습니다."
 
   # node-exporter 자체가 없는 환경(로컬 Prometheus)에서는 absent 경로가 발화하지 않는다 - 상시 오탐 방지.
   - interval: 1m
@@ -664,35 +664,12 @@ tests:
               summary: "스코어 신선도 수집 중단"
               description: "스코어 신선도 수집(10분 주기)이 30분 넘게 실패하고 있습니다 - 그동안 커버리지·지연 알림은 낡은 값을 봅니다. 백엔드 로그의 '스코어 신선도 수집 실패'와 MysqlDown을 확인하세요."
 
-  # 자막 동기화 중단: 대기 영상이 30분 이어지면 울리고, 자막이 들어와 0이 되면 풀린다.
-  - interval: 1m
-    input_series:
-      - series: 'quantlime_videofeed_transcript_waiting_videos'
-        values: '_x10 7x40 0x20'
-    alert_rule_test:
-      - eval_time: 35m
-        alertname: TranscriptSyncStalled
-        exp_alerts: []
-      - eval_time: 45m
-        alertname: TranscriptSyncStalled
-        exp_alerts:
-          - exp_labels:
-              severity: warning
-            exp_annotations:
-              summary: "유튜브 자막 동기화 중단: 영상 7개가 24시간 넘게 대기"
-              description: "마지막 자막이 들어온 뒤 수집된 영상이 24시간 넘게 자막을 기다리고 있어 새 요약이 만들어지지 않습니다. 로컬 인프라와 백엔드를 켜면 자막이 운영으로 동기화되고, 로컬이 이미 받아 둔 자막은 scripts/sync-transcripts-to-prod.sh로 보냅니다. 발행 14일이 지난 영상은 삭제되니 그 전에 동기화하세요."
-      - eval_time: 60m
-        alertname: TranscriptSyncStalled
-        exp_alerts: []
-
   # 퀀트 엔진 실패율: 요약 실패만 쌓이면 울리지 않는다(2026-12-23 Gemini 예산 소진으로 오탐).
   - interval: 1m
     input_series:
       - series: 'python_engine_calls_total{endpoint="score",outcome="success"}'
         values: '0+1x30'
       - series: 'python_engine_calls_total{endpoint="summarize",outcome="failure"}'
-        values: '0+5x30'
-      - series: 'python_engine_calls_total{endpoint="transcribe",outcome="failure"}'
         values: '0+5x30'
     alert_rule_test:
       - eval_time: 25m

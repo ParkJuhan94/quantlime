@@ -31,6 +31,6 @@ public class TelegramDigestGenerator {
             .map(TelegramPost::getContent)
             .collect(Collectors.joining(CONTENT_SEPARATOR));
         return pythonEngineClient.summarize(
-            new SummarizeApiRequest(null, channel.getName(), combinedContent, "telegram"));
+            new SummarizeApiRequest(channel.getName(), combinedContent));
     }
 }

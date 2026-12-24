@@ -26,10 +26,7 @@ import com.quantlime.telegramfeed.implement.TelegramDigestReader;
 import com.quantlime.tradingflow.implement.StockInvestorTradingReader;
 import com.quantlime.videofeed.domain.Channel;
 import com.quantlime.videofeed.domain.Platform;
-import com.quantlime.videofeed.domain.VideoStatus;
 import com.quantlime.videofeed.implement.ChannelReader;
-import com.quantlime.videofeed.implement.VideoReader;
-import com.quantlime.videofeed.monitor.TranscriptBacklogMonitor;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -48,8 +45,6 @@ class AdminStatusServiceTest {
 
     private final ScoreFreshnessMonitor scoreFreshnessMonitor = mock(ScoreFreshnessMonitor.class);
     private final StockInvestorTradingReader stockInvestorTradingReader = mock(StockInvestorTradingReader.class);
-    private final TranscriptBacklogMonitor transcriptBacklogMonitor = mock(TranscriptBacklogMonitor.class);
-    private final VideoReader videoReader = mock(VideoReader.class);
     private final ChannelReader channelReader = mock(ChannelReader.class);
     private final TelegramDigestReader telegramDigestReader = mock(TelegramDigestReader.class);
     private final GeminiDailyQuotaGate geminiDailyQuotaGate = mock(GeminiDailyQuotaGate.class);
@@ -61,8 +56,8 @@ class AdminStatusServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new AdminStatusService(scoreFreshnessMonitor, stockInvestorTradingReader, transcriptBacklogMonitor,
-            videoReader, channelReader, telegramDigestReader, new GeminiQuotaReader(geminiDailyQuotaGate),
+        service = new AdminStatusService(scoreFreshnessMonitor, stockInvestorTradingReader, channelReader,
+            telegramDigestReader, new GeminiQuotaReader(geminiDailyQuotaGate),
             feedPostReader, feedCommentReader, refundReader, notificationReader,
             Clock.fixed(NOW.atZone(ClockConfig.KST).toInstant(), ClockConfig.KST));
     }
@@ -95,19 +90,12 @@ class AdminStatusServiceTest {
     @DisplayName("[콘텐츠 상태는 채널 중 가장 최근 수집 시각과 오늘 다이제스트의 마지막 생성 시각을 고르고, 꺼진 채널은 뺀다]")
     void getContentStatus_picksLatestTimes() {
         // given
-        List<Channel> youtube = List.of(channel(1, TODAY.atTime(12, 0)), channel(2, null),
-            channel(3, TODAY.atTime(12, 3)));
-        List<Channel> telegram = List.of(channel(11, TODAY.atTime(18, 0)), channel(12, TODAY.atTime(17, 0)));
+        List<Channel> telegram = List.of(channel(11, TODAY.atTime(18, 0)), channel(12, null));
         Channel disabled = channel(13, TODAY.atTime(20, 0));
         List<TelegramDigest> digests = List.of(digest(telegram.get(0), TODAY.atTime(13, 31)),
             digest(telegram.get(1), TODAY.atTime(13, 30)), digest(disabled, TODAY.atTime(14, 0)));
-        given(channelReader.findActive(Platform.YOUTUBE)).willReturn(youtube);
         given(channelReader.findActive(Platform.TELEGRAM)).willReturn(telegram);
         given(telegramDigestReader.findByDigestDate(TODAY)).willReturn(digests);
-        given(videoReader.countByStatus(VideoStatus.SELECTED)).willReturn(3L);
-        given(videoReader.countByStatus(VideoStatus.TRANSCRIBED)).willReturn(2L);
-        given(videoReader.countByStatus(VideoStatus.FAILED)).willReturn(1L);
-        given(transcriptBacklogMonitor.countOverdue()).willReturn(2L);
         given(geminiDailyQuotaGate.dailyBudget()).willReturn(18);
         given(geminiDailyQuotaGate.attemptsToday()).willReturn(14);
 
@@ -115,8 +103,6 @@ class AdminStatusServiceTest {
         ContentStatusResponse status = service.getContentStatus();
 
         // then
-        assertThat(status.video()).isEqualTo(
-            new ContentStatusResponse.VideoStatusSummary(3, 2, 2, 1, TODAY.atTime(12, 3)));
         assertThat(status.telegram()).isEqualTo(
             new ContentStatusResponse.TelegramStatusSummary(2, 2, TODAY.atTime(13, 31), TODAY.atTime(18, 0)));
         assertThat(status.gemini()).isEqualTo(new ContentStatusResponse.GeminiQuota(14, 18));
@@ -133,7 +119,6 @@ class AdminStatusServiceTest {
         ContentStatusResponse status = service.getContentStatus();
 
         // then
-        assertThat(status.video().lastCollectedAt()).isNull();
         assertThat(status.telegram().lastDigestAt()).isNull();
         assertThat(status.telegram().enabledChannels()).isZero();
         assertThat(status.gemini().used()).isEqualTo(18);

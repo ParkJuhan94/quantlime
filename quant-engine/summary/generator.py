@@ -1,11 +1,11 @@
-"""자막 텍스트 -> 구조화 AI 요약(JSON) 생성.
+"""텔레그램 하루치 글 -> 구조화 AI 요약(JSON) 생성.
 
 Gemini + `response_schema`(Pydantic 모델)로 JSON 스키마를 강제한다 -
 Anthropic Messages API처럼 프롬프트로 JSON을 "부탁"하고 수동으로
 `json.loads`하는 방식이 아니라, API 레벨에서 스키마 적합성이 보장돼
 malformed JSON 파싱 실패 자체가 구조적으로 없다(2026-07-29,
 Gemini/Groq/OpenRouter 무료 티어 비교 검토 후 채택 - 상세 근거는
-docs/CHANGELOG.md 참고. Groq는 자막 하나 분량(수천~1만여 토큰)이 무료
+docs/CHANGELOG.md 참고. Groq는 하루치 글 분량(수천~1만여 토큰)이 무료
 티어 TPM 6,000 한도를 넘거나 육박해 이 용도엔 부적합, Gemini는 1M
 토큰 컨텍스트+무료 RPD가 현재 실사용량 대비 넉넉함).
 
@@ -18,19 +18,16 @@ docs/CHANGELOG.md 참고. Groq는 자막 하나 분량(수천~1만여 토큰)이
 
 commentary.py(스코어 코멘트, Anthropic 유지)와 결과 처리 방식이 다르다 -
 commentary.py는 요청마다 휘발되는 보조 문구라 API 장애 시 규칙 기반
-템플릿으로 조용히 폴백하지만, 이 모듈의 결과는 Summary.model 컬럼에
+템플릿으로 조용히 폴백하지만, 이 모듈의 결과는 다이제스트의 model 컬럼에
 "어떤 모델이 분석했는지"까지 영속화되는 데이터라 가짜 폴백 문구를 진짜
 AI 분석인 것처럼 저장하면 안 된다(전역 CLAUDE.md "없는 데이터를 숫자로
 꾸며내지 않는다" 원칙과 동일한 이유) - API 키가 없거나 호출이 실패하면
 그냥 예외를 올려서 Spring이 실패로 처리(재시도 대상)하게 한다.
 
-긴 자막(대략 5만자 초과, 실제 관측된 영상들은 전부 이 문턱 아래라
-단일 호출로 충분했지만 몇 시간짜리 라이브 방송 등 예외적으로 긴 영상을
-대비한 안전장치 - Gemini의 1M 토큰 컨텍스트라면 사실 굳이 안 나눠도
-되지만, 청크 요약이 원본 그대로 넣는 것보다 최종 프롬프트 비용을
-줄여준다는 점은 여전히 유효해 그대로 유지)은 map-reduce로 처리한다 -
-transcript.fetcher의 chunk_text()로 나눈 뒤 청크별로 짧은 불릿 요약을
-먼저 뽑고, 그 불릿들을 모아 최종 구조화 요약을 한 번 더 생성한다.
+긴 글(대략 5만자 초과)은 map-reduce로 처리한다 - chunk_text()로 나눈 뒤
+청크별로 짧은 불릿 요약을 먼저 뽑고, 그 불릿들을 모아 최종 구조화 요약을
+한 번 더 생성한다. Gemini의 1M 토큰 컨텍스트라면 안 나눠도 되지만 최종
+프롬프트 비용이 줄어 유지한다.
 """
 
 from __future__ import annotations
@@ -43,14 +40,12 @@ from google import genai
 from google.genai import types
 from pydantic import BaseModel, Field
 
-from transcript.fetcher import chunk_text
-
 # 투자 권유 아님 고지 문구는 LLM이 매번 새로 생성하지 않고 고정 문자열을 쓴다
 # (2026-07-30 결정) - 컴플라이언스 성격의 문구가 호출마다 미묘하게 달라지는 걸
 # 막고, 출력 스키마에서 이 필드를 아예 빼 토큰도 아낀다.
 _FIXED_CAVEAT = "본 요약은 AI가 자동 생성한 정보 참고용 콘텐츠이며, 투자 권유나 매수·매도 추천이 아닙니다. 투자 판단과 그 결과에 대한 책임은 투자자 본인에게 있습니다."
 
-# 한 영상에 태깅되는 종목 수의 하드 캡. 실제 선별(어떤 종목을 포함할지)은
+# 다이제스트 하나에 태깅되는 종목 수의 하드 캡. 실제 선별(어떤 종목을 포함할지)은
 # 프롬프트 지시(_PROMPT_INSTRUCTIONS)가 담당하고, 이건 그게 실패했을 때의
 # 안전상한일 뿐이다 - Gemini의 maxItems 강제는 "가장 중요한 것"을 고르는 게
 # 아니라 생성 순서대로 자르는 방식이라(라이브 테스트로 확인, 8개 언급된
@@ -72,7 +67,7 @@ _MAX_MACRO_POINTS = 5
 # `Literal[...]`로 바꿔 API 레벨에서 값 자체를 강제하도록 보완.
 _MODEL = "gemini-3.5-flash-lite"
 _CHUNK_SUMMARY_MAX_OUTPUT_TOKENS = 300
-_LONG_TRANSCRIPT_THRESHOLD = 50_000
+_LONG_CONTENT_THRESHOLD = 50_000
 
 _client: genai.Client | None = None
 _client_initialized = False
@@ -124,24 +119,13 @@ class SummaryResult:
     output_tokens: int = 0
 
 
-_PROMPT_INTRO_YOUTUBE = (
-    "다음은 국내/해외 주식 투자 관련 유튜브 영상의 자막입니다. summary와 "
-    "key_points, macro_points는 반드시 한국어로 답하세요(자막이 한국어라도 "
-    "영어로 답하는 경우가 있어 명시함). 영상 핵심 내용을 2~4문장으로 "
-    "요약하세요.\n\n"
-)
-
-# 텔레그램은 음성인식 자막이 아니라 작성자가 직접 쓴 글이라 숫자/고유명사
-# 오인식 걱정이 없다는 점만 유튜브 인트로와 다르게 명시한다(Phase 8 P7-4) -
-# 아래 공통 지시사항(_PROMPT_INSTRUCTIONS_BODY)의 "자동 생성 자막은 숫자를
-# 잘못 인식하는 경우가 흔합니다" 문구가 텔레그램에는 맞지 않기 때문.
+# 음성인식 자막이 아니라 작성자가 직접 쓴 글이라 숫자/고유명사를 그대로 믿어도 된다.
 #
-# 2026-08-15부로 텔레그램 요약은 글 1건이 아니라 "채널×날짜" 단위 다이제스트로
-# 바뀌었다(하루 수십 건씩 올라오는 채널을 개별 요약하면 Gemini 쿼터 소모 대비
-# 정보 밀도가 낮다는 판단) - transcript_content 자리에 그날 게시글 여러 개를
-# 구분선(---)으로 이어붙인 텍스트가 들어오므로, 개별 나열이 아니라 하루치
-# 흐름을 종합해 요약하라는 지시를 명시한다.
-_PROMPT_INTRO_TELEGRAM = (
+# 요약은 글 1건이 아니라 "채널×날짜" 단위 다이제스트다(하루 수십 건씩 올라오는
+# 채널을 개별 요약하면 Gemini 쿼터 소모 대비 정보 밀도가 낮다는 판단,
+# 2026-08-15) - content에 그날 게시글 여러 개를 구분선(---)으로 이어붙인
+# 텍스트가 들어오므로, 개별 나열이 아니라 하루치 흐름을 종합해 요약하라고 명시한다.
+_PROMPT_INTRO = (
     "다음은 국내/해외 주식 투자 관련 텔레그램 채널에 하루 동안 올라온 여러 "
     "게시글을 구분선(---)으로 이어붙인 것입니다. 음성인식 자막이 아니라 "
     "작성자가 직접 작성한 글이므로 본문에 적힌 수치·고유명사는 그대로 신뢰해도 "
@@ -157,16 +141,16 @@ _PROMPT_INSTRUCTIONS_BODY = (
     "업종 전반, 매크로 이벤트 등)에 대한 코멘트만 key_points와 동일한 형식의 "
     "구문으로 뽑으세요. 해당 내용이 없으면 빈 배열로 두세요(억지로 채우지 "
     f"마세요) - 아무리 많아도 {_MAX_MACRO_POINTS}개를 넘기지 마세요.\n\n"
-    "mentioned_tickers는 자막에서 이름만 스치듯 언급된 종목이 아니라, 실제로 "
+    "mentioned_tickers는 본문에서 이름만 스치듯 언급된 종목이 아니라, 실제로 "
     "논의(실적/주가 흐름/전망/이슈 등)된 종목만 포함하세요. 목표는 5개 "
     f"이하이고, 아무리 많아도 {_MAX_TAGGED_TICKERS}개를 넘기지 마세요 - 애매하면 "
     "빼는 쪽을 택하세요.\n\n"
     "ticker_code는 국내 종목이면 6자리 숫자 코드(예: 005930), 해외 종목이면 "
     "티커 심볼(예: AAPL)로 답하세요. 정확한 코드/심볼을 모르면 그 종목은 "
     "mentioned_tickers에서 아예 빼세요 - 틀린 값을 추측해서 채우지 마세요. "
-    "ticker_name은 자막/제목에 실제로 나온 표현을 그대로 쓰고, 확실하지 않으면 "
+    "ticker_name은 본문에 실제로 나온 표현을 그대로 쓰고, 확실하지 않으면 "
     "비워두세요(새로 지어내지 마세요).\n\n"
-    'confidence(0.0~1.0)는 "이 종목이 영상에서 스치듯 언급된 게 아니라 실제로 '
+    'confidence(0.0~1.0)는 "이 종목이 본문에서 스치듯 언급된 게 아니라 실제로 '
     '유의미하게 논의됐다는 확신도"를 뜻합니다 - 종목별로 실제 논의 비중에 '
     "따라 차등을 두세요(모든 종목에 같은 값을 반복해서 채우지 마세요). "
     "confidence가 낮게 나올 것 같은 종목은 애초에 mentioned_tickers에서 "
@@ -179,40 +163,18 @@ _PROMPT_INSTRUCTIONS_BODY = (
     "권유 표현은 피하세요."
 )
 
-# 유튜브 자막은 음성인식 오류로 숫자를 잘못 인식하는 경우가 흔해 이 캐비엇을
-# 별도로 덧붙인다 - 텔레그램은 작성자가 직접 쓴 글이라 이 문구를 붙이면
-# 인트로(_PROMPT_INTRO_TELEGRAM)의 "본문 수치를 그대로 신뢰해도 됩니다"와
-# 모순되므로 유튜브에만 적용한다.
-_PROMPT_CAVEAT_YOUTUBE_TRANSCRIPT_ERROR = "(자동 생성 자막은 숫자를 잘못 인식하는 경우가 흔합니다.)"
 
-
-def generate_summary(
-    video_title: str | None,
-    channel_name: str,
-    transcript_content: str,
-    source_kind: Literal["youtube", "telegram"] = "youtube",
-) -> SummaryResult:
+def generate_summary(channel_name: str, content: str) -> SummaryResult:
     input_tokens = 0
     output_tokens = 0
 
-    if len(transcript_content) > _LONG_TRANSCRIPT_THRESHOLD:
-        transcript_content, chunk_input, chunk_output = _condense_long_transcript(transcript_content)
+    if len(content) > _LONG_CONTENT_THRESHOLD:
+        content, chunk_input, chunk_output = _condense_long_content(content)
         input_tokens += chunk_input
         output_tokens += chunk_output
 
     client = _get_client()
-    is_telegram = source_kind == "telegram"
-    intro = _PROMPT_INTRO_TELEGRAM if is_telegram else _PROMPT_INTRO_YOUTUBE
-    caveat = "" if is_telegram else f"\n\n{_PROMPT_CAVEAT_YOUTUBE_TRANSCRIPT_ERROR}"
-    # 텔레그램은 제목이 없는 글이라 "영상 제목" 줄 자체를 생략한다(video_title=None).
-    title_line = f"영상 제목: {video_title}\n" if video_title else ""
-    content_label = "본문" if is_telegram else "자막"
-    prompt = (
-        f"{intro}{_PROMPT_INSTRUCTIONS_BODY}{caveat}\n\n"
-        f"채널명: {channel_name}\n"
-        f"{title_line}"
-        f"{content_label}:\n{transcript_content}"
-    )
+    prompt = f"{_PROMPT_INTRO}{_PROMPT_INSTRUCTIONS_BODY}\n\n채널명: {channel_name}\n본문:\n{content}"
     response = client.models.generate_content(
         model=_MODEL,
         contents=prompt,
@@ -247,8 +209,8 @@ def generate_summary(
     )
 
 
-def _condense_long_transcript(content: str) -> tuple[str, int, int]:
-    """긴 자막을 청크별 불릿 요약으로 축약한다. (축약된 텍스트, 누적 input_tokens,
+def _condense_long_content(content: str) -> tuple[str, int, int]:
+    """긴 글을 청크별 불릿 요약으로 축약한다. (축약된 텍스트, 누적 input_tokens,
     누적 output_tokens)를 반환해 호출부가 전체 토큰 사용량을 정확히 합산할 수 있게 한다."""
     client = _get_client()
     bullet_summaries = []
@@ -258,7 +220,7 @@ def _condense_long_transcript(content: str) -> tuple[str, int, int]:
         response = client.models.generate_content(
             model=_MODEL,
             contents=(
-                "다음은 긴 영상 자막의 일부입니다. 핵심 내용만 한국어 불릿 "
+                "다음은 긴 본문의 일부입니다. 핵심 내용만 한국어 불릿 "
                 f"3개 이내로 축약하세요(다른 설명 없이 불릿만):\n\n{chunk}"
             ),
             config=types.GenerateContentConfig(
@@ -269,3 +231,22 @@ def _condense_long_transcript(content: str) -> tuple[str, int, int]:
         total_output += response.usage_metadata.candidates_token_count or 0
         bullet_summaries.append((response.text or "").strip())
     return "\n\n".join(bullet_summaries), total_input, total_output
+
+
+def chunk_text(content: str, max_chars: int = 6000, overlap_chars: int = 200) -> list[str]:
+    """긴 글을 겹치는 구간이 있는 고정 길이 조각으로 나눈다.
+
+    문장 경계는 보지 않는다. 대신 overlap으로 조각 경계에서 문맥이 잘리는 것을 줄인다.
+    """
+    if max_chars <= overlap_chars:
+        raise ValueError("max_chars는 overlap_chars보다 커야 합니다.")
+    if len(content) <= max_chars:
+        return [content] if content else []
+
+    chunks: list[str] = []
+    start = 0
+    step = max_chars - overlap_chars
+    while start < len(content):
+        chunks.append(content[start : start + max_chars])
+        start += step
+    return chunks

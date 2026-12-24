@@ -9,7 +9,6 @@ import { OAuthCallbackPage } from './pages/OAuthCallbackPage'
 import { HomePage } from './pages/HomePage'
 import { FeedPage } from './pages/FeedPage'
 import { ExpertOpinionPage } from './pages/ExpertOpinionPage'
-import { VideoFeedPage } from './pages/VideoFeedPage'
 import { TelegramFeedPage } from './pages/TelegramFeedPage'
 import { NoticeDetailPage } from './pages/NoticeDetailPage'
 import { NoticeListPage } from './pages/NoticeListPage'
@@ -76,7 +75,8 @@ function App() {
               <Route path="/" element={<HomePage />} />
               <Route path="/feed" element={<FeedPage />} />
               <Route path="/opinions" element={<ExpertOpinionPage />} />
-              <Route path="/videos" element={<VideoFeedPage />} />
+              {/* 예전 유튜브 요약 주소. 북마크와 검색 결과가 끊기지 않게 새 화면으로 보낸다 */}
+              <Route path="/videos" element={<Navigate to="/opinions" replace />} />
               <Route path="/telegram" element={<TelegramFeedPage />} />
               <Route path="/notices" element={<NoticeListPage />} />
               <Route path="/notices/:noticeId" element={<NoticeDetailPage />} />

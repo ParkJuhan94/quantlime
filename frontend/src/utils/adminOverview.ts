@@ -79,7 +79,6 @@ export const DAY_EVENT_STATE_LABELS: Record<DayEventState, string> = {
 const REFRESH_AT = 15 * 60 + 36
 const FLOW_AT = 18 * 60 + 30
 const BACKTEST_AT = 16 * 60 + 30
-const VIDEO_SLOTS = [12 * 60, 19 * 60]
 const DIGEST_SLOTS = [8 * 60 + 30, 13 * 60 + 30, 20 * 60 + 5]
 const SUBSCRIPTION_AT = 19 * 60 + 45
 const OVERSEAS_RANKING_AT = 8 * 60 + 30
@@ -198,22 +197,6 @@ export function buildDayLanes(input: OverviewInput, now: KoreaNow): DayLane[] {
       // 수급 갱신 자체는 실행 기록이 없다. 갱신이 중단 없이 끝나야 이어서 도는 점수 계산을 근거로 쓴다.
       // 걸린 시간은 점수 계산 몫뿐이라 갱신 시간으로 읽히지 않게 적지 않는다
       events: jobEvents('flowScoreJob', '갱신과 점수', isWeekday ? FLOW_AT : null, executions, now, false),
-    },
-    {
-      title: '영상',
-      summary: summaryOf(contents, ({ video }) =>
-        [
-          `자막 대기 ${video.waitingTranscript}`,
-          `요약 대기 ${video.waitingSummary}`,
-          ...(video.failed > 0 ? [`실패 ${video.failed}`] : []),
-        ].join(' · '),
-      ),
-      events: slotEvents(
-        VIDEO_SLOTS.map((at) => ({ at, label: '수집' })),
-        content?.video.lastCollectedAt ?? null,
-        now,
-        contents,
-      ),
     },
     {
       title: '텔레그램',
@@ -345,25 +328,15 @@ function scoreIssues({ groups }: AdminScoreStatus, refreshing: boolean): Overvie
   return issues
 }
 
-function contentIssues({ video, gemini }: AdminContentStatus): OverviewIssue[] {
+function contentIssues({ gemini }: AdminContentStatus): OverviewIssue[] {
   const issues: OverviewIssue[] = []
-  if (video.overdueTranscript > 0) {
-    issues.push({
-      id: 'transcript',
-      tone: 'warn',
-      tag: '자막 대기',
-      text: `영상 ${video.overdueTranscript}건이 24시간 넘게 자막을 기다려요`,
-      detail: '자막은 로컬에서 받아 올려야 채워져요',
-      action: { label: '영상 보기', to: '/admin/video-feed' },
-    })
-  }
   if (gemini.budget > 0 && gemini.used >= gemini.budget) {
     issues.push({
       id: 'gemini',
       tone: 'warn',
       tag: '호출 한도',
       text: `오늘 Gemini 호출 ${gemini.budget}회를 모두 썼어요`,
-      detail: '남은 요약과 다이제스트는 자정에 한도가 초기화된 뒤 처리할 수 있어요',
+      detail: '남은 다이제스트는 자정에 한도가 초기화된 뒤 처리할 수 있어요',
     })
   }
   return issues
@@ -419,7 +392,7 @@ export function buildIssues({ scores, contents, community, executions }: Overvie
 
 const AREA_LABELS: Record<keyof OverviewInput, string> = {
   scores: '점수와 수급',
-  contents: '영상과 텔레그램',
+  contents: '텔레그램',
   community: '신고와 환불',
   executions: '배치 실행 기록',
 }
@@ -462,13 +435,11 @@ export function coverageText(scored: number, target: number): string {
 
 export function menuBadges(data: {
   executions?: BatchExecution[]
-  contents?: AdminContentStatus
   community?: AdminCommunityStatus
 }): Record<string, number> {
-  const { executions, contents, community } = data
+  const { executions, community } = data
   return {
     '/admin/batch': executions ? openFailures(executions).length : 0,
-    '/admin/video-feed': contents?.video.overdueTranscript ?? 0,
     '/admin/moderation': community ? community.hiddenPosts + community.hiddenComments : 0,
     '/admin/payments': community?.unresolvedRefunds ?? 0,
   }

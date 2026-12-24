@@ -34,7 +34,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
 
-// VideoRetentionServiceTest와 동일한 이유(실제 여러 테이블에 걸친 삭제 검증)로
+// 실제 여러 테이블에 걸친 삭제를 검증하려고
 // 격리된 Testcontainers MySQL(DataJpaTestSupport)에서 실제 DELETE까지 확인한다.
 @Tag("integration")
 class TelegramPostRetentionServiceTest extends DataJpaTestSupport {
@@ -98,7 +98,7 @@ class TelegramPostRetentionServiceTest extends DataJpaTestSupport {
         // when
         TelegramRetentionResult result = telegramPostRetentionService.deleteOlderThanRetention();
         // deleteAllByIdInBatch는 벌크 DELETE라 영속성 컨텍스트를 자동으로 비우지
-        // 않는다(VideoRetentionServiceTest와 동일 이유) - flush+clear로 강제 초기화.
+        // 않는다 - flush+clear로 강제 초기화.
         entityManager.flush();
         entityManager.clear();
 

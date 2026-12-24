@@ -17,11 +17,7 @@ import com.quantlime.telegramfeed.repository.TelegramDigestRepository;
 import com.quantlime.user.UserFixture;
 import com.quantlime.user.domain.User;
 import com.quantlime.videofeed.domain.Channel;
-import com.quantlime.videofeed.domain.ChannelFilterConfig;
-import com.quantlime.videofeed.domain.Platform;
-import com.quantlime.videofeed.domain.Video;
-import com.quantlime.videofeed.domain.VideoStatus;
-import com.quantlime.videofeed.repository.VideoRepository;
+import com.quantlime.videofeed.domain.TelegramFilterConfig;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -51,9 +47,6 @@ class AdminStatusQueryTest extends DataJpaTestSupport {
 
     @Autowired
     private NotificationRepository notificationRepository;
-
-    @Autowired
-    private VideoRepository videoRepository;
 
     @Autowired
     private TelegramDigestRepository telegramDigestRepository;
@@ -105,21 +98,16 @@ class AdminStatusQueryTest extends DataJpaTestSupport {
     }
 
     @Test
-    @DisplayName("[영상은 상태별로, 다이제스트는 그날 것만 센다]")
-    void countVideosAndDigests() {
+    @DisplayName("[다이제스트는 그날 것만 센다]")
+    void countDigests() {
         // given
-        Channel channel = entityManager.persist(Channel.of(Platform.YOUTUBE, "UC-status", "UU-status", "테스트 채널", 10,
-            new ChannelFilterConfig(180, 1.5, 5, List.of(), List.of())));
-        Video selected = Video.of(channel, "selected", "제목", NOW, 300, 100L, NOW);
-        selected.markSelected();
-        entityManager.persist(selected);
-        entityManager.persist(Video.of(channel, "discovered", "제목", NOW, 300, 100L, NOW));
+        Channel channel = entityManager.persist(Channel.ofTelegram("status", "테스트 채널", 10,
+            new TelegramFilterConfig(300, List.of())));
         LocalDate today = NOW.toLocalDate();
         entityManager.persist(TelegramDigest.of(channel, today, "model", "{}", 1, 1));
         entityManager.persistAndFlush(TelegramDigest.of(channel, today.minusDays(1), "model", "{}", 1, 1));
 
         // when & then
-        assertThat(videoRepository.countByStatus(VideoStatus.SELECTED)).isEqualTo(1);
         assertThat(telegramDigestRepository.findByDigestDate(today)).singleElement()
             .satisfies(digest -> assertThat(digest.getDigestDate()).isEqualTo(today));
     }

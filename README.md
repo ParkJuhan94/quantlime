@@ -29,8 +29,8 @@
 | 홈 — 지수와 실시간 랭킹 | 종목 상세 — 종합 스코어와 차트 |
 |:---:|:---:|
 | <img src="assets/readme/home.jpg" width="480" alt="홈 화면"> | <img src="assets/readme/stock-detail.jpg" width="480" alt="종목 상세 화면"> |
-| **유튜브 요약 — 영상 요약과 종목 태깅** | **운영 — Grafana 대시보드** |
-| <img src="assets/readme/video-summary.jpg" width="480" alt="유튜브 요약 화면"> | <img src="assets/readme/grafana.jpg" width="480" alt="Grafana 대시보드"> |
+| **전문가 의견 — 날짜별 종합과 사람별 근거** | **운영 — Grafana 대시보드** |
+| <img src="assets/readme/expert-opinions.jpg" width="480" alt="전문가 의견 화면"> | <img src="assets/readme/grafana.jpg" width="480" alt="Grafana 대시보드"> |
 
 <br>
 
@@ -47,7 +47,7 @@ flowchart LR
     Core -->|"이벤트 발행"| Broker{{"Kafka 호환 브로커<br/>(Redpanda)"}}
     Broker --> Event["event<br/>컨슈머 · 재시도 · DLT"]
     Event --> Core
-    Core -.->|"영상·채널 요약"| LLM["Gemini"]
+    Core -.->|"텔레그램 요약"| LLM["Gemini"]
     Core -.->|"푸시 · 알림"| Out["FCM · Slack"]
     Core -. "메트릭 · 로그" .-> Obs["Prometheus · Loki<br/>→ Grafana · Alertmanager"]
 ```
@@ -77,7 +77,8 @@ quantlime/
 | `common` · `client-support` | 공통 예외·유틸, 외부 호출 타임아웃·재시도 공통 설정 |
 | `toss` · `kis` · `naver` · `upbit` · `tradingview` | 시세·종목 데이터 연동(토스증권, 한국투자증권 종목 마스터, 네이버 금융, 업비트, 트레이딩뷰) |
 | `dart` | 전자공시(DART) 연동 |
-| `youtube` · `telegram` · `python` · `sync` | 투자 콘텐츠 수집(유튜브·텔레그램)과 요약·퀀트 엔진 연동 |
+| `telegram` · `python` | 텔레그램 수집, 요약·퀀트 엔진 연동 |
+| `s3` | 날짜별 전문가 의견 파일 읽기 |
 | `tosspayments` · `oauth` | 구독 결제(자동결제), 소셜 로그인 |
 | `slack` · `firebase` | 알림 채널(Slack, FCM 푸시) |
 

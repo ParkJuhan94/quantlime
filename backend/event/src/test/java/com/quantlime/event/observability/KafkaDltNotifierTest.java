@@ -69,14 +69,14 @@ class KafkaDltNotifierTest {
     void notify_suppressedDomain_incrementsCounterButSkipsSlack() {
         // given
         KafkaDltNotifier notifier = new KafkaDltNotifier(
-            registry, slackWebhookClient, new KafkaDltProperties(Set.of("videofeed-transcript")));
+            registry, slackWebhookClient, new KafkaDltProperties(Set.of("market-price-refresh")));
 
         // when
-        notifier.notify("videofeed-transcript", "video.selected", "videoId=1");
+        notifier.notify("market-price-refresh", "price.refresh.requested", "stockCode=005930");
 
         // then
         double count = registry.get("dlt.messages")
-            .tags("domain", "videofeed-transcript", "topic", "video.selected")
+            .tags("domain", "market-price-refresh", "topic", "price.refresh.requested")
             .counter().count();
         assertThat(count).isEqualTo(1.0);
         verifyNoInteractions(slackWebhookClient);
@@ -87,7 +87,7 @@ class KafkaDltNotifierTest {
     void notify_domainNotInSuppressedSet_stillSendsSlack() {
         // given
         KafkaDltNotifier notifier = new KafkaDltNotifier(
-            registry, slackWebhookClient, new KafkaDltProperties(Set.of("videofeed-transcript")));
+            registry, slackWebhookClient, new KafkaDltProperties(Set.of("market-price-refresh")));
 
         // when
         notifier.notify("payment-webhook", "payment.webhook.received", "payloadHash=abc");

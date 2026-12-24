@@ -235,28 +235,9 @@ class CrossSectionNormalizeResponse(BaseModel):
     items: list[CrossSectionNormalizedItem]
 
 
-class TranscribeRequest(BaseModel):
-    video_id: str
-
-
-class TranscribeResponse(BaseModel):
-    available: bool
-    source: str | None = None
-    lang: str | None = None
-    content: str | None = None
-    char_count: int | None = None
-    reason: str | None = None
-
-
 class SummarizeRequest(BaseModel):
-    # 텔레그램 글은 제목이 없는 짧은 게시물이라 video_title 없이 채널명+본문만
-    # 넘어온다(Phase 8 P7-4). source_kind 기본값을 "youtube"로 둬 기존 Java
-    # 호출부(SummarizeApiRequest 3-arg 생성자)가 이 필드를 안 보내도 그대로
-    # 동작한다.
-    video_title: str | None = None
     channel_name: str
-    transcript_content: str
-    source_kind: Literal["youtube", "telegram"] = "youtube"
+    content: str
 
 
 class TickerMentionResponse(BaseModel):

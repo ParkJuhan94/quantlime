@@ -13,8 +13,7 @@ import org.junit.jupiter.api.Test;
 
 /**
  * 레이어 참조 방향 규칙(순방향으로만 참조, 하위 레이어를 건너뛰지 않음, 하위 레이어는
- * 상위 레이어를 모름)을 {@code com.quantlime.telegramfeed} 패키지에 한해 고정한다
- * ({@code VideoFeedLayerArchitectureTest}와 같은 패턴, 구현 레이어 분리 직후).
+ * 상위 레이어를 모름)을 {@code com.quantlime.telegramfeed} 패키지에 한해 고정한다.
  *
  * <p>Repository만 다루던 {@code *PersistService}/{@code TelegramPostRetentionDeleteService}는
  * 저장·삭제 전용이라 {@code implement}의 {@code *Appender}/{@code TelegramPostRemover}로

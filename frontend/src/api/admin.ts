@@ -1,6 +1,5 @@
 import { apiClient } from './client'
 import type {
-  AdminBacklogVideo,
   AdminChannel,
   AdminCommunityStatus,
   AdminContentStatus,
@@ -82,44 +81,6 @@ export async function deletePost(postId: number): Promise<void> {
 
 export async function deleteComment(commentId: number): Promise<void> {
   await apiClient.delete(`/api/admin/feed-moderation/comments/${commentId}`)
-}
-
-// ---- 영상(유튜브) 수집 ----
-
-export async function getVideoBacklog(): Promise<AdminBacklogVideo[]> {
-  const { data } = await apiClient.get<AdminBacklogVideo[]>('/api/admin/feed/videos/backlog')
-  return data
-}
-
-export async function getVideoChannels(): Promise<AdminChannel[]> {
-  const { data } = await apiClient.get<AdminChannel[]>('/api/admin/feed/channels')
-  return data
-}
-
-export async function collectVideos(): Promise<CollectResult[]> {
-  const { data } = await apiClient.post<CollectResult[]>('/api/admin/feed/collect')
-  return data
-}
-
-// 아래 두 호출의 응답은 처리 결과가 아니라 이벤트 "발행 건수"다(실제 처리는 Kafka 컨슈머가 비동기로 한다)
-export async function republishTranscribe(): Promise<number> {
-  const { data } = await apiClient.post<number>('/api/admin/feed/transcribe')
-  return data
-}
-
-export async function republishSummarize(): Promise<number> {
-  const { data } = await apiClient.post<number>('/api/admin/feed/summarize')
-  return data
-}
-
-export async function initializeVelocity(channelId: number): Promise<number> {
-  const { data } = await apiClient.post<number>(`/api/admin/feed/channels/${channelId}/velocity/initialize`)
-  return data
-}
-
-export async function cleanupVideos(): Promise<number> {
-  const { data } = await apiClient.post<number>('/api/admin/feed/retention/cleanup')
-  return data
 }
 
 // ---- 텔레그램 수집 ----

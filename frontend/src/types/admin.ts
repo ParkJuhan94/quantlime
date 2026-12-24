@@ -28,28 +28,13 @@ export interface AdminFeedComment {
   createdAt: string
 }
 
-// 영상·텔레그램 수집 관리에서 쓰는 채널 요약(백엔드 응답의 필요한 필드만)
+// 텔레그램 수집 관리에서 쓰는 채널 요약(백엔드 응답의 필요한 필드만)
 export interface AdminChannel {
   channelId: number
   name: string
   enabled: boolean
   priority: number
   lastCollectedAt: string | null
-  // 영상 채널에만 있다(텔레그램은 없음)
-  medianVelocity?: number | null
-}
-
-// 아직 요약까지 끝나지 않은 영상. status는 백엔드 VideoStatus 이름이다
-export interface AdminBacklogVideo {
-  videoId: number
-  externalVideoId: string
-  title: string
-  channelName: string
-  status: 'SELECTED' | 'TRANSCRIBED' | 'FAILED'
-  failReason: string | null
-  collectedAt: string
-  // 24시간 넘게 자막을 기다리는 영상(메뉴 건수와 같은 기준)
-  overdue: boolean
 }
 
 export interface CollectResult {
@@ -190,13 +175,6 @@ export interface AdminScoreStatus {
 }
 
 export interface AdminContentStatus {
-  video: {
-    waitingTranscript: number
-    overdueTranscript: number
-    waitingSummary: number
-    failed: number
-    lastCollectedAt: string | null
-  }
   telegram: {
     enabledChannels: number
     digestedChannels: number

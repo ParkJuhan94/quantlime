@@ -15,8 +15,7 @@ import com.quantlime.infra.telegram.dto.TelegramPreviewMessage;
 import com.quantlime.infra.telegram.dto.TelegramPreviewPage;
 import com.quantlime.telegramfeed.dto.TelegramCollectionOutcome;
 import com.quantlime.videofeed.domain.Channel;
-import com.quantlime.videofeed.domain.ChannelFilterConfig;
-import com.quantlime.videofeed.domain.Platform;
+import com.quantlime.videofeed.domain.TelegramFilterConfig;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -52,8 +51,7 @@ class TelegramPostCollectorTest {
     void setUp() {
         collector = new TelegramPostCollector(previewClient, telegramPostReader,
             new TelegramApiProperties("https://t.me/s", "test-agent", 0L), Clock.systemDefaultZone());
-        channel = Channel.of(Platform.TELEGRAM, HANDLE, HANDLE, "텔레그램 채널", 10,
-            new ChannelFilterConfig(0, 0.0, 0, List.of(), List.of()));
+        channel = Channel.ofTelegram(HANDLE, "텔레그램 채널", 10, new TelegramFilterConfig(300, List.of()));
     }
 
     private TelegramPreviewMessage message(long id, LocalDateTime publishedAt) {

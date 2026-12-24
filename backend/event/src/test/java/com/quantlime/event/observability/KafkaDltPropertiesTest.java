@@ -28,8 +28,8 @@ class KafkaDltPropertiesTest {
     @DisplayName("[쉼표로 구분한 도메인 목록이 집합으로 바인딩된다]")
     void bindsCommaSeparatedDomains() {
         runner
-            .withPropertyValues("kafka.dlt.slack-suppressed-domains=videofeed-transcript, telegram-digest")
+            .withPropertyValues("kafka.dlt.slack-suppressed-domains=market-price-refresh, telegram-digest")
             .run(context -> assertThat(context.getBean(KafkaDltProperties.class).slackSuppressedDomains())
-                .containsExactlyInAnyOrder("videofeed-transcript", "telegram-digest"));
+                .containsExactlyInAnyOrder("market-price-refresh", "telegram-digest"));
     }
 }

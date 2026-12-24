@@ -9,7 +9,6 @@ import com.quantlime.adminstatus.dto.response.CommunityStatusResponse;
 import com.quantlime.adminstatus.dto.response.ContentStatusResponse;
 import com.quantlime.adminstatus.dto.response.ContentStatusResponse.GeminiQuota;
 import com.quantlime.adminstatus.dto.response.ContentStatusResponse.TelegramStatusSummary;
-import com.quantlime.adminstatus.dto.response.ContentStatusResponse.VideoStatusSummary;
 import com.quantlime.adminstatus.dto.response.ScoreStatusResponse;
 import com.quantlime.adminstatus.dto.response.ScoreStatusResponse.GroupStatus;
 import com.quantlime.adminstatus.dto.response.ScoreStatusResponse.MarketStatus;
@@ -71,17 +70,13 @@ class AdminStatusControllerTest {
     }
 
     @Test
-    @DisplayName("[콘텐츠 상태는 영상, 텔레그램, Gemini 한도를 나눠 돌려준다]")
+    @DisplayName("[콘텐츠 상태는 텔레그램, Gemini 한도를 나눠 돌려준다]")
     void contents() throws Exception {
         given(adminStatusService.getContentStatus()).willReturn(new ContentStatusResponse(
-            new VideoStatusSummary(3, 2, 1, 0, LocalDateTime.of(2026, 12, 23, 12, 0, 5)),
             new TelegramStatusSummary(5, 4, null, null), new GeminiQuota(14, 18)));
 
         mockMvc.perform(get("/api/admin/status/contents"))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.video.waitingTranscript").value(3))
-            .andExpect(jsonPath("$.video.overdueTranscript").value(2))
-            .andExpect(jsonPath("$.video.lastCollectedAt").value("2026-12-23T12:00:05"))
             .andExpect(jsonPath("$.telegram.digestedChannels").value(4))
             .andExpect(jsonPath("$.telegram.lastDigestAt").isEmpty())
             .andExpect(jsonPath("$.gemini.used").value(14))

@@ -10,7 +10,7 @@ import { ProfileMenu } from './ProfileMenu'
 import { NotificationBell } from './NotificationBell'
 import { ThemeToggle } from './ThemeToggle'
 import { LoginModal } from '../auth/LoginModal'
-import { PlatformLogo } from '../common/PlatformLogo'
+import { TelegramLogo } from '../common/TelegramLogo'
 
 const navLinkClassName = ({ isActive }: { isActive: boolean }) =>
   `rounded-lg px-2.5 py-1.5 text-sm transition hover:bg-gray-100 ${
@@ -116,7 +116,7 @@ export function AppHeader({ onLoggedOut, showThemeToggle = false }: AppHeaderPro
                 </NavLink>
                 <NavLink to="/telegram" className={navLinkClassName} onClick={() => setMobileNavOpen(false)}>
                   <span className="flex items-center gap-1.5">
-                    <PlatformLogo platform="telegram" className="h-4 w-4" />
+                    <TelegramLogo className="h-4 w-4" />
                     텔레그램 요약
                   </span>
                 </NavLink>
@@ -184,7 +184,7 @@ export function AppHeader({ onLoggedOut, showThemeToggle = false }: AppHeaderPro
           </NavLink>
           <NavLink to="/telegram" className={navLinkClassName}>
             <span className="flex items-center gap-1.5">
-              <PlatformLogo platform="telegram" className="h-4 w-4" />
+              <TelegramLogo className="h-4 w-4" />
               텔레그램 요약
             </span>
           </NavLink>

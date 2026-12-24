@@ -2,7 +2,6 @@ import { useQuery } from '@tanstack/react-query'
 import { getTelegramDigestDetail, getTelegramDigests, getTelegramFeedChannels } from '../../api/telegramFeed'
 import { queryKeys } from '../queryKeys'
 
-// hooks/queries/useVideoFeed.ts와 구조적으로 동일(Phase 8 P7-F2).
 export function useTelegramDigestsQuery(tickerCode?: string, channelId?: number, date?: string) {
   return useQuery({
     queryKey: queryKeys.telegramFeed(tickerCode, channelId, date),
