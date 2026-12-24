@@ -12,6 +12,8 @@ public interface ExpertOpinionDayRepository extends JpaRepository<ExpertOpinionD
 
     Optional<ExpertOpinionDay> findByOpinionDate(LocalDate opinionDate);
 
+    boolean existsByOpinionDate(LocalDate opinionDate);
+
     Optional<ExpertOpinionDay> findFirstByOrderByOpinionDateDesc();
 
     @Query("select max(d.opinionDate) from ExpertOpinionDay d where d.opinionDate < :date")

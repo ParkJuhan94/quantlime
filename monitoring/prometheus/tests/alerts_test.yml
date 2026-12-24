@@ -572,6 +572,24 @@ tests:
         alertname: ScoreMarketCoverageLow
         exp_alerts: []
 
+  # 전문가 의견 누락: 기동 직후 가져오기가 끝나기 전의 1은 30분을 못 채워 울리지 않고, 계속 없으면 울린다.
+  - interval: 1m
+    input_series:
+      - series: 'quantlime_expert_opinion_overdue'
+        values: 'NaN 1x15 0x20 1x40'
+    alert_rule_test:
+      - eval_time: 35m
+        alertname: ExpertOpinionMissing
+        exp_alerts: []
+      - eval_time: 75m
+        alertname: ExpertOpinionMissing
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+            exp_annotations:
+              summary: "직전 거래일의 전문가 의견이 없음"
+              description: "직전 거래일의 전문가 의견이 화면에 없습니다. 데일리를 쉬었다면 무시해도 됩니다. 만들었다면 맥의 ai-video에서 `python3 shared/quantlime.py --sync`를 돌립니다. 이미 올렸다면 백엔드 로그에서 '전문가 의견'을 찾아 S3 조회 실패나 파일 형식 오류를 확인합니다."
+
   # 정규화 누락: 스코어는 있는데 백분위가 0건이면 울린다. 스코어가 없는 그룹(0/0)은 울리지 않는다.
   - interval: 1m
     input_series:

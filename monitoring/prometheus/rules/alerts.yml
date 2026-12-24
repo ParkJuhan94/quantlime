@@ -438,6 +438,20 @@ groups:
           summary: "스코어 신선도 수집 중단"
           description: "스코어 신선도 수집(10분 주기)이 30분 넘게 실패하고 있습니다 - 그동안 커버리지·지연 알림은 낡은 값을 봅니다. 백엔드 로그의 '스코어 신선도 수집 실패'와 MysqlDown을 확인하세요."
 
+  # --- 전문가 의견: 직전 거래일 의견 누락 ---
+  # 의견은 데일리 영상을 만들 때 로컬에서 S3로 올린다. 올리기를 빠뜨려도 서버에는 에러가 없어 결과(DB에 그 날짜가 있는지)를
+  # 본다. 기동 직후에는 가져오기(10분 주기)가 끝나기 전일 수 있어 30분을 기다린다. 데일리를 일부러 쉰 날에도 울린다.
+  - name: quantlime-expert-opinion
+    rules:
+      - alert: ExpertOpinionMissing
+        expr: quantlime_expert_opinion_overdue == 1
+        for: 30m
+        labels:
+          severity: warning
+        annotations:
+          summary: "직전 거래일의 전문가 의견이 없음"
+          description: "직전 거래일의 전문가 의견이 화면에 없습니다. 데일리를 쉬었다면 무시해도 됩니다. 만들었다면 맥의 ai-video에서 `python3 shared/quantlime.py --sync`를 돌립니다. 이미 올렸다면 백엔드 로그에서 '전문가 의견'을 찾아 S3 조회 실패나 파일 형식 오류를 확인합니다."
+
   # --- 리소스: JVM 힙 + 호스트 메모리/디스크 ---
   # 호스트 메모리/디스크 알림은 원래 CloudWatch 커스텀 메트릭+SNS로 별도
   # 구성했었는데, Slack 단일 창으로 통합하기 위해 이 PLG 스택으로
