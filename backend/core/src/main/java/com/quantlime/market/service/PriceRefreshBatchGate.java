@@ -3,8 +3,12 @@ package com.quantlime.market.service;
 import com.quantlime.score.domain.PeerGroup;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.redis.core.Cursor;
+import org.springframework.data.redis.core.ScanOptions;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Component;
 
@@ -35,6 +39,7 @@ public class PriceRefreshBatchGate {
     // 락(MarketDataRefreshService.LOCK_TTL=120분)보다 길게 잡아, 락이 풀린 뒤에야 청소되게 한다.
     private static final Duration KEY_TTL = Duration.ofHours(3);
     private static final Duration POLL_INTERVAL = Duration.ofSeconds(2);
+    private static final int SCAN_COUNT = 1000;
 
     private final StringRedisTemplate redisTemplate;
 
@@ -80,6 +85,26 @@ public class PriceRefreshBatchGate {
         String failedKey = failedKey(runId, peerGroup);
         redisTemplate.opsForSet().add(failedKey, stockCode);
         redisTemplate.expire(failedKey, KEY_TTL);
+    }
+
+    /**
+     * 남아 있는 모든 배치의 키를 지운다. 배치 도중 서버가 죽으면 종목 메시지가 토픽에 남는데, 키의 TTL(3시간)이 살아 있으면
+     * 재기동 뒤 컨슈머가 그 메시지를 전부 처리하고 나서야 새 배치로 넘어간다(2026-12-24 운영에서 약 3,700건에 27분). 키를
+     * 지우면 {@link #isActive}가 false라 바로 건너뛴다. 진행 중인 배치가 없다고 확신할 수 있는 기동 직후에만 부를 것.
+     *
+     * @return 지운 키 수
+     */
+    public long discardAll() {
+        List<String> keys = new ArrayList<>();
+        ScanOptions options = ScanOptions.scanOptions().match(KEY_PREFIX + "*").count(SCAN_COUNT).build();
+        try (Cursor<String> cursor = redisTemplate.scan(options)) {
+            cursor.forEachRemaining(keys::add);
+        }
+        if (keys.isEmpty()) {
+            return 0;
+        }
+        Long deleted = redisTemplate.delete(keys);
+        return deleted == null ? 0 : deleted;
     }
 
     /** 이번 배치에서 완료(성공+실패)로 통지된 종목 수. 배치가 등록되지 않았거나 만료됐으면 0. */

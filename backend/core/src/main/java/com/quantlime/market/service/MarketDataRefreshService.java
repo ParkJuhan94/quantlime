@@ -128,6 +128,17 @@ public class MarketDataRefreshService {
         }
     }
 
+    /**
+     * 갱신 도중 서버가 죽어 토픽에 남은 종목 메시지를 컨슈머가 건너뛰게 한다. {@link #releaseOrphanLock()}과 같은 조건에서만
+     * 부를 것.
+     */
+    public void discardOrphanBatches() {
+        long deleted = priceRefreshBatchGate.discardAll();
+        if (deleted > 0) {
+            log.info("이전 전종목 갱신의 진행 키를 정리했습니다(남은 메시지는 건너뜀): 키={}개", deleted);
+        }
+    }
+
     public RefreshResult refreshAll() {
         // 종목마스터 동기화(신규상장/상장폐지, 해외 한글명 백필 등)를 이
         // 트리거에 편입한다(2026-08-01, 사용자 요청) - 기존엔 별도 주 1회
