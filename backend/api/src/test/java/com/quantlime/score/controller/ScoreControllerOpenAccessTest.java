@@ -37,7 +37,7 @@ class ScoreControllerOpenAccessTest extends MockedServicesApiTestSupport {
     @DisplayName("[공개 체험 모드면 비로그인도 200을 받고, watchlistOnly 기본값이어도 전 종목 랭킹을 조회한다]")
     void anonymous_getsAllStocksRanking() throws Exception {
         // given
-        given(scoreService.getAllStocksScoreRanking(10, "all", null)).willReturn(List.of(ranking("000001")));
+        given(scoreService.getAllStocksScoreRanking(0, 10, "all", null)).willReturn(List.of(ranking("000001")));
 
         // when & then
         mockMvc.perform(get("/api/dashboard/scores"))

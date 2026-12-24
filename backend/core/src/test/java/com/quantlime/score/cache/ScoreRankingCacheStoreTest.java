@@ -4,9 +4,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.willThrow;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
 import com.quantlime.market.domain.RankingPeriod;
@@ -27,6 +29,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.QueryTimeoutException;
+import org.springframework.data.redis.core.HashOperations;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.ValueOperations;
 import tools.jackson.databind.ObjectMapper;
@@ -40,6 +43,9 @@ class ScoreRankingCacheStoreTest {
 
     @Mock
     private ValueOperations<String, String> valueOperations;
+
+    @Mock
+    private HashOperations<String, Object, Object> hashOperations;
 
     private final SimpleMeterRegistry meterRegistry = new SimpleMeterRegistry();
     private ScoreRankingCacheStore store;
@@ -128,6 +134,34 @@ class ScoreRankingCacheStoreTest {
     }
 
     @Test
+    @DisplayName("[두 번째 묶음부터는 랭킹별 해시에 저장하고, 수명은 처음 한 번만 건다 - 묶음을 더할 때마다 늘어나지 않게]")
+    void save_laterPages_shareOneHashAndKeepFirstTtl() {
+        given(redisTemplate.opsForHash()).willReturn(hashOperations);
+        given(redisTemplate.getExpire("score:ranking:domestic:pages")).willReturn(-1L, 3000L);
+
+        store.save("domestic", 1, List.of(score("000001")));
+        store.save("domestic", 2, List.of(score("000002")));
+
+        verify(hashOperations).put(eq("score:ranking:domestic:pages"), eq("1"), contains("000001"));
+        verify(hashOperations).put(eq("score:ranking:domestic:pages"), eq("2"), contains("000002"));
+        verify(redisTemplate, times(1)).expire("score:ranking:domestic:pages", Duration.ofHours(1));
+    }
+
+    @Test
+    @DisplayName("[두 번째 묶음은 해시에서 읽고, 없으면 미스로 집계한다]")
+    void find_laterPage_readsHashField() throws Exception {
+        given(redisTemplate.opsForHash()).willReturn(hashOperations);
+        given(hashOperations.get("score:ranking:domestic:pages", "1"))
+            .willReturn(new ObjectMapper().writeValueAsString(List.of(score("000001"))));
+
+        assertThat(store.find("domestic", 1).orElseThrow())
+            .extracting(ScoreRankingResponse::stockCode).containsExactly("000001");
+        assertThat(store.find("domestic", 2)).isEmpty();
+        assertThat(count("hit")).isEqualTo(1.0);
+        assertThat(count("miss")).isEqualTo(1.0);
+    }
+
+    @Test
     @DisplayName("[evictAll은 all/domestic/overseas 각각의 기본 키와 기간별·사분면별 키를 한 번에 지운다 - 애매한 부분 갱신 창을 만들지 않는다]")
     @SuppressWarnings("unchecked")
     void evictAll_deletesBaseAndPeriodKeysOfAllScopes() {
@@ -143,8 +177,10 @@ class ScoreRankingCacheStoreTest {
             }
             for (String base : bases) {
                 expected.add("score:ranking:" + base);
+                expected.add("score:ranking:" + base + ":pages");
                 for (Quadrant quadrant : Quadrant.values()) {
                     expected.add("score:ranking:" + ScoreRankingCacheStore.quadrantScope(base, quadrant));
+                    expected.add("score:ranking:" + ScoreRankingCacheStore.quadrantScope(base, quadrant) + ":pages");
                 }
             }
         }

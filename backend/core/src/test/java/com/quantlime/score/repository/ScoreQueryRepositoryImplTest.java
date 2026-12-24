@@ -106,13 +106,31 @@ class ScoreQueryRepositoryImplTest extends DataJpaTestSupport {
         scoreRepository.save(score("035420", LocalDate.of(2026, 7, 18), 70.0));
 
         // when: marketTypes 필터 없음(null) - 전체 대상
-        List<Score> result = scoreRepository.findTopScoresOrderByCompositeScoreDesc(2, null, null);
+        List<Score> result = scoreRepository.findTopScoresOrderByCompositeScoreDesc(0, 2, null, null);
 
         // then
         assertThat(result).hasSize(2);
         assertThat(result.get(0).getStockCode()).isEqualTo("005930");
         assertThat(result.get(0).getCompositePercentile()).isEqualTo(90.0);
         assertThat(result.get(1).getStockCode()).isEqualTo("000660");
+    }
+
+    @Test
+    @DisplayName("[백분위가 같은 종목은 종목코드 순이라, 나눠 조회해도 겹치거나 빠지는 종목이 없다]")
+    void findTopScoresOrderByCompositeScoreDesc_pagesWithoutOverlap() {
+        // given: 네 종목의 백분위가 모두 같다. 저장 순서는 종목코드와 반대다
+        for (String code : List.of("000004", "000003", "000002", "000001")) {
+            seedEligibleStock(code, MarketType.KOSPI);
+            scoreRepository.save(score(code, LocalDate.of(2026, 7, 18), 80.0));
+        }
+
+        // when
+        List<Score> first = scoreRepository.findTopScoresOrderByCompositeScoreDesc(0, 2, null, null);
+        List<Score> second = scoreRepository.findTopScoresOrderByCompositeScoreDesc(2, 2, null, null);
+
+        // then
+        assertThat(first).extracting(Score::getStockCode).containsExactly("000001", "000002");
+        assertThat(second).extracting(Score::getStockCode).containsExactly("000003", "000004");
     }
 
     @Test
@@ -127,7 +145,7 @@ class ScoreQueryRepositoryImplTest extends DataJpaTestSupport {
 
         // when
         List<Score> domesticOnly = scoreRepository
-            .findTopScoresOrderByCompositeScoreDesc(10, MarketType.domesticValues(), null);
+            .findTopScoresOrderByCompositeScoreDesc(0, 10, MarketType.domesticValues(), null);
 
         // then
         assertThat(domesticOnly).extracting(Score::getStockCode).containsExactly("005930");
@@ -149,7 +167,7 @@ class ScoreQueryRepositoryImplTest extends DataJpaTestSupport {
         scoreRepository.save(score("999002", LocalDate.of(2026, 7, 18), 98.0));
 
         // when: marketTypes 필터 없음(scope=all)
-        List<Score> result = scoreRepository.findTopScoresOrderByCompositeScoreDesc(10, null, null);
+        List<Score> result = scoreRepository.findTopScoresOrderByCompositeScoreDesc(0, 10, null, null);
 
         // then
         assertThat(result).extracting(Score::getStockCode).containsExactly("005930");
@@ -170,8 +188,8 @@ class ScoreQueryRepositoryImplTest extends DataJpaTestSupport {
 
         // when
         List<Score> overseas = scoreRepository
-            .findTopScoresOrderByCompositeScoreDesc(10, MarketType.overseasValues(), null);
-        List<Score> all = scoreRepository.findTopScoresOrderByCompositeScoreDesc(10, null, null);
+            .findTopScoresOrderByCompositeScoreDesc(0, 10, MarketType.overseasValues(), null);
+        List<Score> all = scoreRepository.findTopScoresOrderByCompositeScoreDesc(0, 10, null, null);
         List<Score> normalizationTargets = scoreRepository.findLatestScoresForNormalization(MarketType.overseasValues());
 
         // then
@@ -191,7 +209,7 @@ class ScoreQueryRepositoryImplTest extends DataJpaTestSupport {
 
         // when
         List<Score> result = scoreRepository
-            .findTopScoresOrderByCompositeScoreDesc(1, null, Quadrant.TREND_DOWN_OVERBOUGHT);
+            .findTopScoresOrderByCompositeScoreDesc(0, 1, null, Quadrant.TREND_DOWN_OVERBOUGHT);
 
         // then
         assertThat(result).extracting(Score::getStockCode).containsExactly("035420");

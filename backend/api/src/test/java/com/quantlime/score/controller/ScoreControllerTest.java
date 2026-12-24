@@ -128,7 +128,7 @@ class ScoreControllerTest extends MockedServicesApiTestSupport {
     @Test
     @DisplayName("[구독자가 watchlistOnly=false로 호출하면 전체 랭킹(limit/scope 전달)을 받는다]")
     void subscriber_allRanking() throws Exception {
-        given(scoreService.getAllStocksScoreRanking(20, "domestic", null)).willReturn(List.of(ranking("000001")));
+        given(scoreService.getAllStocksScoreRanking(0, 20, "domestic", null)).willReturn(List.of(ranking("000001")));
 
         mockMvc.perform(get("/api/dashboard/scores").header("Authorization", subscriberAuth)
                 .param("watchlistOnly", "false").param("limit", "20").param("scope", "domestic"))
@@ -139,7 +139,7 @@ class ScoreControllerTest extends MockedServicesApiTestSupport {
     @Test
     @DisplayName("[quadrant를 주면 그 사분면으로 거른 전체 랭킹을 요청한다]")
     void subscriber_allRankingWithQuadrant() throws Exception {
-        given(scoreService.getAllStocksScoreRanking(50, "overseas", Quadrant.TREND_DOWN_OVERBOUGHT))
+        given(scoreService.getAllStocksScoreRanking(0, 50, "overseas", Quadrant.TREND_DOWN_OVERBOUGHT))
             .willReturn(List.of(ranking("AAPL")));
 
         mockMvc.perform(get("/api/dashboard/scores").header("Authorization", subscriberAuth)
@@ -147,6 +147,20 @@ class ScoreControllerTest extends MockedServicesApiTestSupport {
                 .param("quadrant", "trend_down_overbought"))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$[0].stockCode").value("AAPL"));
+    }
+
+    @Test
+    @DisplayName("[page를 주면 그 묶음을 요청하고, 관심종목은 첫 묶음에 전부 주므로 다음 묶음이 비어 있다]")
+    void subscriber_page() throws Exception {
+        given(scoreService.getAllStocksScoreRanking(1, 50, "domestic", null)).willReturn(List.of(ranking("000051")));
+
+        mockMvc.perform(get("/api/dashboard/scores").header("Authorization", subscriberAuth)
+                .param("watchlistOnly", "false").param("limit", "50").param("page", "1").param("scope", "domestic"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$[0].stockCode").value("000051"));
+        mockMvc.perform(get("/api/dashboard/scores").header("Authorization", subscriberAuth).param("page", "1"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$").isEmpty());
     }
 
     @Test
@@ -161,11 +175,15 @@ class ScoreControllerTest extends MockedServicesApiTestSupport {
     }
 
     @Test
-    @DisplayName("[limit는 1~50, scope·quadrant는 정해진 값만 허용한다(400)]")
+    @DisplayName("[limit는 1~50, page는 0~200, scope·quadrant는 정해진 값만 허용한다(400)]")
     void invalidParams_return400() throws Exception {
         mockMvc.perform(get("/api/dashboard/scores").header("Authorization", subscriberAuth).param("limit", "0"))
             .andExpect(status().isBadRequest());
         mockMvc.perform(get("/api/dashboard/scores").header("Authorization", subscriberAuth).param("limit", "51"))
+            .andExpect(status().isBadRequest());
+        mockMvc.perform(get("/api/dashboard/scores").header("Authorization", subscriberAuth).param("page", "-1"))
+            .andExpect(status().isBadRequest());
+        mockMvc.perform(get("/api/dashboard/scores").header("Authorization", subscriberAuth).param("page", "201"))
             .andExpect(status().isBadRequest());
         mockMvc.perform(get("/api/dashboard/scores").header("Authorization", subscriberAuth).param("scope", "asia"))
             .andExpect(status().isBadRequest());
@@ -226,9 +244,9 @@ class ScoreControllerTest extends MockedServicesApiTestSupport {
         // given
         ScoreRankingResponse withTradingValue = new ScoreRankingResponse("000001", "종목", "섹터", null, 1.0, 2.0, 70.0,
             10.0, 20.0, 90.0, "BUY", null, false, null, false, 5_000_000_000.0, 3.5, 15);
-        given(scoreService.getAllStocksScoreRanking(10, "all", null)).willReturn(List.of(withTradingValue));
+        given(scoreService.getAllStocksScoreRanking(0, 10, "all", null)).willReturn(List.of(withTradingValue));
         given(scoreService.getDashboardScores(subscriber.getId(), "all", null)).willReturn(List.of(withTradingValue));
-        given(scoreService.getScoreChangeRanking(subscriber.getId(), false, 10, "all", RankingPeriod.of("1w"), null))
+        given(scoreService.getScoreChangeRanking(subscriber.getId(), false, 0, 10, "all", RankingPeriod.of("1w"), null))
             .willReturn(List.of(withTradingValue));
         String adminAuth = "Bearer " + jwtTokenProvider.createAccessToken(subscriber.getId(), UserRole.ADMIN);
 

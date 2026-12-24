@@ -7,7 +7,10 @@ import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.Nullable;
@@ -30,6 +33,9 @@ import tools.jackson.databind.ObjectMapper;
  * 불필요) - 값은 JSON 문자열로 직렬화해 저장한다. 컨트롤러의 {@code limit}
  * 상한(50, {@code ScoreController} 참고)만큼만 저장해두고 조회 시 그
  * 이하로 자른다.
+ *
+ * <p>더 보기로 읽는 두 번째 묶음부터는 랭킹마다 해시 하나에 묶음 번호를 필드로 모은다 - 묶음마다 키를 따로 두면
+ * 배치 무효화 때 지울 키가 수천 개로 늘어난다.
  */
 @Slf4j
 @Component
@@ -42,6 +48,8 @@ public class ScoreRankingCacheStore {
     // 조용히 실패했을 때(예외 흡수 후 재시도 없음) stale 응답이 무한정
     // 남지 않게 하는 상한일 뿐이다.
     private static final Duration TTL = Duration.ofHours(1);
+    // Redis가 만료 시간이 없는 키에 돌려주는 값.
+    private static final Long NO_EXPIRY = -1L;
     private static final String METRIC_ACCESS = "score.ranking.cache.access";
 
     private final StringRedisTemplate redisTemplate;
@@ -49,9 +57,21 @@ public class ScoreRankingCacheStore {
     private final MeterRegistry meterRegistry;
 
     public Optional<List<ScoreRankingResponse>> find(String scope) {
+        return find(scope, () -> redisTemplate.opsForValue().get(key(scope)));
+    }
+
+    /** {@code page}번째(0부터) 묶음. 0이면 {@link #find(String)}과 같다. */
+    public Optional<List<ScoreRankingResponse>> find(String scope, int page) {
+        if (page == 0) {
+            return find(scope);
+        }
+        return find(scope, () -> (String) redisTemplate.opsForHash().get(pagesKey(scope), String.valueOf(page)));
+    }
+
+    private Optional<List<ScoreRankingResponse>> find(String scope, Supplier<@Nullable String> reader) {
         String json;
         try {
-            json = redisTemplate.opsForValue().get(key(scope));
+            json = reader.get();
         } catch (DataAccessException e) {
             // Redis 장애를 캐시 미스로 취급한다 - 호출측(ScoreService)이 항상
             // DB 폴백을 갖고 있으므로 응답 자체는 계속 나간다(PriceCacheStore와
@@ -78,9 +98,28 @@ public class ScoreRankingCacheStore {
     }
 
     public void save(String scope, List<ScoreRankingResponse> ranking) {
+        save(scope, ranking, json -> redisTemplate.opsForValue().set(key(scope), json, TTL));
+    }
+
+    /** {@code page}번째(0부터) 묶음을 저장한다. 0이면 {@link #save(String, List)}와 같다. */
+    public void save(String scope, int page, List<ScoreRankingResponse> ranking) {
+        if (page == 0) {
+            save(scope, ranking);
+            return;
+        }
+        String key = pagesKey(scope);
+        save(scope, ranking, json -> {
+            redisTemplate.opsForHash().put(key, String.valueOf(page), json);
+            // 묶음을 더할 때마다 수명을 늘리면 먼저 저장한 묶음이 TTL보다 오래 남으므로, 수명이 없을 때만 건다.
+            if (Objects.equals(redisTemplate.getExpire(key), NO_EXPIRY)) {
+                redisTemplate.expire(key, TTL);
+            }
+        });
+    }
+
+    private void save(String scope, List<ScoreRankingResponse> ranking, Consumer<String> writer) {
         try {
-            String json = objectMapper.writeValueAsString(ranking);
-            redisTemplate.opsForValue().set(key(scope), json, TTL);
+            writer.accept(objectMapper.writeValueAsString(ranking));
         } catch (JacksonException e) {
             log.warn("스코어 랭킹 캐시 저장 실패(직렬화): scope={}, error={}", scope, e.getMessage(), e);
         } catch (DataAccessException e) {
@@ -122,13 +161,22 @@ public class ScoreRankingCacheStore {
     }
 
     private void addWithQuadrants(List<String> keys, String scope) {
-        keys.add(key(scope));
+        addWithPages(keys, scope);
         for (Quadrant quadrant : Quadrant.values()) {
-            keys.add(key(quadrantScope(scope, quadrant)));
+            addWithPages(keys, quadrantScope(scope, quadrant));
         }
+    }
+
+    private void addWithPages(List<String> keys, String scope) {
+        keys.add(key(scope));
+        keys.add(pagesKey(scope));
     }
 
     private String key(String scope) {
         return KEY_PREFIX + scope;
+    }
+
+    private String pagesKey(String scope) {
+        return key(scope) + ":pages";
     }
 }

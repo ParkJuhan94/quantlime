@@ -3,6 +3,7 @@ package com.quantlime.score.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
@@ -57,6 +58,7 @@ import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -66,6 +68,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
@@ -343,11 +346,11 @@ class ScoreServiceTest {
         Score score = Score.of(STOCK_CODE, LocalDate.now(), 80.0, 40.0, 90.0,
             null, null, Divergence.of(false, null), false);
         Stock stock = StockFixture.createStock(STOCK_CODE, "삼성전자");
-        given(scoreRankingCacheStore.find("all")).willReturn(Optional.empty());
+        given(scoreRankingCacheStore.find("all", 0)).willReturn(Optional.empty());
         // 캐시 미스면 limit과 무관하게 항상 캐시 상한(50건, ScoreController의
         // @Max(50)과 맞춘 값)만큼 조회해 캐싱한 뒤 요청받은 limit만큼 자른다
         // (2026-09 성능 감사 - ScoreRankingCacheStore 참고).
-        given(scoreReader.findTopScoresOrderByCompositeScoreDesc(50, null, null)).willReturn(List.of(score));
+        given(scoreReader.findTopScoresOrderByCompositeScoreDesc(0, 50, null, null)).willReturn(List.of(score));
         given(stockMasterService.getStocksByCodesInOrder(List.of(STOCK_CODE))).willReturn(List.of(stock));
         given(dailyPriceReader.findShortHistoryDays(List.of(STOCK_CODE), score.getScoreDate(), 60))
             .willReturn(Map.of(STOCK_CODE, 15));
@@ -361,7 +364,7 @@ class ScoreServiceTest {
         assertThat(result.get(0).stockName()).isEqualTo("삼성전자");
         assertThat(result.get(0).compositeScore()).isEqualTo(90.0);
         assertThat(result.get(0).shortHistoryDays()).isEqualTo(15);
-        verify(scoreRankingCacheStore).save("all", result);
+        verify(scoreRankingCacheStore).save("all", 0, result);
     }
 
     @Test
@@ -374,7 +377,7 @@ class ScoreServiceTest {
         Score latestC = Score.of("C", today, 80.0, 40.0, 99.0, null, null, Divergence.of(false, null), false);
         Score baseA = Score.of("A", today.minusDays(7), 50.0, 40.0, 60.0, null, null, Divergence.of(false, null), false);
         Score baseB = Score.of("B", today.minusDays(7), 50.0, 40.0, 65.0, null, null, Divergence.of(false, null), false);
-        given(scoreRankingCacheStore.find("all:1w")).willReturn(Optional.empty());
+        given(scoreRankingCacheStore.find("all:1w", 0)).willReturn(Optional.empty());
         given(scoreReader.findLatestScoresForNormalization(null)).willReturn(List.of(latestA, latestB, latestC));
         given(scoreReader.findLatestScoresOnOrBefore(List.of("A", "B", "C"), today.minusDays(7)))
             .willReturn(List.of(baseA, baseB));
@@ -383,14 +386,14 @@ class ScoreServiceTest {
         given(dailyPriceReader.findShortHistoryDays(List.of("A", "B"), today, 60)).willReturn(Map.of("B", 33));
 
         // when
-        var result = scoreService.getScoreChangeRanking(1L, false, 10, "all", RankingPeriod.WEEK, null);
+        var result = scoreService.getScoreChangeRanking(1L, false, 0, 10, "all", RankingPeriod.WEEK, null);
 
         // then
         assertThat(result).extracting(ScoreRankingResponse::stockCode).containsExactly("A", "B");
         assertThat(result.get(0).scoreChange()).isEqualTo(20.0);
         assertThat(result.get(1).scoreChange()).isEqualTo(5.0);
         assertThat(result).extracting(ScoreRankingResponse::shortHistoryDays).containsExactly(null, 33);
-        verify(scoreRankingCacheStore).save(eq("all:1w"), any());
+        verify(scoreRankingCacheStore).save(eq("all:1w"), eq(0), any());
     }
 
     // 2026-09 성능 감사 중 curl로 20개 동시 요청을 캐시 비운 직후 쏴서
@@ -407,13 +410,13 @@ class ScoreServiceTest {
             null, null, Divergence.of(false, null), false);
         Stock stock = StockFixture.createStock(STOCK_CODE, "삼성전자");
         AtomicReference<List<ScoreRankingResponse>> cached = new AtomicReference<>();
-        given(scoreRankingCacheStore.find("all"))
+        given(scoreRankingCacheStore.find("all", 0))
             .willAnswer(invocation -> Optional.ofNullable(cached.get()));
         willAnswer(invocation -> {
-            cached.set(invocation.getArgument(1));
+            cached.set(invocation.getArgument(2));
             return null;
-        }).given(scoreRankingCacheStore).save(eq("all"), any());
-        given(scoreReader.findTopScoresOrderByCompositeScoreDesc(50, null, null)).willReturn(List.of(score));
+        }).given(scoreRankingCacheStore).save(eq("all"), eq(0), any());
+        given(scoreReader.findTopScoresOrderByCompositeScoreDesc(0, 50, null, null)).willReturn(List.of(score));
         given(stockMasterService.getStocksByCodesInOrder(List.of(STOCK_CODE))).willReturn(List.of(stock));
 
         int concurrency = 20;
@@ -446,8 +449,8 @@ class ScoreServiceTest {
 
         // then: 20개 스레드가 동시에 캐시 미스로 진입해도 실제 DB 조회·
         // 캐시 저장은 각각 정확히 1회뿐이다.
-        verify(scoreReader, times(1)).findTopScoresOrderByCompositeScoreDesc(50, null, null);
-        verify(scoreRankingCacheStore, times(1)).save(eq("all"), any());
+        verify(scoreReader, times(1)).findTopScoresOrderByCompositeScoreDesc(0, 50, null, null);
+        verify(scoreRankingCacheStore, times(1)).save(eq("all"), eq(0), any());
     }
 
     @Test
@@ -722,20 +725,67 @@ class ScoreServiceTest {
     void getAllStocksScoreRanking_withQuadrant_usesOwnCacheKey() {
         // given
         String cacheScope = "domestic:TREND_DOWN_OVERSOLD";
-        given(scoreRankingCacheStore.find(cacheScope)).willReturn(Optional.empty());
+        given(scoreRankingCacheStore.find(cacheScope, 0)).willReturn(Optional.empty());
         given(scoreReader.findTopScoresOrderByCompositeScoreDesc(
-            50, MarketType.domesticValues(), Quadrant.TREND_DOWN_OVERSOLD))
+            0, 50, MarketType.domesticValues(), Quadrant.TREND_DOWN_OVERSOLD))
             .willReturn(List.of(scoreOf(STOCK_CODE, LocalDate.of(2026, 9, 30), Quadrant.TREND_DOWN_OVERSOLD)));
         given(stockMasterService.getStocksByCodesInOrder(List.of(STOCK_CODE)))
             .willReturn(List.of(StockFixture.createStock(STOCK_CODE, "삼성전자")));
 
         // when
-        var result = scoreService.getAllStocksScoreRanking(10, "domestic", Quadrant.TREND_DOWN_OVERSOLD);
+        var result = scoreService.getAllStocksScoreRanking(0, 10, "domestic", Quadrant.TREND_DOWN_OVERSOLD);
 
         // then
         assertThat(result).extracting(ScoreRankingResponse::stockCode).containsExactly(STOCK_CODE);
-        verify(scoreRankingCacheStore).save(cacheScope, result);
-        verify(scoreRankingCacheStore, never()).find("domestic");
+        verify(scoreRankingCacheStore).save(cacheScope, 0, result);
+        verify(scoreRankingCacheStore, never()).find("domestic", 0);
+    }
+
+    @Test
+    @DisplayName("[더 보기의 두 번째 묶음은 51위부터 조회해 묶음 번호와 함께 캐싱한다]")
+    void getAllStocksScoreRanking_secondPage_readsFromFiftyFirst() {
+        // given
+        given(scoreRankingCacheStore.find("domestic", 1)).willReturn(Optional.empty());
+        given(scoreReader.findTopScoresOrderByCompositeScoreDesc(50, 50, MarketType.domesticValues(), null))
+            .willReturn(List.of(scoreOf(STOCK_CODE, LocalDate.of(2026, 9, 30), Quadrant.TREND_DOWN_OVERSOLD)));
+        given(stockMasterService.getStocksByCodesInOrder(List.of(STOCK_CODE)))
+            .willReturn(List.of(StockFixture.createStock(STOCK_CODE, "삼성전자")));
+
+        // when
+        var result = scoreService.getAllStocksScoreRanking(1, 50, "domestic", null);
+
+        // then
+        assertThat(result).extracting(ScoreRankingResponse::stockCode).containsExactly(STOCK_CODE);
+        verify(scoreRankingCacheStore).save("domestic", 1, result);
+    }
+
+    @Test
+    @DisplayName("[점수 변화 랭킹의 두 번째 묶음은 앞 50종목을 건너뛰고, 변화량이 같으면 종목코드 순이라 묶음끼리 겹치지 않는다]")
+    void getScoreChangeRanking_secondPage_continuesWithoutOverlap() {
+        // given: 변화량이 모두 같은 60종목. 조회 순서는 종목코드와 반대다
+        LocalDate today = LocalDate.of(2026, 10, 1);
+        List<String> codes = IntStream.range(0, 60).mapToObj("%06d"::formatted).toList();
+        List<Score> latest = codes.stream().sorted(Comparator.reverseOrder())
+            .map(code -> Score.of(code, today, 80.0, 40.0, 70.0, null, null, Divergence.of(false, null), false))
+            .toList();
+        List<Score> base = codes.stream()
+            .map(code -> Score.of(
+                code, today.minusDays(7), 50.0, 40.0, 60.0, null, null, Divergence.of(false, null), false))
+            .toList();
+        given(scoreRankingCacheStore.find(eq("all:1w"), anyInt())).willReturn(Optional.empty());
+        given(scoreReader.findLatestScoresForNormalization(null)).willReturn(latest);
+        given(scoreReader.findLatestScoresOnOrBefore(anyList(), eq(today.minusDays(7)))).willReturn(base);
+        given(stockMasterService.getStocksByCodesInOrder(anyList())).willAnswer(invocation ->
+            invocation.<List<String>>getArgument(0).stream()
+                .map(code -> StockFixture.createStock(code, "종목" + code)).toList());
+
+        // when
+        var first = scoreService.getScoreChangeRanking(null, false, 0, 50, "all", RankingPeriod.WEEK, null);
+        var second = scoreService.getScoreChangeRanking(null, false, 1, 50, "all", RankingPeriod.WEEK, null);
+
+        // then
+        assertThat(first).extracting(ScoreRankingResponse::stockCode).containsExactlyElementsOf(codes.subList(0, 50));
+        assertThat(second).extracting(ScoreRankingResponse::stockCode).containsExactlyElementsOf(codes.subList(50, 60));
     }
 
     @Test
@@ -756,7 +806,7 @@ class ScoreServiceTest {
         assertThat(scoreService.getDashboardScores(1L, "all", Quadrant.TREND_UP_OVERBOUGHT))
             .extracting(ScoreRankingResponse::stockCode).containsExactly("000660");
         assertThat(scoreService.getScoreChangeRanking(
-            1L, true, 10, "all", RankingPeriod.WEEK, Quadrant.TREND_UP_OVERBOUGHT))
+            1L, true, 0, 10, "all", RankingPeriod.WEEK, Quadrant.TREND_UP_OVERBOUGHT))
             .extracting(ScoreRankingResponse::stockCode).containsExactly("000660");
     }
 
@@ -776,7 +826,7 @@ class ScoreServiceTest {
         given(stockMasterService.getStocksByCodesInOrder(List.of(STOCK_CODE))).willReturn(List.of(samsung));
 
         // when
-        var result = scoreService.getScoreChangeRanking(1L, true, 10, "domestic", RankingPeriod.WEEK, null);
+        var result = scoreService.getScoreChangeRanking(1L, true, 0, 10, "domestic", RankingPeriod.WEEK, null);
 
         // then
         assertThat(result).extracting(ScoreRankingResponse::stockCode).containsExactly(STOCK_CODE);
@@ -791,7 +841,7 @@ class ScoreServiceTest {
         given(watchlistReader.findAllWithStockByUserId(1L)).willReturn(List.of());
         given(scoreReader.findLatestScores(List.of())).willReturn(List.of());
 
-        assertThat(scoreService.getScoreChangeRanking(1L, true, 10, "all", RankingPeriod.WEEK, null)).isEmpty();
+        assertThat(scoreService.getScoreChangeRanking(1L, true, 0, 10, "all", RankingPeriod.WEEK, null)).isEmpty();
     }
 
     @Test
@@ -806,14 +856,14 @@ class ScoreServiceTest {
             .willReturn(List.of(base));
         given(stockMasterService.getStocksByCodesInOrder(List.of(STOCK_CODE))).willReturn(List.of());
 
-        assertThat(scoreService.getScoreChangeRanking(1L, true, 10, "all", RankingPeriod.WEEK, null)).isEmpty();
+        assertThat(scoreService.getScoreChangeRanking(1L, true, 0, 10, "all", RankingPeriod.WEEK, null)).isEmpty();
     }
 
     @Test
     @DisplayName("[종합점수 랭킹 - 종목 마스터에 없는 종목은 NPE 없이 건너뛴다]")
     void getAllStocksScoreRanking_stockMissingFromMaster_isSkipped() {
-        given(scoreRankingCacheStore.find("all")).willReturn(Optional.empty());
-        given(scoreReader.findTopScoresOrderByCompositeScoreDesc(50, null, null))
+        given(scoreRankingCacheStore.find("all", 0)).willReturn(Optional.empty());
+        given(scoreReader.findTopScoresOrderByCompositeScoreDesc(0, 50, null, null))
             .willReturn(List.of(latestScore(STOCK_CODE, 90.0)));
         given(stockMasterService.getStocksByCodesInOrder(List.of(STOCK_CODE))).willReturn(List.of());
 

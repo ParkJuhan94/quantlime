@@ -72,6 +72,7 @@ public class ScoreService {
     // 같은 값이어야 한다 - 이보다 작으면 그 값을 넘는 limit 요청이 캐시된
     // 것보다 더 많은 행을 요구해 항상 미스가 나고, 클 필요는 없다(그 이상
     // 요청 자체가 컨트롤러에서 막힘).
+    // 더 보기의 한 묶음 크기이기도 하다.
     private static final int MAX_CACHEABLE_RANKING_SIZE = 50;
     // 전종목(약 2,700개)을 한 요청에 다 넣으면 퀀트 엔진에 보내는 JSON
     // 페이로드가 지나치게 커진다(종목당 최대 730일 OHLCV) - 청크로 나눠
@@ -320,24 +321,28 @@ public class ScoreService {
     // 잘라 반환한다(그래야 limit이 다른 후속 요청도 캐시를 재사용한다).
     @Transactional(readOnly = true)
     public List<ScoreRankingResponse> getAllStocksScoreRanking(int limit, String scope) {
-        return getAllStocksScoreRanking(limit, scope, null);
+        return getAllStocksScoreRanking(0, limit, scope, null);
     }
 
-    /** {@code quadrant}를 지정하면 전 종목 중 그 사분면에 있는 종목의 상위 N개를 준다(상위 50개 안에서 거르는 것이 아니다). */
+    /**
+     * {@code quadrant}를 지정하면 전 종목 중 그 사분면에 있는 종목의 상위 N개를 준다(상위 50개 안에서 거르는 것이 아니다).
+     * {@code page}는 순위를 50개씩 나눈 묶음 번호(0부터)이고, {@code limit}은 그 묶음에서 앞의 몇 개를 줄지다.
+     */
     @Transactional(readOnly = true)
-    public List<ScoreRankingResponse> getAllStocksScoreRanking(int limit, String scope, @Nullable Quadrant quadrant) {
+    public List<ScoreRankingResponse> getAllStocksScoreRanking(
+        int page, int limit, String scope, @Nullable Quadrant quadrant) {
         String cacheScope = ScoreRankingCacheStore.quadrantScope(scope, quadrant);
-        List<ScoreRankingResponse> ranking = scoreRankingCacheStore.find(cacheScope).orElse(null);
+        List<ScoreRankingResponse> ranking = scoreRankingCacheStore.find(cacheScope, page).orElse(null);
         if (ranking == null) {
             // 캐시 히트 경로는 락을 타지 않는다(대다수 요청이 여기서 끝남) -
             // 미스일 때만 scope별 락으로 단일 비행을 강제한다.
             Object lock = rankingCacheLoadLocks.computeIfAbsent(cacheScope, key -> new Object());
             synchronized (lock) {
                 // 락 대기 중 다른 스레드가 이미 채웠을 수 있다(더블체크).
-                ranking = scoreRankingCacheStore.find(cacheScope).orElse(null);
+                ranking = scoreRankingCacheStore.find(cacheScope, page).orElse(null);
                 if (ranking == null) {
-                    ranking = queryAllStocksScoreRanking(MAX_CACHEABLE_RANKING_SIZE, scope, quadrant);
-                    scoreRankingCacheStore.save(cacheScope, ranking);
+                    ranking = queryAllStocksScoreRanking(page, scope, quadrant);
+                    scoreRankingCacheStore.save(cacheScope, page, ranking);
                 }
             }
         }
@@ -352,7 +357,8 @@ public class ScoreService {
      */
     @Transactional(readOnly = true)
     public List<ScoreRankingResponse> getScoreChangeRanking(
-        Long userId, boolean watchlistOnly, int limit, String scope, RankingPeriod period, @Nullable Quadrant quadrant) {
+        Long userId, boolean watchlistOnly, int page, int limit, String scope, RankingPeriod period,
+        @Nullable Quadrant quadrant) {
         if (watchlistOnly) {
             List<String> codes = watchlistReader.findAllWithStockByUserId(userId).stream()
                 .map(Watchlist::getStock)
@@ -362,30 +368,31 @@ public class ScoreService {
             List<Score> latest = scoreReader.findLatestScores(codes).stream()
                 .filter(score -> matchesQuadrant(score, quadrant))
                 .toList();
-            return buildScoreChangeRanking(latest, limit, period);
+            return buildScoreChangeRanking(latest, page, limit, period);
         }
 
         String cacheScope = ScoreRankingCacheStore.quadrantScope(
             ScoreRankingCacheStore.changeScope(scope, period), quadrant);
-        List<ScoreRankingResponse> ranking = scoreRankingCacheStore.find(cacheScope).orElse(null);
+        List<ScoreRankingResponse> ranking = scoreRankingCacheStore.find(cacheScope, page).orElse(null);
         if (ranking == null) {
             Object lock = rankingCacheLoadLocks.computeIfAbsent(cacheScope, key -> new Object());
             synchronized (lock) {
-                ranking = scoreRankingCacheStore.find(cacheScope).orElse(null);
+                ranking = scoreRankingCacheStore.find(cacheScope, page).orElse(null);
                 if (ranking == null) {
                     List<Score> latest = scoreReader.findLatestScoresForNormalization(scopeToMarketTypes(scope))
                         .stream()
                         .filter(score -> matchesQuadrant(score, quadrant))
                         .toList();
-                    ranking = buildScoreChangeRanking(latest, MAX_CACHEABLE_RANKING_SIZE, period);
-                    scoreRankingCacheStore.save(cacheScope, ranking);
+                    ranking = buildScoreChangeRanking(latest, page, MAX_CACHEABLE_RANKING_SIZE, period);
+                    scoreRankingCacheStore.save(cacheScope, page, ranking);
                 }
             }
         }
         return ranking.size() > limit ? ranking.subList(0, limit) : ranking;
     }
 
-    private List<ScoreRankingResponse> buildScoreChangeRanking(List<Score> latestScores, int limit, RankingPeriod period) {
+    private List<ScoreRankingResponse> buildScoreChangeRanking(
+        List<Score> latestScores, int page, int limit, RankingPeriod period) {
         if (latestScores.isEmpty()) {
             return List.of();
         }
@@ -407,7 +414,10 @@ public class ScoreService {
                 return new Change(latest, latest.getCompositeScore() - base.getCompositeScore());
             })
             .filter(Objects::nonNull)
-            .sorted(Comparator.comparingDouble(Change::delta).reversed())
+            // 변화량이 같은 종목의 순서가 바뀌면 묶음 사이에 중복·누락이 생긴다.
+            .sorted(Comparator.comparingDouble(Change::delta).reversed()
+                .thenComparing(change -> change.score().getStockCode()))
+            .skip((long) page * MAX_CACHEABLE_RANKING_SIZE)
             .limit(limit)
             .toList();
 
@@ -435,9 +445,10 @@ public class ScoreService {
             .toList();
     }
 
-    private List<ScoreRankingResponse> queryAllStocksScoreRanking(int limit, String scope, @Nullable Quadrant quadrant) {
+    private List<ScoreRankingResponse> queryAllStocksScoreRanking(int page, String scope, @Nullable Quadrant quadrant) {
         List<Score> latestScores = scoreReader
-            .findTopScoresOrderByCompositeScoreDesc(limit, scopeToMarketTypes(scope), quadrant);
+            .findTopScoresOrderByCompositeScoreDesc(
+                page * MAX_CACHEABLE_RANKING_SIZE, MAX_CACHEABLE_RANKING_SIZE, scopeToMarketTypes(scope), quadrant);
         List<String> stockCodes = latestScores.stream().map(Score::getStockCode).toList();
         Map<String, Stock> stockByCode = stockMasterService.getStocksByCodesInOrder(stockCodes).stream()
             .collect(Collectors.toMap(Stock::getStockCode, stock -> stock));

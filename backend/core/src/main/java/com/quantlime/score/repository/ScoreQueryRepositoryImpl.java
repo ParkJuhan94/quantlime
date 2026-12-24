@@ -55,7 +55,7 @@ public class ScoreQueryRepositoryImpl implements ScoreQueryRepository {
 
     @Override
     public List<Score> findTopScoresOrderByCompositeScoreDesc(
-        int limit, @Nullable List<MarketType> marketTypes, @Nullable Quadrant quadrant) {
+        int offset, int limit, @Nullable List<MarketType> marketTypes, @Nullable Quadrant quadrant) {
         QScore score = QScore.score;
 
         BooleanExpression onLatestBatch = eligibleOnLatestBatch(marketTypes);
@@ -68,7 +68,9 @@ public class ScoreQueryRepositoryImpl implements ScoreQueryRepository {
             .where(
                 onLatestBatch,
                 quadrant == null ? null : score.quadrant.eq(quadrant))
-            .orderBy(score.compositePercentile.desc().nullsLast())
+            // 백분위가 같은 종목의 순서가 조회마다 달라지면 묶음 사이에 중복·누락이 생긴다.
+            .orderBy(score.compositePercentile.desc().nullsLast(), score.stockCode.asc())
+            .offset(offset)
             .limit(limit)
             .fetch();
     }
