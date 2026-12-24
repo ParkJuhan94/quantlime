@@ -31,6 +31,8 @@ interface RankingTableProps {
   // 고른 상태의 전체 종목 수. 지도 자료가 없으면 null이다.
   quadrantCount: number | null
   onClearQuadrant: () => void
+  // 스코어를 다시 불러올 때 함께 실패한 화면(지도)도 다시 부르게 알린다.
+  onRetry: () => void
   onHighlight: (stockCode: string | null) => void
   watchlistCodes: Set<string>
   onToggleWatch: (stockCode: string) => void
@@ -202,6 +204,7 @@ export function RankingTable({
   quadrantFilter,
   quadrantCount,
   onClearQuadrant,
+  onRetry,
   onHighlight,
   watchlistCodes,
   onToggleWatch,
@@ -308,11 +311,29 @@ export function RankingTable({
       tradingAmount: item.avgTradingValue,
     }
   })
-  const scoreEmptyMessage = quadrantFilter
+  const scoreEmptyText = quadrantFilter
     ? `${effectiveWatchlistOnly ? '관심종목' : '전 종목'} 중 이 상태인 종목이 없습니다.`
     : effectiveWatchlistOnly
       ? '관심 종목이 없거나 아직 계산된 스코어가 없습니다.'
       : '아직 계산된 스코어가 없습니다.'
+  // 불러오지 못한 것을 "계산된 스코어가 없다"고 말하지 않도록 실패는 따로 알린다.
+  const scoreEmptyMessage = scoreQuery.isError ? (
+    <div role="alert">
+      <p>스코어를 불러오지 못했습니다.</p>
+      <button
+        type="button"
+        onClick={() => {
+          void scoreQuery.refetch()
+          onRetry()
+        }}
+        className="mt-3 rounded-lg bg-selected px-3.5 py-2 text-sm font-semibold text-gray-900"
+      >
+        다시 시도
+      </button>
+    </div>
+  ) : (
+    scoreEmptyText
+  )
 
   const displayRows: DisplayRow[] = isRealMode
     ? (rankingQuery.data ?? []).map((row) => {

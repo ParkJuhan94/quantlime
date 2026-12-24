@@ -99,6 +99,10 @@ export function HomePage() {
             quadrantFilter={quadrantFilter}
             quadrantCount={mapQuery.data?.quadrants.find(({ quadrant }) => quadrant === quadrantFilter)?.count ?? null}
             onClearQuadrant={() => setQuadrantFilter(null)}
+            onRetry={() => {
+              // 서버가 잠깐 멈췄다면 지도도 함께 실패해 화면에서 빠져 있다.
+              if (mapQuery.isError) void mapQuery.refetch()
+            }}
             onHighlight={setHighlightedCode}
             watchlistCodes={watchlistCodes}
             onToggleWatch={toggleWatch}

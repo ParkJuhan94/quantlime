@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useFlashOnChange } from '../../hooks/useFlashOnChange'
 import { changeRateColorClass, formatChangeRate, formatPrice, formatTradingAmount } from '../../utils/priceFormat'
@@ -234,7 +235,7 @@ export function ScoreRankingTable({
 }: ColumnOptions & {
   rows: ScoreRow[]
   isLoading: boolean
-  emptyMessage: string
+  emptyMessage: ReactNode
   watchlistCodes: Set<string>
   onToggleWatch: (stockCode: string) => void
   onHighlight: (stockCode: string | null) => void
