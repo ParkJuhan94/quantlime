@@ -26,6 +26,11 @@ export const QUADRANT_CODES: Record<string, string> = {
   '하락추세 반등실패': 'trend_down_overbought',
 }
 
+// 주소의 state 값을 상태 이름으로 바꾼다. 모르는 값이면 null이다.
+export function quadrantFromCode(code: string | null): string | null {
+  return QUADRANT_ORDER.find((quadrant) => QUADRANT_CODES[quadrant] === code) ?? null
+}
+
 export const QUADRANT_DOT_STYLES: Record<string, string> = {
   '상승추세 눌림목': 'bg-red-600',
   '추세 연장·과열': 'bg-orange-400',

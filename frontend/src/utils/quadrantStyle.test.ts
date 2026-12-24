@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import {
   QUADRANT_BADGE_STYLES,
+  QUADRANT_CODES,
   QUADRANT_COLOR_VARS,
   QUADRANT_DOT_STYLES,
   QUADRANT_LINE_COLORS,
   QUADRANT_ORDER,
+  quadrantFromCode,
   quadrantOf,
 } from './quadrantStyle'
 
@@ -45,5 +47,18 @@ describe('quadrantStyle', () => {
   it('점수가 하나라도 없으면 사분면이 없다', () => {
     expect(quadrantOf(null, 60)).toBeNull()
     expect(quadrantOf(60, null)).toBeNull()
+  })
+})
+
+describe('quadrantFromCode', () => {
+  it('주소에 담는 코드를 상태 이름으로 되돌린다', () => {
+    for (const label of QUADRANT_ORDER) {
+      expect(quadrantFromCode(QUADRANT_CODES[label])).toBe(label)
+    }
+  })
+
+  it('값이 없거나 모르는 코드면 고르지 않은 것으로 본다', () => {
+    expect(quadrantFromCode(null)).toBeNull()
+    expect(quadrantFromCode('up')).toBeNull()
   })
 })

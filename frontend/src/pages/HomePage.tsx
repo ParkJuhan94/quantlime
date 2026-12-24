@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { useAuth } from '../auth/useAuth'
 import { useIsAdmin } from '../hooks/useIsAdmin'
 import { useScoreMapQuery } from '../hooks/queries/useDashboardScores'
@@ -11,6 +12,7 @@ import { RankingHeader } from '../components/home/RankingHeader'
 import { SignalMap } from '../components/home/SignalMap'
 import { AddToWatchlistGroupPicker } from '../components/home/AddToWatchlistGroupPicker'
 import { rankingFilterStorage } from '../storage/rankingFilterStorage'
+import { QUADRANT_CODES, quadrantFromCode } from '../utils/quadrantStyle'
 
 export function HomePage() {
   const { isAuthenticated } = useAuth()
@@ -19,10 +21,14 @@ export function HomePage() {
   const groupsQuery = useWatchlistGroupsQuery(isAuthenticated)
   const removeWatchlist = useRemoveWatchlist()
   const [addTargetStockCode, setAddTargetStockCode] = useState<string | null>(null)
-  const [scope, setScopeState] = useState<Scope>(() => rankingFilterStorage.read().scope)
+  // 고른 구역은 주소에 담아, 종목을 보고 돌아오거나 주소를 공유해도 같은 목록이 열리게 한다. 국내·해외도 함께 담아야 같은 목록이 된다.
+  const [searchParams, setSearchParams] = useSearchParams()
+  const quadrantFilter = quadrantFromCode(searchParams.get('state'))
+  const [storedScope, setStoredScope] = useState<Scope>(() => rankingFilterStorage.read().scope)
+  const scopeParam = searchParams.get('scope')
+  const scope: Scope = scopeParam === 'domestic' || scopeParam === 'overseas' ? scopeParam : storedScope
 
   const [sortKey, setSortKeyState] = useState<SortKey>(() => rankingFilterStorage.read().sortKey)
-  const [quadrantFilter, setQuadrantFilter] = useState<string | null>(null)
   const [highlightedCode, setHighlightedCode] = useState<string | null>(null)
   const mapRef = useRef<HTMLDivElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
@@ -34,9 +40,21 @@ export function HomePage() {
   // 시세 정렬(ADMIN)에는 사분면 필터가 걸리지 않으므로 지도에도 선택을 표시하지 않는다.
   const mapSelection = !isAdmin || sortKey === 'score' ? quadrantFilter : null
 
+  function updateParams(quadrant: string | null, nextScope: Scope) {
+    // 구역을 바꿀 때마다 뒤로 가기 기록이 쌓이지 않게 주소만 바꾼다.
+    setSearchParams(quadrant ? { state: QUADRANT_CODES[quadrant], scope: nextScope } : {}, { replace: true })
+  }
+
+  // 구역 선택이 풀리면 주소에서 국내·해외도 빠지므로, 보던 시장을 저장값으로 옮겨 둔다.
+  function setQuadrantFilter(quadrant: string | null) {
+    setStoredScope(scope)
+    updateParams(quadrant, scope)
+  }
+
   // 국내/해외는 제목·지도·랭킹이 함께 따른다.
   function setScope(next: Scope) {
-    setScopeState(next)
+    setStoredScope(next)
+    updateParams(quadrantFilter, next)
     rankingFilterStorage.write({ ...rankingFilterStorage.read(), scope: next })
   }
 

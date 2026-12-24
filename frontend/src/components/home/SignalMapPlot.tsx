@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
-import { useTheme } from '../../hooks/useTheme'
 import type { ScoreMapQuadrant } from '../../types/score'
-import { QUADRANT_COLOR_VARS, QUADRANT_DOT_STYLES } from '../../utils/quadrantStyle'
+import { QUADRANT_DOT_STYLES } from '../../utils/quadrantStyle'
 import {
   nearestPoint,
   placeLabels,
@@ -10,6 +9,8 @@ import {
   type MapSize,
   type PlacedPoint,
 } from '../../utils/signalMap'
+import { QuadrantPanel } from './QuadrantPanel'
+import { QuadrantPoints } from './QuadrantPoints'
 
 const HOVER_DISTANCE = 12
 // 지도가 이보다 좁으면(휴대폰) 점을 줄이고 관심종목 이름을 생략한다.
@@ -18,14 +19,34 @@ const COMPACT_WIDTH = 440
 const NAME_ROOM = 130
 const MAX_LABELS = 8
 const TOOLTIP_WIDTH = 180
+// 렌더마다 새 배열이 생기면 점을 다시 그린다.
+const NO_POINTS: PlacedPoint[] = []
 
-// 구역이 지도에서 놓이는 자리.
-const CORNERS: Record<string, string> = {
-  '상승추세 눌림목': 'right-0 top-0',
-  '추세 연장·과열': 'right-0 bottom-0',
-  '낙폭과대·위험': 'left-0 top-0',
-  '하락추세 반등실패': 'left-0 bottom-0',
-}
+// 가리키거나 고른 구역이 커지는 배율.
+const LIFT_SCALE = 1.02
+
+// 지도 왼쪽 위부터 가로로. 구역마다 가운데를 기준으로 바깥쪽으로만 커지게 해, 옆 구역의 점을 덮지 않는다.
+const QUADRANTS = [
+  {
+    name: '낙폭과대·위험',
+    panel: 'rounded-tl-xl origin-bottom-right',
+    axes: [{ text: '하락추세', position: 'bottom-1/2 left-0 mb-2 ml-2' }],
+  },
+  {
+    name: '상승추세 눌림목',
+    panel: 'rounded-tr-xl origin-bottom-left',
+    axes: [
+      { text: '눌림', position: 'left-1/2 top-0 ml-2.5' },
+      { text: '상승추세', position: 'bottom-1/2 right-0 mb-2 mr-2' },
+    ],
+  },
+  {
+    name: '하락추세 반등실패',
+    panel: 'rounded-bl-xl origin-top-right',
+    axes: [{ text: '과열', position: 'bottom-0 right-1/2 mr-2.5' }],
+  },
+  { name: '추세 연장·과열', panel: 'rounded-br-xl origin-top-left', axes: [] },
+]
 
 // 관심종목 이름이 점에서 10px 떨어져 놓이는 자리.
 const LABEL_POSITIONS: Record<LabelSide, string> = {
@@ -37,13 +58,17 @@ const LABEL_POSITIONS: Record<LabelSide, string> = {
   bottomLeft: '-translate-x-full translate-y-2.5',
 }
 
-const AXIS_TEXT = 'absolute rounded bg-page/80 px-0.5 text-xs leading-4 text-gray-600'
-const NAME_TAG = 'absolute whitespace-nowrap rounded-md bg-page/90 px-1.5 text-xs font-semibold leading-5 text-gray-900'
+const AXIS_TEXT = 'absolute rounded bg-white/80 px-0.5 text-xs leading-4 text-gray-600'
+const NAME_TAG =
+  'absolute whitespace-nowrap rounded-md bg-white/90 px-1.5 text-xs font-semibold leading-5 text-gray-900'
+const LIFT_TRANSITION = 'transition-[scale] duration-150 ease-out motion-reduce:transition-none'
 const RING = 'absolute h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-gray-900'
 
 /**
- * 종목이 해외 기준 3,800개가 넘어 점은 canvas 하나에 그리고, 글자·관심종목·누르는 영역만 DOM으로 얹는다.
+ * 종목이 해외 기준 3,800개가 넘어 점은 canvas에 그리고, 글자·관심종목만 DOM으로 얹는다.
  * 점이 빽빽해 종목 하나를 정확히 누르기 어려우므로 누르면 항상 구역 선택이고, 종목 이동은 옆 목록이 맡는다.
+ * 구역의 바탕(버튼)과 그 위의 점·이름은 층이 나뉘어 있다. 이름이 옆 구역까지 넘어가도 바탕에 가리지 않게 하려는 것이라, 두 층을
+ * 같은 배율로 함께 키운다.
  */
 export function SignalMapPlot({
   quadrants,
@@ -58,51 +83,31 @@ export function SignalMapPlot({
   highlightedCode: string | null
   watchlistCodes: Set<string>
 }) {
-  const { theme } = useTheme()
-  const rootRef = useRef<HTMLDivElement>(null)
-  const canvasRef = useRef<HTMLCanvasElement>(null)
+  const plotRef = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState<MapSize>({ width: 0, height: 0 })
-  const [hovered, setHovered] = useState<PlacedPoint | null>(null)
+  const [hoveredQuadrant, setHoveredQuadrant] = useState<string | null>(null)
+  const [hoveredPoint, setHoveredPoint] = useState<PlacedPoint | null>(null)
   const compact = size.width < COMPACT_WIDTH
 
   useEffect(() => {
-    const root = rootRef.current
-    if (!root) return
+    const plot = plotRef.current
+    if (!plot) return
     const observer = new ResizeObserver(([entry]) => {
       setSize({ width: entry.contentRect.width, height: entry.contentRect.height })
-      setHovered(null)
+      setHoveredPoint(null)
     })
-    observer.observe(root)
+    observer.observe(plot)
     return () => observer.disconnect()
   }, [])
 
   const points = useMemo(() => placePoints(quadrants, size), [quadrants, size])
-
-  useEffect(() => {
-    const canvas = canvasRef.current
-    const context = canvas?.getContext('2d')
-    if (!canvas || !context || size.width === 0) return
-    const ratio = window.devicePixelRatio || 1
-    canvas.width = Math.round(size.width * ratio)
-    canvas.height = Math.round(size.height * ratio)
-    context.scale(ratio, ratio)
-
-    // 종목이 많은 해외는 점을 줄여야 뭉개지지 않는다.
-    const dense = points.length > 2000
-    const radius = (dense ? 2 : 3) * (compact ? 0.77 : 1)
-    const styles = getComputedStyle(canvas)
-    for (const { quadrant } of quadrants) {
-      context.fillStyle = styles.getPropertyValue(QUADRANT_COLOR_VARS[quadrant])
-      context.globalAlpha = selectedQuadrant && quadrant !== selectedQuadrant ? 0.2 : dense ? 0.5 : 0.72
-      for (const point of points) {
-        if (point.quadrant !== quadrant) continue
-        context.beginPath()
-        context.arc(point.x, point.y, radius, 0, Math.PI * 2)
-        context.fill()
-      }
-    }
-    // theme은 값으로 쓰지 않지만, 바뀌면 CSS 변수의 색이 달라져 다시 그려야 한다.
-  }, [points, quadrants, size, compact, selectedQuadrant, theme])
+  const pointsByQuadrant = useMemo(
+    () => new Map(QUADRANTS.map(({ name }) => [name, points.filter(({ quadrant }) => quadrant === name)])),
+    [points],
+  )
+  // 종목이 많은 해외는 점을 줄여야 뭉개지지 않는다.
+  const dense = points.length > 2000
+  const radius = (dense ? 2 : 3) * (compact ? 0.77 : 1)
 
   const markers = useMemo(() => {
     const byCode = new Map(points.map((point) => [point.code, point]))
@@ -116,98 +121,126 @@ export function SignalMapPlot({
   const highlighted = highlightedCode ? points.find(({ code }) => code === highlightedCode) : undefined
 
   function handlePointerMove(event: PointerEvent<HTMLDivElement>) {
-    if (event.pointerType !== 'mouse') return
-    const box = event.currentTarget.getBoundingClientRect()
-    setHovered(nearestPoint(points, event.clientX - box.left, event.clientY - box.top, HOVER_DISTANCE))
+    const plot = plotRef.current
+    if (event.pointerType !== 'mouse' || !plot) return
+    const box = plot.getBoundingClientRect()
+    const fromCenterX = event.clientX - box.left - box.width / 2
+    const fromCenterY = event.clientY - box.top - box.height / 2
+    const quadrant = QUADRANTS[(fromCenterY > 0 ? 2 : 0) + (fromCenterX > 0 ? 1 : 0)].name
+    const quadrantPoints = pointsByQuadrant.get(quadrant)
+    setHoveredQuadrant(quadrants.length > 0 ? quadrant : null)
+    // 가리킨 구역은 가운데에서부터 커져 있으므로, 그만큼 되돌린 자리에서 가까운 점을 찾는다.
+    setHoveredPoint(
+      nearestPoint(
+        quadrantPoints ?? [],
+        size.width / 2 + fromCenterX / LIFT_SCALE,
+        size.height / 2 + fromCenterY / LIFT_SCALE,
+        HOVER_DISTANCE,
+      ),
+    )
   }
+
+  function clearHover() {
+    setHoveredQuadrant(null)
+    setHoveredPoint(null)
+  }
+
+  const scaleOf = (name: string) => ({ scale: name === hoveredQuadrant || name === selectedQuadrant ? LIFT_SCALE : 1 })
 
   return (
     <div
-      ref={rootRef}
       onPointerMove={handlePointerMove}
-      onPointerLeave={() => setHovered(null)}
-      className="relative h-[290px] @min-[400px]:h-[clamp(320px,calc(100dvh-380px),520px)]"
+      onPointerLeave={clearHover}
+      className="relative h-[430px] [--head:64px] @min-[400px]:h-[clamp(480px,calc(100dvh-248px),680px)] @min-[460px]:[--head:76px]"
     >
-      <div className="absolute left-1/2 top-0 h-full w-px bg-gray-400" />
-      <div className="absolute left-0 top-1/2 h-px w-full bg-gray-400" />
-      <canvas ref={canvasRef} aria-hidden="true" className="absolute inset-0 h-full w-full" />
-      <span className={`${AXIS_TEXT} left-1/2 top-0 ml-1.5`}>눌림</span>
-      <span className={`${AXIS_TEXT} bottom-0 right-1/2 mr-1.5`}>과열</span>
-      <span className={`${AXIS_TEXT} bottom-1/2 left-0 mb-1`}>하락추세</span>
-      <span className={`${AXIS_TEXT} bottom-1/2 right-0 mb-1`}>상승추세</span>
-
-      <div aria-hidden="true">
-        {markers.map((marker) => {
-          const side = labelSides.get(marker.code)
-          return (
-            side && (
-              <span
-                key={marker.code}
-                className={`${NAME_TAG} ${LABEL_POSITIONS[side]}`}
-                style={{ left: marker.x, top: marker.y }}
-              >
-                {marker.name}
-              </span>
-            )
-          )
-        })}
-        {markers.map((marker) => (
-          <span
-            key={marker.code}
-            className={`${RING} ${QUADRANT_DOT_STYLES[marker.quadrant]}`}
-            style={{ left: marker.x, top: marker.y }}
+      <div className="grid h-full grid-cols-2 grid-rows-2 gap-px">
+        {QUADRANTS.map(({ name, panel }, index) => (
+          <QuadrantPanel
+            key={name}
+            name={name}
+            item={quadrants.find(({ quadrant }) => quadrant === name)}
+            atBottom={index > 1}
+            selected={name === selectedQuadrant}
+            onSelect={onSelectQuadrant}
+            className={`${panel} ${LIFT_TRANSITION}`}
+            style={scaleOf(name)}
           />
         ))}
       </div>
 
-      {highlighted && (
-        <div aria-hidden="true">
-          <span
-            className={`${RING} ${QUADRANT_DOT_STYLES[highlighted.quadrant]}`}
-            style={{ left: highlighted.x, top: highlighted.y }}
-          />
-          <span
-            className={`${NAME_TAG} ${highlighted.x > size.width - NAME_ROOM ? LABEL_POSITIONS.left : LABEL_POSITIONS.right}`}
-            style={{ left: highlighted.x, top: highlighted.y }}
-          >
-            {highlighted.name}
-          </span>
-        </div>
-      )}
-
-      {quadrants.map(({ quadrant }) => (
-        // 위아래 구역 버튼과 같은 동작이라 마우스·터치만 받고, 키보드와 화면 낭독기에는 드러내지 않는다.
-        <button
-          key={quadrant}
-          type="button"
-          onClick={() => onSelectQuadrant(quadrant)}
-          aria-hidden="true"
-          tabIndex={-1}
-          className={`absolute h-1/2 w-1/2 ${CORNERS[quadrant]}`}
-        />
-      ))}
-
-      {hovered && (
-        <div aria-hidden="true" className="pointer-events-none">
-          <span
-            className={`${RING} ${QUADRANT_DOT_STYLES[hovered.quadrant]}`}
-            style={{ left: hovered.x, top: hovered.y }}
-          />
+      <div
+        ref={plotRef}
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 bottom-[var(--head)] top-[var(--head)] z-2"
+      >
+        {QUADRANTS.map(({ name, axes }) => (
           <div
-            className="absolute rounded-lg bg-gray-900 px-3 py-1.5 text-xs text-white"
-            style={{
-              maxWidth: TOOLTIP_WIDTH,
-              left: Math.max(4, Math.min(hovered.x + 12, size.width - TOOLTIP_WIDTH - 4)),
-              ...(hovered.y > size.height / 2 ? { bottom: size.height - hovered.y + 10 } : { top: hovered.y + 10 }),
-            }}
+            key={name}
+            className={`absolute inset-0 ${LIFT_TRANSITION} ${name === hoveredQuadrant ? 'z-1' : ''}`}
+            style={scaleOf(name)}
           >
-            <p className="truncate font-semibold">{hovered.name}</p>
-            <p className="whitespace-nowrap tabular-nums">
-              추세추종 {hovered.trendScore.toFixed(1)} · 평균회귀 {hovered.meanReversionScore.toFixed(1)}
-            </p>
+            <QuadrantPoints
+              quadrant={name}
+              points={pointsByQuadrant.get(name) ?? NO_POINTS}
+              size={size}
+              radius={radius}
+              opacity={dense ? 0.5 : 0.72}
+            />
+            {axes.map(({ text, position }) => (
+              <span key={text} className={`${AXIS_TEXT} ${position}`}>
+                {text}
+              </span>
+            ))}
+            {markers.map((marker) => {
+              const side = marker.quadrant === name && labelSides.get(marker.code)
+              return side && <NameTag key={marker.code} point={marker} side={side} />
+            })}
+            {markers.map((marker) => marker.quadrant === name && <Ring key={marker.code} point={marker} />)}
+            {highlighted?.quadrant === name && (
+              <>
+                <Ring point={highlighted} />
+                <NameTag point={highlighted} side={highlighted.x > size.width - NAME_ROOM ? 'left' : 'right'} />
+              </>
+            )}
+            {hoveredPoint?.quadrant === name && (
+              <>
+                <Ring point={hoveredPoint} />
+                <PointTooltip point={hoveredPoint} size={size} />
+              </>
+            )}
           </div>
-        </div>
-      )}
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function Ring({ point }: { point: PlacedPoint }) {
+  return <span className={`${RING} ${QUADRANT_DOT_STYLES[point.quadrant]}`} style={{ left: point.x, top: point.y }} />
+}
+
+function NameTag({ point, side }: { point: PlacedPoint; side: LabelSide }) {
+  return (
+    <span className={`${NAME_TAG} ${LABEL_POSITIONS[side]}`} style={{ left: point.x, top: point.y }}>
+      {point.name}
+    </span>
+  )
+}
+
+function PointTooltip({ point, size }: { point: PlacedPoint; size: MapSize }) {
+  return (
+    <div
+      className="absolute rounded-lg bg-gray-900 px-3 py-1.5 text-xs text-white"
+      style={{
+        maxWidth: TOOLTIP_WIDTH,
+        left: Math.max(4, Math.min(point.x + 12, size.width - TOOLTIP_WIDTH - 4)),
+        ...(point.y > size.height / 2 ? { bottom: size.height - point.y + 10 } : { top: point.y + 10 }),
+      }}
+    >
+      <p className="truncate font-semibold">{point.name}</p>
+      <p className="whitespace-nowrap tabular-nums">
+        추세추종 {point.trendScore.toFixed(1)} · 평균회귀 {point.meanReversionScore.toFixed(1)}
+      </p>
     </div>
   )
 }

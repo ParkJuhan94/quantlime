@@ -170,5 +170,5 @@ export function signalMapTitle(scopeLabel: string, quadrants: ScoreMapQuadrant[]
 export function formatCountChange(change: number | null): string | null {
   if (change == null) return null
   if (change === 0) return '변화 없음'
-  return `${Math.abs(change).toLocaleString('ko-KR')} ${change > 0 ? '많음' : '적음'}`
+  return `${Math.abs(change).toLocaleString('ko-KR')}종목 ${change > 0 ? '증가' : '감소'}`
 }
