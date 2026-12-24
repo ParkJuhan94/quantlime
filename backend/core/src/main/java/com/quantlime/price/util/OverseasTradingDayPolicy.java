@@ -1,5 +1,6 @@
 package com.quantlime.price.util;
 
+import java.time.DayOfWeek;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -27,5 +28,17 @@ public final class OverseasTradingDayPolicy {
         ZonedDateTime newYork = now.atZone(NEW_YORK);
         LocalDate today = newYork.toLocalDate();
         return newYork.toLocalTime().isBefore(REGULAR_CLOSE) ? today.minusDays(1) : today;
+    }
+
+    /**
+     * 가장 최근 미국 평일의 정규장 마감 시각(뉴욕 16:00). 미국 휴장일도 평일이면 마감으로 센다 - 새 일봉이 없는 날 갱신이 한 번
+     * 더 도는 쪽이, 캘린더 조회 실패로 갱신을 빠뜨리는 쪽보다 안전하다.
+     */
+    public static Instant latestWeekdayClose(Instant now) {
+        LocalDate date = latestCompletedDate(now);
+        while (date.getDayOfWeek() == DayOfWeek.SATURDAY || date.getDayOfWeek() == DayOfWeek.SUNDAY) {
+            date = date.minusDays(1);
+        }
+        return date.atTime(REGULAR_CLOSE).atZone(NEW_YORK).toInstant();
     }
 }

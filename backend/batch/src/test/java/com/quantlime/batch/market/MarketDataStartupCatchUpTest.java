@@ -39,6 +39,9 @@ class MarketDataStartupCatchUpTest {
     private BatchJobLaunchService launchService;
 
     @Mock
+    private MarketRefreshDuePolicy duePolicy;
+
+    @Mock
     private DomesticRegularCloseCaptureScheduler domesticRegularCloseCaptureScheduler;
 
     @Mock
@@ -54,7 +57,7 @@ class MarketDataStartupCatchUpTest {
     @BeforeEach
     void setUp() {
         // 폴링 간격 1ms - 실행 중 상태를 거쳐 끝나는 경우도 바로 검증한다
-        catchUp = new MarketDataStartupCatchUp(launchService, domesticRegularCloseCaptureScheduler,
+        catchUp = new MarketDataStartupCatchUp(launchService, duePolicy, domesticRegularCloseCaptureScheduler,
             overseasPreviousCloseRefreshService, stockInvestorTradingRefreshService, executor, 1L);
     }
 
@@ -67,6 +70,7 @@ class MarketDataStartupCatchUpTest {
     @DisplayName("[종가 캡처 → 해외 전일 종가 → 전종목 갱신 Job(끝날 때까지 대기) → 투자자 매매동향 순서로 실행한다]")
     void catchUp_runsStepsInOrder_andWaitsForJobBeforeInvestorTrading() {
         // given: Job이 두 번 실행 중으로 보인 뒤 끝난다
+        given(duePolicy.isDue()).willReturn(true);
         given(launchService.launchMarketRefresh()).willReturn(EXECUTION_ID);
         given(launchService.getExecution(EXECUTION_ID))
             .willReturn(viewOf("STARTING"), viewOf("STARTED"), viewOf("COMPLETED"));
@@ -87,6 +91,7 @@ class MarketDataStartupCatchUpTest {
     @Test
     @DisplayName("[Job이 실패로 끝나도 투자자 매매동향 캐치업은 이어서 실행한다 - 실패는 Job 이력·Slack이 맡는다]")
     void catchUp_jobFailed_stillRunsInvestorTrading() {
+        given(duePolicy.isDue()).willReturn(true);
         given(launchService.launchMarketRefresh()).willReturn(EXECUTION_ID);
         given(launchService.getExecution(EXECUTION_ID)).willReturn(viewOf("FAILED"));
 
@@ -98,6 +103,7 @@ class MarketDataStartupCatchUpTest {
     @Test
     @DisplayName("[같은 Job이 이미 실행 중이라 시작이 거부되면 기다리지 않고 다음 단계로 넘어간다]")
     void catchUp_launchRejected_skipsWaiting() {
+        given(duePolicy.isDue()).willReturn(true);
         given(launchService.launchMarketRefresh()).willThrow(new BatchLaunchRejectedException(Reason.RUNNING, "이미 실행 중인 배치가 있습니다"));
 
         catchUp.catchUp();
@@ -107,12 +113,37 @@ class MarketDataStartupCatchUpTest {
     }
 
     @Test
+    @DisplayName("[이번 몫의 갱신이 이미 끝났으면 해외 전일 종가와 전종목 갱신만 건너뛴다]")
+    void catchUp_refreshNotDue_skipsRefreshOnly() {
+        given(duePolicy.isDue()).willReturn(false);
+
+        catchUp.catchUp();
+
+        verifyNoInteractions(overseasPreviousCloseRefreshService, launchService);
+        verify(domesticRegularCloseCaptureScheduler).captureIfWithinStartupSafeWindow();
+        verify(stockInvestorTradingRefreshService).refreshIfMissed();
+    }
+
+    @Test
+    @DisplayName("[필요 여부를 확인하지 못하면 갱신을 진행한다]")
+    void catchUp_duePolicyFails_runsRefresh() {
+        given(duePolicy.isDue()).willThrow(new IllegalStateException("db down"));
+        given(launchService.launchMarketRefresh()).willReturn(EXECUTION_ID);
+        given(launchService.getExecution(EXECUTION_ID)).willReturn(viewOf("COMPLETED"));
+
+        catchUp.catchUp();
+
+        verify(overseasPreviousCloseRefreshService).refreshAll();
+        verify(launchService).launchMarketRefresh();
+    }
+
+    @Test
     @DisplayName("[Ready 이벤트에서는 전용 실행기에 제출만 한다 - 기동 스레드를 막지 않는다]")
     void onReady_submitsToExecutorOnly() {
         catchUp.onReady();
 
         verify(executor).execute(any());
-        verifyNoInteractions(launchService, domesticRegularCloseCaptureScheduler, overseasPreviousCloseRefreshService,
+        verifyNoInteractions(launchService, duePolicy, domesticRegularCloseCaptureScheduler, overseasPreviousCloseRefreshService,
             stockInvestorTradingRefreshService);
     }
 
@@ -124,6 +155,7 @@ class MarketDataStartupCatchUpTest {
             task.run();
             return null;
         }).given(executor).execute(any());
+        given(duePolicy.isDue()).willReturn(true);
         given(launchService.launchMarketRefresh()).willReturn(EXECUTION_ID);
         given(launchService.getExecution(EXECUTION_ID)).willReturn(viewOf("COMPLETED"));
 

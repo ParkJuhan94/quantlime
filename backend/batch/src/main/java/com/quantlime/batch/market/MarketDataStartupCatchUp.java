@@ -33,6 +33,9 @@ import org.springframework.stereotype.Component;
  *       시작만 하지 않고 끝날 때까지 기다린다 - 옮기기 전에도 갭필이 이 스레드를 그만큼 붙잡았다.
  * </ul>
  *
+ * <p>해외 전일 종가와 전종목 갱신은 이번 몫이 아직 끝나지 않았을 때만 돈다({@link MarketRefreshDuePolicy}) - 배포로 재기동할
+ * 때마다 전종목을 다시 돌면 그동안 다음 배포가 막힌다. 종가 캡처와 투자자 매매동향은 필요 여부를 스스로 판단하므로 항상 부른다.
+ *
  * <p><b>{@code ApplicationRunner}가 아니라 {@link ApplicationReadyEvent} 리스너인 이유</b>: ApplicationRunner는 Ready 이벤트보다
  * 먼저 돈다. 그 시점에 Job을 시작하면 Ready 때 {@code BatchMetadataStartupChecker}가 "서버 재기동으로 중단된 실행"을 정리하면서
  * 방금 시작한 실행까지 FAILED로 만들 수 있다. 체커는 가장 먼저({@link Ordered#HIGHEST_PRECEDENCE}), 이 리스너는 가장 나중에
@@ -47,6 +50,7 @@ public class MarketDataStartupCatchUp {
     private static final Duration MAX_WAIT = Duration.ofHours(3);
 
     private final BatchJobLaunchService launchService;
+    private final MarketRefreshDuePolicy duePolicy;
     private final DomesticRegularCloseCaptureScheduler domesticRegularCloseCaptureScheduler;
     private final OverseasPreviousCloseRefreshService overseasPreviousCloseRefreshService;
     private final StockInvestorTradingRefreshService stockInvestorTradingRefreshService;
@@ -54,12 +58,14 @@ public class MarketDataStartupCatchUp {
     private final Duration pollInterval;
 
     public MarketDataStartupCatchUp(BatchJobLaunchService launchService,
+                                    MarketRefreshDuePolicy duePolicy,
                                     DomesticRegularCloseCaptureScheduler domesticRegularCloseCaptureScheduler,
                                     OverseasPreviousCloseRefreshService overseasPreviousCloseRefreshService,
                                     StockInvestorTradingRefreshService stockInvestorTradingRefreshService,
                                     @Qualifier("marketDataCatchUpTaskExecutor") TaskExecutor marketDataCatchUpTaskExecutor,
                                     @Value("${market-refresh.catch-up.poll-interval-ms:10000}") long pollIntervalMs) {
         this.launchService = launchService;
+        this.duePolicy = duePolicy;
         this.domesticRegularCloseCaptureScheduler = domesticRegularCloseCaptureScheduler;
         this.overseasPreviousCloseRefreshService = overseasPreviousCloseRefreshService;
         this.stockInvestorTradingRefreshService = stockInvestorTradingRefreshService;
@@ -77,10 +83,24 @@ public class MarketDataStartupCatchUp {
     void catchUp() {
         SafeExecutor.runSafely("기동 시 정규장 종가 캡처(안전 시간대 한정)",
             domesticRegularCloseCaptureScheduler::captureIfWithinStartupSafeWindow);
-        SafeExecutor.runSafely("기동 시 해외 전일 종가 선수집", overseasPreviousCloseRefreshService::refreshAll);
-        SafeExecutor.runSafely("기동 시 가격/스코어 갭필", this::runRefreshJobAndWait);
+        if (isRefreshDue()) {
+            SafeExecutor.runSafely("기동 시 해외 전일 종가 선수집", overseasPreviousCloseRefreshService::refreshAll);
+            SafeExecutor.runSafely("기동 시 가격/스코어 갭필", this::runRefreshJobAndWait);
+        } else {
+            log.info("기동 시 전종목 갱신 건너뜀: 마지막 장 마감 이후의 갱신이 이미 완료됨");
+        }
         SafeExecutor.runSafely("기동 시 종목별 투자자 매매동향 캐치업",
             () -> stockInvestorTradingRefreshService.refreshIfMissed());
+    }
+
+    // 이력을 읽지 못하면 갱신한다 - 한 번 더 도는 비용보다 그날 갱신이 빠지는 쪽이 나쁘다
+    private boolean isRefreshDue() {
+        try {
+            return duePolicy.isDue();
+        } catch (Exception e) {
+            log.warn("기동 시 전종목 갱신 필요 여부 확인 실패, 갱신을 진행합니다: reason={}", e.getMessage(), e);
+            return true;
+        }
     }
 
     private void runRefreshJobAndWait() {
