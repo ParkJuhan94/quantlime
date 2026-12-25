@@ -167,4 +167,28 @@ class PriceRefreshBatchGateTest extends DataJpaTestSupport {
         assertThat(gate.failedCount(staleRunId, PeerGroup.DOMESTIC)).isZero();
         assertThat(redisTemplate.keys("market:refresh:" + staleRunId + "*")).isEmpty();
     }
+
+    @Test
+    @DisplayName("[남은 배치를 모두 지우면 끊긴 배치의 메시지는 비활성으로 판정되고, 다른 키는 그대로다]")
+    void discardAll_deactivatesOrphanBatchesOnly() {
+        // given - 배치 도중 서버가 죽어 총 개수·완료·실패 키가 남은 상황
+        String runId = newRunId();
+        String otherKey = "test:other:" + UUID.randomUUID();
+        gate.startBatch(runId, PeerGroup.DOMESTIC, 2);
+        gate.startBatch(runId, PeerGroup.OVERSEAS, 2);
+        gate.recordFailure(runId, PeerGroup.DOMESTIC, "005930");
+        gate.completeOne(runId, PeerGroup.DOMESTIC, "005930");
+        redisTemplate.opsForValue().set(otherKey, "1", Duration.ofMinutes(1));
+
+        // when
+        long deleted = gate.discardAll();
+
+        // then
+        assertThat(deleted).isGreaterThanOrEqualTo(4);
+        assertThat(gate.isActive(runId, PeerGroup.DOMESTIC)).isFalse();
+        assertThat(gate.isActive(runId, PeerGroup.OVERSEAS)).isFalse();
+        assertThat(redisTemplate.keys("market:refresh:" + runId + "*")).isEmpty();
+        assertThat(redisTemplate.hasKey(otherKey)).isTrue();
+        assertThat(gate.discardAll()).isZero();
+    }
 }

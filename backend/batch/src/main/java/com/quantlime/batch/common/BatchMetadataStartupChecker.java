@@ -19,7 +19,7 @@ import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
 /**
- * 기동 직후 세 가지를 한다.
+ * 기동 직후 네 가지를 한다.
  *
  * <ol>
  *   <li>메타 테이블 누락을 ERROR 로그와 게이지로 드러낸다. 앱은 계속 띄운다 - 배치 하나 때문에 사이트를 내리지 않는다.
@@ -27,6 +27,7 @@ import org.springframework.stereotype.Component;
  *       단일 인스턴스라는 전제다 - 인스턴스를 늘리면 다른 인스턴스에서 정상 실행 중인 Job을 실패로 만들 수 있다.
  *   <li>갱신 도중 서버가 죽어 남은 전종목 갱신 락을 지운다(같은 전제). 안 하면 바로 뒤에 도는 기동 캐치업이 락에 막혀 실패한다.
  *       중단된 실행이 없어도 지운다 - 종료 중에 Job은 FAILED로 끝났지만 Redis 연결이 먼저 닫혀 락만 남을 수 있다.
+ *   <li>이전 갱신의 진행 키를 지운다(같은 전제). 안 하면 끊긴 배치가 토픽에 남긴 메시지를 다 처리한 뒤에야 새 갱신이 시작된다.
  * </ol>
  */
 @Slf4j
@@ -57,6 +58,7 @@ public class BatchMetadataStartupChecker {
         }
         // Redis 장애가 기동을 막지 않게 한다 - 이 리스너에서 예외가 나가면 앱이 뜨지 못한다
         SafeExecutor.runSafely("고아 갱신 락 해제", marketDataRefreshService::releaseOrphanLock);
+        SafeExecutor.runSafely("이전 갱신의 진행 키 정리", marketDataRefreshService::discardOrphanBatches);
     }
 
     private void markFailed(JobExecution execution) {

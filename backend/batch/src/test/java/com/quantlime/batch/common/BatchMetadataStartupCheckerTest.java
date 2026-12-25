@@ -51,7 +51,7 @@ class BatchMetadataStartupCheckerTest {
     }
 
     @Test
-    @DisplayName("[중단된 실행을 FAILED로 정리한 뒤 고아 락을 지운다]")
+    @DisplayName("[중단된 실행을 FAILED로 정리한 뒤 고아 락과 이전 배치의 진행 키를 지운다]")
     void interruptedExecution_isMarkedFailed_thenLockReleased() {
         JobExecution execution = new JobExecution(1L, new JobInstance(1L, JOB), new JobParameters());
         execution.setStatus(BatchStatus.STARTED);
@@ -65,6 +65,7 @@ class BatchMetadataStartupCheckerTest {
         InOrder order = inOrder(jobRepository, marketDataRefreshService);
         order.verify(jobRepository).update(any(JobExecution.class));
         order.verify(marketDataRefreshService).releaseOrphanLock();
+        order.verify(marketDataRefreshService).discardOrphanBatches();
     }
 
     @Test
@@ -86,6 +87,8 @@ class BatchMetadataStartupCheckerTest {
         given(metadataChecker.findMissingTables()).willReturn(List.of());
         given(jobRepository.getJobNames()).willReturn(List.of());
         willThrow(new IllegalStateException("redis down")).given(marketDataRefreshService).releaseOrphanLock();
+
+        willThrow(new IllegalStateException("redis down")).given(marketDataRefreshService).discardOrphanBatches();
 
         assertThatCode(checker::onReady).doesNotThrowAnyException();
     }
